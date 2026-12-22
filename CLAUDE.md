@@ -2,6 +2,7 @@
 
 ## Table of Contents
 
+- [Mandatory work management](#mandatory-work-management)
 - [Git workflow](#git-workflow)
 - [High Level Overview](#high-level-overview)
 - [Quick Start](#quick-start)
@@ -11,6 +12,25 @@
 - [Debugging](#debugging)
 - [Codebase Navigation](#codebase-navigation)
 - [Troubleshooting](#troubleshooting)
+
+## Mandatory work management
+
+Every change in this repository follows the work management process. The rules
+are mandatory for all contributors and coding agents:
+
+- Read [`AGENTS.MD`](AGENTS.MD) before starting work. It defines the required
+  steps and the rules that apply to every task.
+- Find or create the task in [`WORK.YML`](WORK.YML). Every task traces to a
+  goal, a family, a plan, requirements, acceptance criteria, and verification.
+- Validate the file before you finish: `deno run -A tools/work.ts validate`.
+  `tools/lint.js` also runs this check.
+- Use `deno run -A tools/work.ts <command>` to discover work (`current`,
+  `ready`, `next`, `future`, `completed`, `research`, `search`, `trace`).
+- After a task is done, record real evidence and add an archive entry. Do not
+  delete records.
+
+The full operating guide is in
+[`doc/work-management.md`](doc/work-management.md).
 
 ## Git workflow
 

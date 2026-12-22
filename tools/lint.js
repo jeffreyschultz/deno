@@ -16,6 +16,7 @@ import {
 } from "./util.js";
 import { assertEquals } from "@std/assert";
 import { checkCopyright } from "./copyright_checker.js";
+import { assertValidWork } from "./work.ts";
 
 const promises = [];
 
@@ -25,6 +26,8 @@ if (!js && !rs) {
   js = true;
   rs = true;
 }
+
+promises.push(assertValidWork());
 
 if (rs) {
   promises.push(clippy());
@@ -834,7 +837,9 @@ async function ensureNoNewTopLevelEntries() {
     ".gitignore",
     ".gitmodules",
     ".rustfmt.toml",
+    "AGENTS.MD",
     "CLAUDE.md",
+    "WORK.YML",
     "Cargo.lock",
     "Cargo.toml",
     "LICENSE.md",

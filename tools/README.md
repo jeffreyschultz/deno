@@ -31,6 +31,44 @@ executable
 cargo run -- run --allow-read --allow-write --allow-run ./tools/<script>
 ```
 
+## work.ts
+
+`work.ts` validates and queries [`WORK.YML`](../WORK.YML), the single work
+record for the repository. The rules are in [`AGENTS.MD`](../AGENTS.MD) and the
+guide is in [`doc/work-management.md`](../doc/work-management.md).
+
+Validate the work record (also run by `tools/lint.js`):
+
+```sh
+deno run -A tools/work.ts validate
+```
+
+Discover and inspect work:
+
+```sh
+deno run -A tools/work.ts summary
+deno run -A tools/work.ts current
+deno run -A tools/work.ts ready
+deno run -A tools/work.ts next
+deno run -A tools/work.ts future
+deno run -A tools/work.ts blocked
+deno run -A tools/work.ts completed
+deno run -A tools/work.ts research
+deno run -A tools/work.ts list --status ready --family FAM-003
+deno run -A tools/work.ts show T-0001
+deno run -A tools/work.ts search "structured clone"
+deno run -A tools/work.ts requirements T-0001
+deno run -A tools/work.ts trace T-0001
+```
+
+Every command accepts `--json` and `--file <path>`.
+
+Run the tool tests:
+
+```sh
+deno test --config=tools/deno.json --allow-read --allow-write --allow-run tools/work_test.ts
+```
+
 ## wgpu_sync.js
 
 `wgpu_sync.js` streamlines updating `deno_webgpu` from

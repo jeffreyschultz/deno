@@ -1,0 +1,5176 @@
+# WORK.YML - single source of truth for Deno repository work.
+#
+# Read AGENTS.MD first. The full process is in doc/work-management.md.
+# Validate with: deno run -A tools/work.ts validate
+#
+# Structure: work -> goals -> families -> plans -> tasks -> requirements ->
+# research -> archive -> discovery -> work_log. Every task connects to a goal,
+# a family, a plan, requirements, evidence, and (after completion) the archive.
+
+work:
+  schema_version: '1.0.0'
+  tracker: WORK.YML
+  repository: denoland/deno
+  created: '2026-12-22'
+  updated: '2026-12-22'
+  baseline:
+    commit: c7d3718981c0baec6dac349d6ac8e9782cb2fcee
+    release: 2.9.9
+    release_date: '2026-12-07'
+  owner: 'Deno repository maintainers'
+  single_line_of_effort:
+    id: LOE-001
+    name: 'One continuous line of effort through the codebase'
+    statement: >-
+      Every change traces from a goal through a family, a plan, and a task to
+      its requirements, verification evidence, and an archive record. Research
+      links findings to tasks, and discovery views expose completed, current,
+      and future work from the same source.
+    chain:
+      - goal
+      - family
+      - plan
+      - task
+      - requirement
+      - verification
+      - evidence
+      - archive
+      - research
+    rules:
+      - 'Every task belongs to exactly one family and at least one plan.'
+      - 'Every plan covers only families that belong to the plan goals.'
+      - 'Every task is listed by its family and by every plan that names it.'
+      - 'Every task records requirements, acceptance criteria, and verification.'
+      - 'Every done task becomes an archive entry with lessons and follow-ups.'
+      - 'Research connects past findings to future tasks and archive entries.'
+      - 'Discovery views are computed from records; snapshots must match.'
+      - 'IDs are immutable and never reused. Archive instead of deleting.'
+  id_formats:
+    line_of_effort: LOE-NNN
+    goal: G-NNN
+    family: FAM-NNN
+    plan: PLAN-NNN
+    task: T-NNNN
+    requirement: REQ-NNN
+    research: RS-NNN
+    archive: ARC-NNN
+    log: LOG-NNN
+    acceptance: 'AC-N (inside a task)'
+    milestone: 'M-N (inside a plan)'
+  states:
+    tasks:
+      proposed: 'Defined in a family but not ready to start.'
+      ready: 'Definition is complete; dependencies are done or archived; research exists when required.'
+      in_progress: 'Actively being worked by the named owner.'
+      blocked: 'Cannot proceed; the blocker field states why.'
+      in_review: 'Change is open for review and verification is recorded.'
+      done: 'All acceptance criteria are met or waived and all verification checks passed.'
+    archive:
+      completed: 'Work finished and verified.'
+      cancelled: 'Work stopped before completion; the reason is recorded.'
+      superseded: 'Replaced by newer work or a decision; a link explains the replacement.'
+    research:
+      open: 'Question is open and needs more work.'
+      active: 'Research is in progress.'
+      concluded: 'Findings and decisions are recorded; open questions may remain.'
+      superseded: 'Replaced by newer research.'
+  transitions:
+    - from: proposed
+      to:
+        - ready
+        - archived
+      requires:
+        - 'A family, a plan, and a complete task definition.'
+    - from: ready
+      to:
+        - in_progress
+        - blocked
+        - proposed
+      requires:
+        - 'Dependencies are done or archived; required research exists.'
+    - from: in_progress
+      to:
+        - in_review
+        - done
+        - blocked
+        - ready
+        - archived
+      requires:
+        - 'Owner set; started history event recorded.'
+    - from: blocked
+      to:
+        - ready
+        - in_progress
+        - archived
+      requires:
+        - 'Blocker resolved and unblocked history event recorded.'
+    - from: in_review
+      to:
+        - done
+        - in_progress
+        - archived
+      requires:
+        - 'Verification recorded; acceptance criteria accounted for.'
+    - from: done
+      to:
+        - archived
+        - in_progress
+      requires:
+        - 'Archive entry created, or reopened history event with a reason.'
+  archive_policy:
+    trigger: >-
+      Archive a done task at the next release or 30 days after completion,
+      whichever comes first. Archive cancelled or superseded work immediately.
+    requirements:
+      - 'Copy outcome, evidence, commits, lessons, follow-ups, and research links into an ARC-NNN record.'
+      - 'Reference the live task id in task_ref when the work came from a task.'
+      - 'Remove the task from tasks, family task_ids, and plan task_ids in the same edit.'
+      - 'Never delete or reuse the task id.'
+  review_cadence:
+    per_change: 'Every change updates WORK.YML and runs deno run -A tools/work.ts validate.'
+    weekly: 'Review current, blocked, and next views; record stale or stalled work.'
+    per_release: 'Archive done tasks, update plan milestones, and record release-level lessons.'
+    quarterly: 'Review goals, families, research, and archive coverage; prune or add future work.'
+
+goals:
+  - id: G-001
+    title: 'Memory-safe, secure runtime on current V8'
+    statement: 'Keep V8 and native resources safe through explicit ownership, permission checks at every boundary, and proof through tests and analysis.'
+    status: active
+    horizon: current
+    owner: 'runtime maintainers'
+    family_ids:
+      - FAM-001
+      - FAM-002
+      - FAM-004
+    success_measures:
+      - 'No known raw-pointer ownership bugs in native handles, streams, or backing stores.'
+      - 'Permission checks cover file descriptors, paths, sockets, and ops at the boundary.'
+      - 'Safety checks run in CI for core ownership types and permission regressions.'
+    research_ids:
+      - RS-002
+      - RS-009
+    updated: '2026-12-22'
+  - id: G-002
+    title: 'Complete, predictable Node.js compatibility'
+    statement: 'Close the important gaps between Deno and Node.js behavior, and measure the remaining gaps honestly with the Node test suite.'
+    status: active
+    horizon: next
+    owner: 'node compatibility maintainers'
+    family_ids:
+      - FAM-003
+    success_measures:
+      - 'The largest ignored Node compat buckets shrink with tests that prove the behavior.'
+      - 'Builtin module lists, README status, and runtime behavior stay in sync by test.'
+      - 'Lazy Node bootstrap works without known deferred-feature gaps.'
+    research_ids:
+      - RS-003
+    updated: '2026-12-22'
+  - id: G-003
+    title: 'Fast, trustworthy package management and publishing'
+    statement: 'Make npm and JSR install, lockfile, publish, and pack flows correct, fast, and resistant to supply-chain failures.'
+    status: active
+    horizon: next
+    owner: 'package management maintainers'
+    family_ids:
+      - FAM-005
+    success_measures:
+      - 'publish and pack run a pinned jsr CLI with verified artifacts and an offline path.'
+      - 'package.json optionalDependencies install through the normal path.'
+      - 'Lockfile importers and the fast packument parser have property or differential tests.'
+    research_ids:
+      - RS-005
+      - RS-011
+    updated: '2026-12-22'
+  - id: G-004
+    title: 'Clear, maintainable CLI and runtime architecture'
+    statement: 'Reduce coupling, duplication, and giant files so changes stay local, testable, and easy to review.'
+    status: active
+    horizon: current
+    owner: 'CLI and architecture maintainers'
+    family_ids:
+      - FAM-001
+      - FAM-002
+      - FAM-006
+      - FAM-011
+    success_measures:
+      - 'One extension stack builder replaces the four hand-synced lists.'
+      - 'deno_cli_parser no longer depends on runtime and installer crates for value types.'
+      - 'The largest files have clear module boundaries and focused tests.'
+    research_ids:
+      - RS-008
+      - RS-012
+    updated: '2026-12-22'
+  - id: G-005
+    title: 'Stable, well-tested platform features and engine strategy'
+    statement: 'Make clear decisions for TypeScript checking, desktop packaging, and the QuickJS backend, and test each feature at its real boundary.'
+    status: active
+    horizon: next
+    owner: 'platform maintainers'
+    family_ids:
+      - FAM-002
+      - FAM-007
+      - FAM-008
+      - FAM-009
+    success_measures:
+      - 'One TypeScript checker strategy is chosen, recorded, and enforced.'
+      - 'Desktop has more than smoke coverage and a documented backend trust policy.'
+      - 'QuickJS is either a tested, supported engine or clearly unavailable.'
+    research_ids:
+      - RS-004
+      - RS-010
+    updated: '2026-12-22'
+  - id: G-006
+    title: 'Reliable, efficient tests, CI, and release tooling'
+    statement: 'Make test selection, retries, hashing, and CI helpers trustworthy so failures are real and signals are fast.'
+    status: active
+    horizon: next
+    owner: 'test and CI maintainers'
+    family_ids:
+      - FAM-010
+    success_measures:
+      - 'Node compat tests are not all marked flaky by default.'
+      - 'Developer commands exist for integration and WPT runs and are documented.'
+      - 'CI helper logic has tests and test selection reacts to changed paths.'
+    research_ids:
+      - RS-007
+    updated: '2026-12-22'
+  - id: G-007
+    title: 'Accurate documentation and durable work knowledge'
+    statement: 'Keep docs truthful to the code, and keep one work record that preserves past, current, and future work for people and agents.'
+    status: active
+    horizon: current
+    owner: 'documentation and repository maintainers'
+    family_ids:
+      - FAM-012
+    success_measures:
+      - 'Known documentation drift is fixed and docs describe the current parser and layout.'
+      - 'Every change follows WORK.YML and AGENTS.MD; validation runs in CI.'
+      - 'Archive and research cover recent releases and connect to open tasks.'
+    research_ids:
+      - RS-001
+      - RS-006
+    updated: '2026-12-22'
+
+families:
+  - id: FAM-001
+    name: 'Runtime core and V8 safety'
+    summary: 'Worker assembly, deno_core ownership, ops, serde_v8, timers, and extension stacks.'
+    goal_ids:
+      - G-001
+      - G-004
+    status: active
+    scope:
+      - runtime/
+      - libs/core/
+      - libs/ops/
+      - libs/serde_v8/
+    task_ids:
+      - T-0005
+      - T-0006
+      - T-0007
+      - T-0008
+      - T-0009
+    current_focus: 'Close V8 15.8 ownership gaps and replace the four hand-synced extension lists with one tested source.'
+    risks:
+      - 'Raw-pointer ops in Node stream and handle wrappers can outlive V8 backing stores.'
+      - 'Four extension assembly lists can drift and change behavior per mode.'
+    updated: '2026-12-22'
+  - id: FAM-002
+    name: 'Extensions and web platform'
+    summary: 'Web APIs, streams, fetch, HTTP, crypto, WebGPU, networking, and other ext/ crates.'
+    goal_ids:
+      - G-001
+      - G-004
+      - G-005
+    status: active
+    scope:
+      - ext/web/
+      - ext/http/
+      - ext/fetch/
+      - ext/crypto/
+      - ext/net/
+      - ext/webgpu/
+    task_ids:
+      - T-0010
+      - T-0011
+    current_focus: 'Track remaining web-platform gaps with tests and close small correctness issues.'
+    risks:
+      - 'Stream resource ownership has had recent raw-pointer fixes; regressions are subtle.'
+    updated: '2026-12-22'
+  - id: FAM-003
+    name: 'Node.js compatibility'
+    summary: 'node:* builtins, polyfills, Node crypto and sqlite, NAPI, Node resolution, and Node compat tests.'
+    goal_ids:
+      - G-002
+    status: active
+    scope:
+      - ext/node/
+      - ext/node_crypto/
+      - ext/node_sqlite/
+      - ext/napi/
+      - libs/node_resolver/
+      - tests/node_compat/
+      - tests/unit_node/
+    task_ids:
+      - T-0012
+      - T-0013
+      - T-0014
+      - T-0015
+      - T-0016
+      - T-0017
+    current_focus: 'Land small resolver and documentation fixes, then attack the largest ignored test buckets.'
+    risks:
+      - 'Four builtin module lists are maintained by hand.'
+      - 'Lazy node bootstrap defers cluster, trace event, and forked child IPC setup.'
+    updated: '2026-12-22'
+  - id: FAM-004
+    name: 'Permissions and security'
+    summary: 'Permission descriptors and checks, op visibility, permission broker, and security boundary rules.'
+    goal_ids:
+      - G-001
+    status: active
+    scope:
+      - runtime/permissions/
+      - runtime/ops/
+      - runtime/js/99_main.js
+      - cli/lib.rs
+    task_ids:
+      - T-0018
+      - T-0019
+      - T-0020
+    current_focus: 'Shrink the exposed op surface and restructure the permission engine for safer review.'
+    risks:
+      - 'A 11.9k-line permissions file and a hand-maintained op allowlist hide boundary mistakes.'
+      - 'Permission broker IPC is experimental and needs framing tests.'
+    updated: '2026-12-22'
+  - id: FAM-005
+    name: 'Package management and publishing'
+    summary: 'npm resolution and install, lockfiles, package.json, deno add/remove/install, JSR publish and pack.'
+    goal_ids:
+      - G-003
+    status: active
+    scope:
+      - cli/tools/pm/
+      - cli/tools/jsr_cli.rs
+      - cli/npm.rs
+      - cli/jsr.rs
+      - libs/npm/
+      - libs/npm_cache/
+      - libs/npm_installer/
+      - libs/package_json/
+      - libs/lockfile/
+    task_ids:
+      - T-0021
+      - T-0022
+      - T-0023
+      - T-0024
+      - T-0025
+      - T-0026
+    current_focus: 'Harden the new jsr CLI delegation and close gaps in optional dependency install and tests.'
+    risks:
+      - 'The jsr CLI is downloaded at runtime and its checksum comes from the same release host.'
+      - 'package.json optionalDependencies are not resolved by the normal install path.'
+    updated: '2026-12-22'
+  - id: FAM-006
+    name: 'CLI, tools, and developer experience'
+    summary: 'CLI flags and parser, subcommand tools, lint and format tools, and contributor scripts.'
+    goal_ids:
+      - G-004
+    status: active
+    scope:
+      - cli/args/
+      - cli/tools/
+      - libs/cli_parser/
+      - tools/
+    task_ids:
+      - T-0027
+      - T-0028
+      - T-0029
+      - T-0030
+    current_focus: 'Remove dead flags and tooling noise, and fix small developer-experience gaps.'
+    risks:
+      - 'Dead flags and stale warnings hide whether features are active.'
+    updated: '2026-12-22'
+  - id: FAM-007
+    name: 'TypeScript tooling and language server'
+    summary: 'Vendored TypeScript checker, type_checker.rs, LSP, and tsgo integration.'
+    goal_ids:
+      - G-005
+    status: active
+    scope:
+      - cli/tsc/
+      - cli/lsp/
+      - cli/type_checker.rs
+    task_ids:
+      - T-0031
+      - T-0032
+      - T-0033
+    current_focus: 'Decide the checker strategy after the 2.9.9 rollback and remove placeholder abstraction.'
+    risks:
+      - 'The 201k-line vendored TypeScript fork has a manual upgrade process.'
+      - '--unstable-tsgo is stored but unused; TsServer has one variant.'
+    updated: '2026-12-22'
+  - id: FAM-008
+    name: 'Desktop platform'
+    summary: 'deno desktop packaging, framework detection, HMR, runtime library, and Laufey integration.'
+    goal_ids:
+      - G-005
+    status: active
+    scope:
+      - cli/tools/desktop.rs
+      - cli/tools/desktop_devtools.rs
+      - cli/tools/framework.rs
+      - cli/rt_desktop/
+      - cli/rt/desktop.rs
+      - runtime/ops/desktop.rs
+    task_ids:
+      - T-0034
+      - T-0035
+      - T-0036
+      - T-0037
+      - T-0038
+    current_focus: 'Add tests and clear failure modes before restructuring the experimental desktop code.'
+    risks:
+      - 'An 8.4k-line module has two smoke specs and platform-specific packaging risk.'
+      - 'Backend binaries are downloaded from a third-party account with pinned sums.'
+    updated: '2026-12-22'
+  - id: FAM-009
+    name: 'Engine backends'
+    summary: 'The deno_v8 facade, the experimental QuickJS backend, and engine selection for compile and desktop.'
+    goal_ids:
+      - G-005
+    status: active
+    scope:
+      - libs/deno_v8/
+      - cli/standalone/binary.rs
+      - cli/rt/
+      - cli/rt_desktop/
+    task_ids:
+      - T-0039
+      - T-0040
+    current_focus: 'Stop silent flag ignores and decide whether QuickJS stays.'
+    risks:
+      - '--engine quickjs is ignored by dev denort and has one smoke spec.'
+    updated: '2026-12-22'
+  - id: FAM-010
+    name: 'Tests, CI, and release engineering'
+    summary: 'Spec, unit, integration, Node compat, and WPT suites; generated workflows; developer commands; release scripts.'
+    goal_ids:
+      - G-006
+    status: active
+    scope:
+      - tests/
+      - .github/workflows/
+      - tools/x.ts
+      - tools/lint.js
+      - tools/release/
+    task_ids:
+      - T-0041
+      - T-0042
+      - T-0043
+      - T-0044
+    current_focus: 'Restore trustworthy failure signals and add missing developer commands.'
+    risks:
+      - 'Every Node compat test is treated as flaky on CI.'
+      - 'Test hashing does not cover runner submodule contents.'
+    updated: '2026-12-22'
+  - id: FAM-011
+    name: 'Architecture and code health'
+    summary: 'Crate layering, dependency boundaries, factory structure, and giant-file splits.'
+    goal_ids:
+      - G-004
+    status: active
+    scope:
+      - cli/factory.rs
+      - libs/cli_parser/
+      - libs/npm/resolution/graph.rs
+      - libs/config/workspace/
+      - ext/http/http_next.rs
+      - libs/eszip/v2.rs
+    task_ids:
+      - T-0045
+      - T-0046
+      - T-0047
+    current_focus: 'Record the layering fixes and tackle the parser dependency first.'
+    risks:
+      - 'deno_cli_parser pulls runtime and installer crates into a parser build.'
+      - 'CliFactory is a large dependency hub that makes tools hard to test.'
+    updated: '2026-12-22'
+  - id: FAM-012
+    name: 'Documentation and work management'
+    summary: 'Contributor docs, stale READMEs, WORK.YML, AGENTS.MD, the work tool, archive, research, and discovery.'
+    goal_ids:
+      - G-007
+    status: active
+    scope:
+      - AGENTS.MD
+      - WORK.YML
+      - CLAUDE.md
+      - doc/
+      - tools/work.ts
+    task_ids:
+      - T-0001
+      - T-0002
+      - T-0003
+      - T-0004
+      - T-0048
+      - T-0049
+    current_focus: 'Stand up the work management system, then fix known doc drift and backfill the archive.'
+    risks:
+      - 'Docs last changed in August 2026 and describe the old clap parser and removed paths.'
+    updated: '2026-12-22'
+
+plans:
+  - id: PLAN-001
+    title: 'Runtime safety and extension hardening'
+    objective: 'Close memory-safety gaps left by the V8 15.8 upgrade and remove extension-stack drift.'
+    status: active
+    goal_ids:
+      - G-001
+      - G-005
+    family_ids:
+      - FAM-001
+      - FAM-002
+    milestones:
+      - id: M-1
+        title: 'Close ownership gaps'
+        status: in_progress
+        task_ids:
+          - T-0005
+          - T-0006
+          - T-0007
+      - id: M-2
+        title: 'Remove extension-stack drift'
+        status: pending
+        task_ids:
+          - T-0008
+          - T-0009
+      - id: M-3
+        title: 'Close extension gaps'
+        status: pending
+        task_ids:
+          - T-0010
+          - T-0011
+    task_ids:
+      - T-0005
+      - T-0006
+      - T-0007
+      - T-0008
+      - T-0009
+      - T-0010
+      - T-0011
+    exit_criteria:
+      - 'Remaining raw-pointer ops are converted or documented with a follow-up test.'
+      - 'One extension stack builder is tested against every mode.'
+      - 'Open web-platform gaps are implemented with regression tests.'
+    risks:
+      - 'Ownership changes can introduce crashes that unit tests miss without stress or fuzz coverage.'
+    research_ids:
+      - RS-002
+      - RS-008
+    updated: '2026-12-22'
+  - id: PLAN-002
+    title: 'TypeScript checker decision'
+    objective: 'Choose one TypeScript checking path after the 2.9.9 rollback and remove placeholder abstraction.'
+    status: active
+    goal_ids:
+      - G-005
+    family_ids:
+      - FAM-007
+    milestones:
+      - id: M-1
+        title: 'Choose the checker strategy'
+        status: in_progress
+        task_ids:
+          - T-0031
+      - id: M-2
+        title: 'Follow through on the decision'
+        status: pending
+        task_ids:
+          - T-0032
+          - T-0033
+    task_ids:
+      - T-0031
+      - T-0032
+      - T-0033
+    exit_criteria:
+      - 'One type-checking strategy is recorded in RS-004 and linked from this plan.'
+      - 'Placeholder flags and single-variant abstractions are removed or implemented.'
+      - 'Fork upgrades are automated, or the fork is retired.'
+    risks:
+      - 'The vendored TypeScript fork is 201k lines and its upgrade process is manual.'
+    research_ids:
+      - RS-004
+    updated: '2026-12-22'
+  - id: PLAN-003
+    title: 'JSR CLI delegation hardening'
+    objective: 'Make publish and pack through the external jsr CLI complete, tested, and supply-chain safe.'
+    status: active
+    goal_ids:
+      - G-003
+    family_ids:
+      - FAM-005
+    milestones:
+      - id: M-1
+        title: 'Options and coverage'
+        status: in_progress
+        task_ids:
+          - T-0021
+          - T-0022
+      - id: M-2
+        title: 'Supply-chain hardening'
+        status: pending
+        task_ids:
+          - T-0023
+    task_ids:
+      - T-0021
+      - T-0022
+      - T-0023
+    exit_criteria:
+      - 'The jsr CLI receives the flags and environment it needs.'
+      - 'Download, extraction, and offline fallback have an integration test.'
+      - 'The CLI version is pinned and verified independently of the release host.'
+    risks:
+      - 'Runtime downloads from GitHub can break publish and pack in restricted networks.'
+    research_ids:
+      - RS-005
+    updated: '2026-12-22'
+  - id: PLAN-004
+    title: 'Node.js compatibility burn-down'
+    objective: 'Reduce ignored Node compat tests, remove stubs, and finish lazy Node bootstrap.'
+    status: active
+    goal_ids:
+      - G-002
+    family_ids:
+      - FAM-003
+    milestones:
+      - id: M-1
+        title: 'Quick correctness fixes'
+        status: in_progress
+        task_ids:
+          - T-0012
+          - T-0013
+          - T-0014
+      - id: M-2
+        title: 'Major compatibility gaps'
+        status: pending
+        task_ids:
+          - T-0015
+          - T-0016
+          - T-0017
+    task_ids:
+      - T-0012
+      - T-0013
+      - T-0014
+      - T-0015
+      - T-0016
+      - T-0017
+    exit_criteria:
+      - 'Resolver panic and stale status docs are fixed.'
+      - 'module.register async hooks and node:test run have working implementations.'
+      - 'The tracked ignored buckets shrink with evidence.'
+    risks:
+      - 'Node internals are large and changes can regress other builtins.'
+    research_ids:
+      - RS-003
+    updated: '2026-12-22'
+  - id: PLAN-005
+    title: 'Documentation truth and archive foundation'
+    objective: 'Keep documentation aligned with the code and preserve past work in the archive.'
+    status: active
+    goal_ids:
+      - G-007
+    family_ids:
+      - FAM-012
+    milestones:
+      - id: M-1
+        title: 'Work system bootstrap'
+        status: done
+        task_ids:
+          - T-0001
+      - id: M-2
+        title: 'Docs and archive truth'
+        status: in_progress
+        task_ids:
+          - T-0002
+          - T-0003
+          - T-0004
+          - T-0048
+          - T-0049
+    task_ids:
+      - T-0001
+      - T-0002
+      - T-0003
+      - T-0004
+      - T-0048
+      - T-0049
+    exit_criteria:
+      - 'AGENTS.MD, WORK.YML, the work tool, and the process guide are in place and validated.'
+      - 'Known doc drift is fixed and verified against the code.'
+      - 'Recent release work is backfilled into the archive with lessons.'
+    risks:
+      - 'Documentation edits are cheap; drift returns unless checks and review habits stay in place.'
+    research_ids:
+      - RS-001
+      - RS-006
+    updated: '2026-12-22'
+  - id: PLAN-006
+    title: 'Test and CI integrity'
+    objective: 'Make test results trustworthy, fast to select, and supported by clear developer commands.'
+    status: active
+    goal_ids:
+      - G-006
+    family_ids:
+      - FAM-010
+    milestones:
+      - id: M-1
+        title: 'Trustworthy signals and commands'
+        status: in_progress
+        task_ids:
+          - T-0041
+          - T-0042
+      - id: M-2
+        title: 'CI selection and coverage'
+        status: pending
+        task_ids:
+          - T-0043
+          - T-0044
+    task_ids:
+      - T-0041
+      - T-0042
+      - T-0043
+      - T-0044
+    exit_criteria:
+      - 'Node compat tests are not all marked flaky by default.'
+      - 'Developer commands exist for integration and WPT runs and are documented.'
+      - 'CI helper logic is tested and WPT runs are incremental.'
+    risks:
+      - 'CI changes affect every contributor and can slow feedback if done poorly.'
+    research_ids:
+      - RS-007
+    updated: '2026-12-22'
+  - id: PLAN-007
+    title: 'Architecture and tooling cleanup'
+    objective: 'Remove dead flags and tool noise, decouple the parser crate, and break up giant files.'
+    status: active
+    goal_ids:
+      - G-004
+    family_ids:
+      - FAM-006
+      - FAM-011
+    milestones:
+      - id: M-1
+        title: 'CLI and tooling cleanup'
+        status: in_progress
+        task_ids:
+          - T-0027
+          - T-0028
+          - T-0029
+          - T-0030
+      - id: M-2
+        title: 'Layering and large files'
+        status: pending
+        task_ids:
+          - T-0045
+          - T-0046
+          - T-0047
+    task_ids:
+      - T-0027
+      - T-0028
+      - T-0029
+      - T-0030
+      - T-0045
+      - T-0046
+      - T-0047
+    exit_criteria:
+      - 'Dead flags and stale warnings are removed.'
+      - 'deno_cli_parser no longer depends on runtime and installer crates for value types.'
+      - 'CliFactory and the largest source files are split with tests.'
+    risks:
+      - 'Large refactors can become drive-by changes; keep each task small and reviewable.'
+    research_ids:
+      - RS-008
+      - RS-012
+    updated: '2026-12-22'
+  - id: PLAN-008
+    title: 'Permission system hardening'
+    objective: 'Shrink the exposed op surface and restructure permission checks and broker code for safe review.'
+    status: active
+    goal_ids:
+      - G-001
+    family_ids:
+      - FAM-004
+    milestones:
+      - id: M-1
+        title: 'Op surface'
+        status: in_progress
+        task_ids:
+          - T-0018
+      - id: M-2
+        title: 'Engine split and broker'
+        status: pending
+        task_ids:
+          - T-0019
+          - T-0020
+    task_ids:
+      - T-0018
+      - T-0019
+      - T-0020
+    exit_criteria:
+      - 'User-visible ops are registered by mode and guarded by a test.'
+      - 'Permission checks are split into reviewable modules without unimplemented branches.'
+      - 'The permission broker IPC has framing tests.'
+    risks:
+      - 'Permission code has high blast radius and security impact.'
+    research_ids:
+      - RS-009
+    updated: '2026-12-22'
+  - id: PLAN-009
+    title: 'npm installer and resolution correctness'
+    objective: 'Fix package.json optional dependency handling and deepen solver and lockfile tests.'
+    status: active
+    goal_ids:
+      - G-003
+    family_ids:
+      - FAM-005
+    milestones:
+      - id: M-1
+        title: 'Correct install behavior'
+        status: in_progress
+        task_ids:
+          - T-0024
+          - T-0025
+      - id: M-2
+        title: 'Resolution test depth'
+        status: pending
+        task_ids:
+          - T-0026
+    task_ids:
+      - T-0024
+      - T-0025
+      - T-0026
+    exit_criteria:
+      - 'optionalDependencies install through the normal path and --save-optional needs no workaround.'
+      - '--no-save does not create a config in an empty project.'
+      - 'Lockfile importers and the fast packument parser have property or differential tests.'
+    risks:
+      - 'Installer changes touch many package layouts and lockfile formats.'
+    research_ids:
+      - RS-011
+    updated: '2026-12-22'
+  - id: PLAN-010
+    title: 'Desktop stabilization'
+    objective: 'Add tests and clear failure modes, split the desktop tool, and define backend trust and HMR plans.'
+    status: active
+    goal_ids:
+      - G-005
+    family_ids:
+      - FAM-008
+    milestones:
+      - id: M-1
+        title: 'Clear failures and tests'
+        status: in_progress
+        task_ids:
+          - T-0034
+          - T-0035
+      - id: M-2
+        title: 'Structure and policy'
+        status: pending
+        task_ids:
+          - T-0036
+          - T-0037
+          - T-0038
+    task_ids:
+      - T-0034
+      - T-0035
+      - T-0036
+      - T-0037
+      - T-0038
+    exit_criteria:
+      - 'Desktop ops fail clearly outside desktop builds.'
+      - 'Packaging helpers have tests beyond the two smoke specs.'
+      - 'The desktop module is split and the backend release policy is recorded.'
+    risks:
+      - 'Platform packaging and external backend downloads are hard to test in CI.'
+    research_ids:
+      - RS-010
+    updated: '2026-12-22'
+  - id: PLAN-011
+    title: 'QuickJS parity or retirement'
+    objective: 'Make engine selection behave predictably and decide the long-term status of the QuickJS backend.'
+    status: active
+    goal_ids:
+      - G-005
+    family_ids:
+      - FAM-009
+    milestones:
+      - id: M-1
+        title: 'Clear engine flag behavior'
+        status: in_progress
+        task_ids:
+          - T-0039
+      - id: M-2
+        title: 'Roadmap decision'
+        status: pending
+        task_ids:
+          - T-0040
+    task_ids:
+      - T-0039
+      - T-0040
+    exit_criteria:
+      - '--engine quickjs never gets silently ignored.'
+      - 'A roadmap and security-update policy is recorded in RS-010.'
+    risks:
+      - 'Supporting a second engine multiplies CI and compatibility work.'
+    research_ids:
+      - RS-010
+    updated: '2026-12-22'
+
+requirements:
+  - id: REQ-001
+    title: 'Trace every change to a task'
+    category: process
+    rule: MUST
+    statement: 'Map every change to one primary task in WORK.YML and update the task status, history, and evidence in the same change set.'
+    applies_to:
+      - all
+    verification: 'Run deno run -A tools/work.ts validate and confirm the task record matches the diff and PR.'
+    evidence: 'Validator output and the WORK.YML diff in the same change.'
+  - id: REQ-002
+    title: 'Format before commit'
+    category: quality_gate
+    rule: MUST
+    statement: 'Run the repository formatter on changed files before commit.'
+    applies_to:
+      - all
+    verification: 'Run ./x fmt or deno run -A tools/format.js; for a focused check use dprint check on the changed files.'
+    evidence: 'Formatter command and exit code.'
+  - id: REQ-003
+    title: 'Lint the changed area'
+    category: quality_gate
+    rule: MUST
+    statement: 'Run deno run -A tools/lint.js --js for JS/TS-only changes, and deno run -A tools/lint.js or ./x lint when Rust or shared tooling changes.'
+    applies_to:
+      - all
+    verification: 'Run the lint command that matches the changed files.'
+    evidence: 'Lint command and exit code.'
+  - id: REQ-004
+    title: 'Compile-check Rust changes'
+    category: quality_gate
+    rule: MUST
+    statement: 'Run cargo check on the affected crate or the workspace when Rust code changes.'
+    applies_to:
+      - FAM-001
+      - FAM-002
+      - FAM-003
+      - FAM-004
+      - FAM-005
+      - FAM-006
+      - FAM-007
+      - FAM-008
+      - FAM-009
+      - FAM-011
+    verification: 'Run cargo check -p <crate> or ./x check.'
+    evidence: 'Compile command and exit code.'
+  - id: REQ-005
+    title: 'Run focused tests'
+    category: verification
+    rule: MUST
+    statement: 'Run the smallest test that covers the changed behavior and record the result. Use ./x test-spec, ./x test-unit, ./x test-node, ./x test-compat, or cargo test for lower crates.'
+    applies_to:
+      - all
+    verification: 'Run the task verification commands from the repository root.'
+    evidence: 'Exact command, outcome, and a list of checks that were not run.'
+  - id: REQ-006
+    title: 'Add CLI contract coverage'
+    category: delivery
+    rule: MUST
+    statement: 'Add or update a spec test in tests/specs for changes that are visible from the command line, flags, or messages.'
+    applies_to:
+      - FAM-005
+      - FAM-006
+      - FAM-008
+      - FAM-009
+    verification: 'Run ./x test-spec <name> and check the new or updated __test__.jsonc manifest.'
+    evidence: 'Spec test path and test result.'
+  - id: REQ-007
+    title: 'Keep documentation in sync'
+    category: delivery
+    rule: MUST
+    statement: 'Update doc/, README files, or help text when behavior, layout, or process changes.'
+    applies_to:
+      - FAM-012
+    verification: 'Check the changed docs against the code and run formatting.'
+    evidence: 'List of updated doc paths and the matching code change.'
+  - id: REQ-008
+    title: 'Record acceptance and evidence'
+    category: verification
+    rule: MUST
+    statement: 'Record acceptance criteria and verification results before moving a task to done. Every criterion is met or waived, and every verification is passed.'
+    applies_to:
+      - all
+    verification: 'Run deno run -A tools/work.ts requirements <T-ID> and deno run -A tools/work.ts validate.'
+    evidence: 'Task acceptance evidence, verification results, and validator output.'
+  - id: REQ-009
+    title: 'Respect dependencies and blockers'
+    category: process
+    rule: MUST
+    statement: 'Check depends_on before starting. Do not start a task with unfinished dependencies. Set blocker and status blocked when stuck.'
+    applies_to:
+      - all
+    verification: 'Run deno run -A tools/work.ts validate, which checks dependency order, reverse links, and cycles.'
+    evidence: 'Dependency links, blocker text, and history events.'
+  - id: REQ-010
+    title: 'Maintain lifecycle history'
+    category: process
+    rule: MUST
+    statement: 'Append a history event for every status change and keep updated equal to the latest history date.'
+    applies_to:
+      - all
+    verification: 'Run deno run -A tools/work.ts validate.'
+    evidence: 'History list in the task record.'
+  - id: REQ-011
+    title: 'Archive with lessons'
+    category: process
+    rule: MUST
+    statement: 'Archive finished, cancelled, or superseded work under the archive policy with outcome, evidence, commits, lessons, follow-ups, and research links.'
+    applies_to:
+      - all
+    verification: 'Run deno run -A tools/work.ts validate and deno run -A tools/work.ts completed.'
+    evidence: 'ARC-NNN record and its links to tasks, research, and goals.'
+  - id: REQ-012
+    title: 'Research large or hard work'
+    category: process
+    rule: MUST
+    statement: 'Add a research entry and link it in research_ids before a task of size L or XL or difficulty hard may be ready, in progress, in review, or done.'
+    applies_to:
+      - all
+    verification: 'Run deno run -A tools/work.ts validate, which enforces research_ids for large or hard tasks.'
+    evidence: 'RS-NNN entry and task research_ids link.'
+  - id: REQ-013
+    title: 'Protect security boundaries'
+    category: safety
+    rule: MUST
+    statement: 'When permissions, ops, FFI, or supply-chain code change, add boundary tests, check denial paths, and add a review note.'
+    applies_to:
+      - FAM-001
+      - FAM-004
+      - FAM-005
+      - FAM-008
+    verification: 'Add negative tests for denied access, path handling, or artifact verification, and record the security review note.'
+    evidence: 'Negative test paths and a note in task links or history.'
+  - id: REQ-014
+    title: 'Report honestly'
+    category: process
+    rule: MUST
+    statement: 'In the final report, state what changed, which checks ran and their results, and which checks were not run. Never claim a result that was not observed.'
+    applies_to:
+      - all
+    verification: 'Compare the final report with verification entries and the git diff.'
+    evidence: 'Final report and matching verification records.'
+  - id: REQ-015
+    title: 'Keep IDs immutable and one tracker'
+    category: process
+    rule: MUST
+    statement: 'Never delete or reuse an ID. Keep WORK.YML as the only tracker; link external issues and PRs from task records instead of tracking state elsewhere.'
+    applies_to:
+      - all
+    verification: 'Run deno run -A tools/work.ts validate and inspect the diff for removed or renumbered IDs.'
+    evidence: 'Validator output and ID diff review.'
+
+requirement_profiles:
+  default:
+    - REQ-001
+    - REQ-002
+    - REQ-003
+    - REQ-004
+    - REQ-005
+    - REQ-008
+    - REQ-009
+    - REQ-010
+    - REQ-011
+    - REQ-012
+    - REQ-014
+    - REQ-015
+  docs:
+    - REQ-001
+    - REQ-002
+    - REQ-003
+    - REQ-005
+    - REQ-007
+    - REQ-008
+    - REQ-009
+    - REQ-010
+    - REQ-011
+    - REQ-012
+    - REQ-014
+    - REQ-015
+  cli:
+    - REQ-001
+    - REQ-002
+    - REQ-003
+    - REQ-004
+    - REQ-005
+    - REQ-006
+    - REQ-007
+    - REQ-008
+    - REQ-009
+    - REQ-010
+    - REQ-011
+    - REQ-012
+    - REQ-013
+    - REQ-014
+    - REQ-015
+  runtime:
+    - REQ-001
+    - REQ-002
+    - REQ-003
+    - REQ-004
+    - REQ-005
+    - REQ-007
+    - REQ-008
+    - REQ-009
+    - REQ-010
+    - REQ-011
+    - REQ-012
+    - REQ-013
+    - REQ-014
+    - REQ-015
+  process:
+    - REQ-001
+    - REQ-002
+    - REQ-003
+    - REQ-005
+    - REQ-007
+    - REQ-008
+    - REQ-009
+    - REQ-010
+    - REQ-011
+    - REQ-012
+    - REQ-014
+    - REQ-015
+
+tasks:
+  - id: T-0001
+    title: 'Create WORK.YML, AGENTS.MD, and the work management process'
+    family: FAM-012
+    plan_ids:
+      - PLAN-005
+    status: done
+    priority: P1
+    size: L
+    difficulty: moderate
+    horizon: current
+    owner: 'coding-agent'
+    created: '2026-12-22'
+    updated: '2026-12-22'
+    profile: process
+    research_ids:
+      - RS-001
+    summary: 'Create the mandatory work management system: WORK.YML tracker, AGENTS.MD protocol, doc/work-management.md guide, tools/work.ts validator and query CLI, and repository wiring.'
+    scope:
+      - WORK.YML
+      - AGENTS.MD
+      - doc/work-management.md
+      - tools/work.ts
+      - tools/lint.js
+      - CLAUDE.md
+      - doc/README.md
+      - tools/README.md
+    deliverables:
+      - 'WORK.YML seeded from the December 22 repository review'
+      - 'AGENTS.MD mandatory protocol'
+      - 'doc/work-management.md operating manual'
+      - 'tools/work.ts validator and discovery CLI'
+      - 'tools/lint.js validation hook and top-level allowlist entries'
+      - 'CLAUDE.md, doc/README.md, and tools/README.md pointers'
+    acceptance_criteria:
+      - id: AC-1
+        criterion: 'WORK.YML records goals, families, plans, tasks, requirements, research, archive, discovery, and work_log with valid links in both directions.'
+        status: met
+        evidence: 'deno run -A tools/work.ts validate checked bidirectional links, plan and family membership, dependencies, research coverage, archive links, and discovery snapshots and reported the file valid with 48 tasks, 12 families, 12 research, and 10 archive entries.'
+      - id: AC-2
+        criterion: 'AGENTS.MD defines mandatory rules, workflow, lifecycle, requirements, research, archive, discovery, validation, and the PR checklist.'
+        status: met
+        evidence: 'AGENTS.MD sections 1-11 cover the mandatory rules, seven-step workflow, lifecycle table, requirement and evidence rules, research/archive/discovery rules, validation and tooling, PR checklist, exceptions, and quick reference.'
+      - id: AC-3
+        criterion: 'doc/work-management.md explains the single line of effort, lifecycle, requirements, research, archive, discovery, cadence, and templates.'
+        status: met
+        evidence: 'doc/work-management.md sections 1-14 cover the single line of effort, file layout, field reference for every section, lifecycle and transitions, requirements and verification matrix, research method, archive policy and backfill, discovery, operating loop, roles and cadence, enforcement, templates, worked example T-0012, and FAQ.'
+      - id: AC-4
+        criterion: 'tools/lint.js allows the two new root files and runs WORK.YML validation; CLAUDE.md and doc/README.md point to the process.'
+        status: met
+        evidence: 'tools/lint.js imports assertValidWork from ./work.ts, pushes assertValidWork() into the lint promises, and lists AGENTS.MD and WORK.YML in the top-level allowlist. deno run -A tools/lint.js --js exited 0 with the new root files present. CLAUDE.md has a Mandatory work management section and doc/README.md links work-management.md and AGENTS.MD.'
+      - id: AC-5
+        criterion: 'Seeded tasks, research, and archive reflect the December 22 review and discovery snapshots match.'
+        status: met
+        evidence: 'WORK.YML contains 7 goals, 12 families, 11 plans, 47 seeded tasks from RS-001 plus T-0048, 15 requirements, 5 profiles, 12 research records, and 10 archive entries whose commits were checked with git cat-file. Discovery views validate against computed snapshots after T-0001 and T-0048 moved to done.'
+    verification:
+      - check: 'Validate WORK.YML'
+        command: 'deno run -A tools/work.ts validate'
+        expected: 'WORK.YML is valid with 0 errors'
+        status: passed
+        result: 'WORK.YML is valid (48 tasks, 12 families, 12 research, 10 archive), exit 0.'
+      - check: 'Lint and check the work tool and lint wiring'
+        command: 'deno lint --config=tools/deno.json tools/work.ts tools/lint.js && deno check --config=tools/deno.json tools/work.ts tools/lint.js'
+        expected: 'Lint reports no problems and check succeeds'
+        status: passed
+        result: 'deno lint exit 0 with no problems; deno check exit 0 for tools/work.ts and tools/lint.js.'
+      - check: 'Check formatting of changed files'
+        command: 'deno run -A --no-config npm:dprint@0.47.2 check --config=.dprint.json WORK.YML AGENTS.MD doc/work-management.md tools/work.ts tools/lint.js CLAUDE.md doc/README.md tools/README.md'
+        expected: 'All files are formatted'
+        status: passed
+        result: 'dprint check exit 0 after formatting all changed files.'
+      - check: 'Exercise discovery commands'
+        command: 'deno run -A tools/work.ts summary && deno run -A tools/work.ts ready && deno run -A tools/work.ts trace T-0001'
+        expected: 'Summary and views print the expected entries'
+        status: passed
+        result: 'Summary printed the expected totals; ready listed T-0012 and T-0027; trace T-0001 printed family FAM-012, plan PLAN-005, goal G-007, 11 requirements, RS-001, and discovery views.'
+      - check: 'Check the validation hook export'
+        command: "deno eval --config=tools/deno.json \"import { assertValidWork } from './tools/work.ts'; await assertValidWork(); console.log('assertValidWork ok');\""
+        expected: 'assertValidWork resolves and validates WORK.YML'
+        status: passed
+        result: 'assertValidWork ok, exit 0.'
+      - check: 'Run the repository JS lint entry point'
+        command: 'deno run -A tools/lint.js --js'
+        expected: 'Lint passes and accepts WORK.YML and AGENTS.MD'
+        status: passed
+        result: 'Exit 0. The lint run validated WORK.YML through assertValidWork and accepted the new top-level files in the allowlist. Pre-existing no-deno-api debug lines printed.'
+    risks:
+      - 'A process file adds upkeep; validation in lint keeps the record honest.'
+    links:
+      - kind: doc
+        ref: doc/work-management.md
+        note: 'Operating manual for the process.'
+    history:
+      - date: '2026-12-22'
+        event: created
+        note: 'Created after the repository review identified the need for one work tracker.'
+      - date: '2026-12-22'
+        event: planned
+        note: 'Scoped the tracker, protocol, guide, validator, and repository wiring.'
+      - date: '2026-12-22'
+        event: started
+        note: 'Started building the files and tooling.'
+      - date: '2026-12-22'
+        event: completed
+        note: 'Completed WORK.YML, AGENTS.MD, doc/work-management.md, tools/work.ts, and repository wiring. Validator, lint, type check, format check, and discovery commands passed.'
+      - date: '2026-12-22'
+        event: updated
+        note: 'Post-audit hardening: enforced requirement applicability, lifecycle events, transition set, and research reciprocity in tools/work.ts; corrected seed records and expanded the guide.'
+      - date: '2026-12-22'
+        event: updated
+        note: 'Updated references for T-0048: the tool is now tools/work.ts and the tracker has 48 tasks.'
+  - id: T-0002
+    title: 'Documentation truth pass for doc/ and runtime/js/README.md'
+    family: FAM-012
+    plan_ids:
+      - PLAN-005
+    status: ready
+    priority: P2
+    size: M
+    difficulty: simple
+    horizon: next
+    owner: 'unassigned'
+    created: '2026-12-22'
+    updated: '2026-12-22'
+    profile: docs
+    research_ids:
+      - RS-006
+    summary: 'Fix verified drift in doc/ and runtime/js/README.md: stale clap and two-parser text, the removed publish directory, nonexistent third_party and coverage directories, Laufey ABI 26 vs the asserted 34, and the stale runtime/js Web API list.'
+    scope:
+      - doc/README.md
+      - doc/architecture.md
+      - doc/codebase-map.md
+      - doc/desktop-architecture.md
+      - doc/package-management.md
+      - doc/testing.md
+      - runtime/js/README.md
+      - tools/README.md
+    deliverables:
+      - 'Updated documentation files that match the code at the baseline commit'
+      - 'Updated doc/README.md and tools/README.md indexes for existing docs and scripts'
+    acceptance_criteria:
+      - id: AC-1
+        criterion: 'Every verified drift item in RS-006 is fixed or marked historical.'
+        status: pending
+        evidence: ''
+      - id: AC-2
+        criterion: 'Docs match current paths, the libs/cli_parser location, the tool and extension directories, and the Laufey ABI 34 assert.'
+        status: pending
+        evidence: ''
+      - id: AC-3
+        criterion: 'Formatting passes for the changed Markdown files.'
+        status: pending
+        evidence: ''
+    verification:
+      - check: 'Format documentation changes'
+        command: 'deno run -A tools/format.js'
+        expected: 'Markdown files are formatted with no changes needed'
+        status: pending
+        result: ''
+      - check: 'Review against research sources'
+        command: 'deno run -A tools/work.ts show RS-006'
+        expected: 'Each finding is resolved by the diff'
+        status: pending
+        result: ''
+    history:
+      - date: '2026-12-22'
+        event: created
+        note: 'Seeded from the documentation drift findings in RS-006.'
+      - date: '2026-12-22'
+        event: planned
+        note: 'Scoped all verified drift items and the stale runtime/js README.'
+      - date: '2026-12-22'
+        event: updated
+        note: 'Aligned the scope, summary, and acceptance criteria with the verified RS-006 findings after the audit.'
+  - id: T-0003
+    title: 'Backfill archive with release history from 2.9.4 to 2.9.9'
+    family: FAM-012
+    plan_ids:
+      - PLAN-005
+    status: ready
+    priority: P2
+    size: M
+    difficulty: simple
+    horizon: next
+    owner: 'unassigned'
+    created: '2026-12-22'
+    updated: '2026-12-22'
+    profile: process
+    summary: 'Add archive records for release themes and major changes from 2.9.4 through 2.9.9 using Releases.md and git history, with commits, lessons, and follow-up links.'
+    scope:
+      - Releases.md
+      - WORK.YML
+      - doc/work-management.md
+    deliverables:
+      - 'ARC records for each release window from 2.9.4 to 2.9.9'
+      - 'Links from archive records to goals, families, research, and follow-up tasks'
+    acceptance_criteria:
+      - id: AC-1
+        criterion: 'Each release from 2.9.4 to 2.9.9 has at least one archive record or a recorded reason to skip.'
+        status: pending
+        evidence: ''
+      - id: AC-2
+        criterion: 'Each archive record has outcome, evidence, commits, lessons, and follow-ups.'
+        status: pending
+        evidence: ''
+      - id: AC-3
+        criterion: 'Discovery completed snapshot and counts match the new archive entries.'
+        status: pending
+        evidence: ''
+    verification:
+      - check: 'Validate archive and snapshots'
+        command: 'deno run -A tools/work.ts validate'
+        expected: 'WORK.YML is valid with 0 errors'
+        status: pending
+        result: ''
+      - check: 'List completed history'
+        command: 'deno run -A tools/work.ts completed'
+        expected: 'Archive entries include the 2.9.4 to 2.9.9 backfill'
+        status: pending
+        result: ''
+    history:
+      - date: '2026-12-22'
+        event: created
+        note: 'Seeded to keep past release work discoverable and researchable.'
+      - date: '2026-12-22'
+        event: planned
+        note: 'Scoped release windows and required archive fields.'
+  - id: T-0004
+    title: 'Add PR template and labels that enforce Work IDs and WORK.YML updates'
+    family: FAM-012
+    plan_ids:
+      - PLAN-005
+    status: proposed
+    priority: P3
+    size: S
+    difficulty: moderate
+    horizon: future
+    owner: 'unassigned'
+    created: '2026-12-22'
+    updated: '2026-12-22'
+    profile: process
+    summary: 'Add a pull request template with a Work ID field and the AGENTS.MD checklist, and document a label for waived or process-exempt changes.'
+    scope:
+      - .github/
+      - AGENTS.MD
+      - WORK.YML
+    deliverables:
+      - 'Pull request template that asks for Work: T-NNNN and the work checklist'
+      - 'Guidance for a waiver label in doc/work-management.md'
+    acceptance_criteria:
+      - id: AC-1
+        criterion: 'A PR template exists and matches the checklist in AGENTS.MD section 9.'
+        status: pending
+        evidence: ''
+      - id: AC-2
+        criterion: 'The template requires Work: T-NNNN without changing the PR title rules.'
+        status: pending
+        evidence: ''
+      - id: AC-3
+        criterion: 'The process guide explains the waiver label and when it is allowed.'
+        status: pending
+        evidence: ''
+    verification:
+      - check: 'Validate the task record'
+        command: 'deno run -A tools/work.ts validate'
+        expected: 'WORK.YML is valid with 0 errors'
+        status: pending
+        result: ''
+    history:
+      - date: '2026-12-22'
+        event: created
+        note: 'Seeded to strengthen human enforcement of the work process.'
+  - id: T-0005
+    title: 'Audit remaining raw pointers in Node libuv wrapper ops'
+    family: FAM-001
+    plan_ids:
+      - PLAN-001
+    status: ready
+    priority: P1
+    size: L
+    difficulty: hard
+    horizon: next
+    owner: 'unassigned'
+    created: '2026-12-22'
+    updated: '2026-12-22'
+    profile: runtime
+    research_ids:
+      - RS-002
+    summary: 'Recent fixes pin the onread user buffer and zero-copied node:net write chunks. stream_wrap.rs, stream_wrap_state.rs, pipe_wrap.rs, and handle_wrap.rs still pass raw pointers, raw isolate pointers, and raw request boxes through uv callbacks. Audit each path, convert where practical, or document the safety invariant with a test.'
+    scope:
+      - ext/node/ops/stream_wrap.rs
+      - ext/node/ops/stream_wrap_state.rs
+      - ext/node/ops/pipe_wrap.rs
+      - ext/node/ops/handle_wrap.rs
+    deliverables:
+      - 'Converted or documented ops with explicit ownership'
+      - 'Regression tests under tests/unit_node or tests/specs'
+      - 'Audit findings recorded in RS-002 or a linked research record'
+    acceptance_criteria:
+      - id: AC-1
+        criterion: 'Every raw pointer use audited in stream_wrap.rs, stream_wrap_state.rs, pipe_wrap.rs, and handle_wrap.rs is converted or documented as safe with a safety comment and a test where feasible.'
+        status: pending
+        evidence: ''
+      - id: AC-2
+        criterion: 'Regression tests exercise buffer lifetime under GC and fail without the fix.'
+        status: pending
+        evidence: ''
+      - id: AC-3
+        criterion: 'No new unsafe block lacks a safety comment.'
+        status: pending
+        evidence: ''
+    verification:
+      - check: 'Compile the Node extension'
+        command: 'cargo check -p deno_node'
+        expected: 'Compile succeeds with no warnings'
+        status: pending
+        result: ''
+      - check: 'Run focused Node unit tests'
+        command: './x test-node net'
+        expected: 'All matching tests pass'
+        status: pending
+        result: ''
+    risks:
+      - 'Buffer lifetime bugs can be intermittent and show up only under GC pressure.'
+    history:
+      - date: '2026-12-22'
+        event: created
+        note: 'Seeded from the V8 15.8 ownership audit in RS-002.'
+      - date: '2026-12-22'
+        event: planned
+        note: 'Scoped three wrapper files and the regression test requirement.'
+      - date: '2026-12-22'
+        event: updated
+        note: 'Removed the nonexistent ext/node/ops/net.rs from scope and corrected the summary after the audit confirmed the onread buffer is already pinned.'
+  - id: T-0006
+    title: 'Add missing safety comments in libs/core/async_cell.rs'
+    family: FAM-001
+    plan_ids:
+      - PLAN-001
+    status: ready
+    priority: P3
+    size: S
+    difficulty: simple
+    horizon: next
+    owner: 'unassigned'
+    created: '2026-12-22'
+    updated: '2026-12-22'
+    profile: runtime
+    summary: 'libs/core/async_cell.rs has 11 remaining TODO safety comments. Document the invariant around each unsafe block to match the repository unsafe-comment policy.'
+    scope:
+      - libs/core/async_cell.rs
+    deliverables:
+      - 'Updated safety comments with no TODO markers left in the file'
+    acceptance_criteria:
+      - id: AC-1
+        criterion: 'No TODO safety comments remain in async_cell.rs.'
+        status: pending
+        evidence: ''
+      - id: AC-2
+        criterion: 'Comments state the invariant, the caller guarantee, and the failure mode.'
+        status: pending
+        evidence: ''
+      - id: AC-3
+        criterion: 'Clippy and async_cell tests pass.'
+        status: pending
+        evidence: ''
+    verification:
+      - check: 'Compile deno_core'
+        command: 'cargo check -p deno_core'
+        expected: 'Compile succeeds'
+        status: pending
+        result: ''
+      - check: 'Run async_cell tests'
+        command: 'cargo test -p deno_core async_cell'
+        expected: 'All matching tests pass'
+        status: pending
+        result: ''
+    history:
+      - date: '2026-12-22'
+        event: created
+        note: 'Seeded from the core safety TODO scan.'
+      - date: '2026-12-22'
+        event: planned
+        note: 'Scoped to safety comments only, with no behavior change.'
+  - id: T-0007
+    title: 'Re-enable jsrealm debug assertions and add core ownership fuzzing'
+    family: FAM-001
+    plan_ids:
+      - PLAN-001
+    status: proposed
+    priority: P2
+    size: XL
+    difficulty: hard
+    horizon: next
+    owner: 'unassigned'
+    created: '2026-12-22'
+    updated: '2026-12-22'
+    profile: runtime
+    research_ids:
+      - RS-002
+    summary: 'Re-enable disabled debug assertions in libs/core/runtime/jsrealm.rs:527,532 and add sanitizer or stress coverage for V8Slice, External, and cppgc ownership paths.'
+    scope:
+      - libs/core/runtime/jsrealm.rs
+      - libs/core
+      - libs/serde_v8
+      - tools
+      - .github/workflows/ci.ts
+    deliverables:
+      - 'Enabled debug assertions and fixes for exposed failures'
+      - 'A repeatable ownership stress or sanitizer harness'
+      - 'CI job or documented manual command for the harness'
+    acceptance_criteria:
+      - id: AC-1
+        criterion: 'Disabled debug assertions in jsrealm.rs are enabled and tests pass.'
+        status: pending
+        evidence: ''
+      - id: AC-2
+        criterion: 'A repeatable ownership stress or sanitizer run covers V8Slice, External, and cppgc.'
+        status: pending
+        evidence: ''
+      - id: AC-3
+        criterion: 'CI runs the check or the task records why it stays manual.'
+        status: pending
+        evidence: ''
+    verification:
+      - check: 'Run deno_core tests'
+        command: 'cargo test -p deno_core'
+        expected: 'All tests pass with assertions enabled'
+        status: pending
+        result: ''
+      - check: 'Run ownership stress harness'
+        command: 'cargo test -p deno_core --test ownership_stress'
+        expected: 'No leaks, use-after-free, or assertion failures'
+        status: pending
+        result: ''
+    risks:
+      - 'Enabling assertions can expose latent bugs and block on broad fixes.'
+    history:
+      - date: '2026-12-22'
+        event: created
+        note: 'Seeded from core safety and GC-ownership findings in RS-002.'
+  - id: T-0008
+    title: 'Add op-parity test for the four extension assembly lists'
+    research_ids:
+      - RS-008
+    family: FAM-001
+    plan_ids:
+      - PLAN-001
+    status: ready
+    priority: P2
+    size: M
+    difficulty: moderate
+    horizon: next
+    owner: 'unassigned'
+    created: '2026-12-22'
+    updated: '2026-12-22'
+    profile: runtime
+    summary: 'Add a test that compares the extension stack and op names across runtime/snapshot.rs, runtime/worker.rs, runtime/web_worker.rs, and runtime/snapshot_info.rs so drift fails CI.'
+    scope:
+      - runtime/snapshot.rs
+      - runtime/worker.rs
+      - runtime/web_worker.rs
+      - runtime/snapshot_info.rs
+    deliverables:
+      - 'A test that enumerates each mode extension and op list and compares them'
+      - 'An allowlist for intentional differences with comments'
+    acceptance_criteria:
+      - id: AC-1
+        criterion: 'A test enumerates the assembly lists for each mode and fails on unexpected mismatch.'
+        status: pending
+        evidence: ''
+      - id: AC-2
+        criterion: 'Intentional differences are allowlisted with a comment.'
+        status: pending
+        evidence: ''
+      - id: AC-3
+        criterion: 'The test runs in the normal cargo test suite.'
+        status: pending
+        evidence: ''
+    verification:
+      - check: 'Run deno_runtime tests'
+        command: 'cargo test -p deno_runtime'
+        expected: 'All tests pass including the parity test'
+        status: pending
+        result: ''
+    blocks:
+      - T-0009
+    history:
+      - date: '2026-12-22'
+        event: created
+        note: 'Seeded from the extension-stack duplication finding in RS-008.'
+      - date: '2026-12-22'
+        event: planned
+        note: 'Scoped the parity test before the structural refactor.'
+  - id: T-0009
+    title: 'Unify the four extension stacks into one canonical builder'
+    family: FAM-001
+    plan_ids:
+      - PLAN-001
+    status: proposed
+    priority: P2
+    size: L
+    difficulty: hard
+    horizon: next
+    owner: 'unassigned'
+    created: '2026-12-22'
+    updated: '2026-12-22'
+    profile: runtime
+    research_ids:
+      - RS-008
+    summary: 'Replace the four hand-written extension stacks in snapshot.rs, worker.rs, web_worker.rs, and snapshot_info.rs plus the warm-boot variant with one parameterized builder.'
+    scope:
+      - runtime/snapshot.rs
+      - runtime/worker.rs
+      - runtime/web_worker.rs
+      - runtime/snapshot_info.rs
+      - runtime/features/
+    deliverables:
+      - 'One parameterized extension builder used by every mode'
+      - 'Call sites updated with explicit options'
+      - 'Tests for lazy, eager, worker, and warm-boot combinations'
+    acceptance_criteria:
+      - id: AC-1
+        criterion: 'One function or builder produces all extension stacks with explicit mode options.'
+        status: pending
+        evidence: ''
+      - id: AC-2
+        criterion: 'Op sets and ordering match previous behavior, or intentional changes are tested.'
+        status: pending
+        evidence: ''
+      - id: AC-3
+        criterion: 'The parity test and runtime tests pass.'
+        status: pending
+        evidence: ''
+    verification:
+      - check: 'Compile deno_runtime'
+        command: 'cargo check -p deno_runtime'
+        expected: 'Compile succeeds'
+        status: pending
+        result: ''
+      - check: 'Run runtime and snapshot tests'
+        command: 'cargo test -p deno_runtime'
+        expected: 'All tests pass'
+        status: pending
+        result: ''
+    depends_on:
+      - T-0008
+    risks:
+      - 'Subtle op-order differences can break snapshots and lazy loading.'
+    history:
+      - date: '2026-12-22'
+        event: created
+        note: 'Seeded from the extension-stack duplication finding in RS-008.'
+
+  - id: T-0010
+    title: 'Fix Resizable ArrayBuffer structured clone'
+    family: FAM-002
+    plan_ids:
+      - PLAN-001
+    status: ready
+    priority: P3
+    size: S
+    difficulty: simple
+    horizon: next
+    owner: 'unassigned'
+    created: '2026-12-22'
+    updated: '2026-12-22'
+    profile: runtime
+    summary: 'Handle Resizable ArrayBuffer in ext/web/02_structured_clone.js:62 instead of leaving the TODO path.'
+    scope:
+      - ext/web/02_structured_clone.js
+      - tests/unit/structured_clone_test.ts
+    deliverables:
+      - 'Structured clone support for resizable and growable ArrayBuffers'
+      - 'Unit test coverage for clone input and output'
+    acceptance_criteria:
+      - id: AC-1
+        criterion: 'Resizable and growable ArrayBuffers clone with data and maxByteLength preserved.'
+        status: pending
+        evidence: ''
+      - id: AC-2
+        criterion: 'Unit tests cover fixed, resizable, and growable ArrayBuffers in both clone directions.'
+        status: pending
+        evidence: ''
+      - id: AC-3
+        criterion: 'Existing structured clone tests pass.'
+        status: pending
+        evidence: ''
+    verification:
+      - check: 'Run structured clone unit tests'
+        command: './x test-unit structured_clone'
+        expected: 'All matching tests pass'
+        status: pending
+        result: ''
+      - check: 'Compile deno_web'
+        command: 'cargo check -p deno_web'
+        expected: 'Compile succeeds'
+        status: pending
+        result: ''
+    history:
+      - date: '2026-12-22'
+        event: created
+        note: 'Seeded from the small web-platform gaps in the baseline review.'
+      - date: '2026-12-22'
+        event: planned
+        note: 'Scoped the clone fix and unit test.'
+  - id: T-0011
+    title: 'Implement WebGPU labels and canvas color-space gaps'
+    family: FAM-002
+    plan_ids:
+      - PLAN-001
+    status: proposed
+    priority: P3
+    size: M
+    difficulty: moderate
+    horizon: future
+    owner: 'unassigned'
+    created: '2026-12-22'
+    updated: '2026-12-22'
+    profile: runtime
+    summary: 'Implement the 15 no-op WebGPU label setters and the canvas tone_mapping and color_space options.'
+    scope:
+      - ext/webgpu/
+      - ext/canvas/
+    deliverables:
+      - 'Label storage and getters for WebGPU objects'
+      - 'Explicit support or rejection for canvas tone mapping and color space options'
+      - 'Focused tests where the GPU surface can run headless'
+    acceptance_criteria:
+      - id: AC-1
+        criterion: 'Label setters store and return labels as the WebGPU spec describes.'
+        status: pending
+        evidence: ''
+      - id: AC-2
+        criterion: 'Canvas tone mapping and color space options are handled or rejected explicitly.'
+        status: pending
+        evidence: ''
+      - id: AC-3
+        criterion: 'WebGPU crate tests pass.'
+        status: pending
+        evidence: ''
+    verification:
+      - check: 'Compile deno_webgpu'
+        command: 'cargo check -p deno_webgpu'
+        expected: 'Compile succeeds'
+        status: pending
+        result: ''
+      - check: 'Run deno_webgpu tests'
+        command: 'cargo test -p deno_webgpu'
+        expected: 'All tests pass'
+        status: pending
+        result: ''
+    history:
+      - date: '2026-12-22'
+        event: created
+        note: 'Seeded from the baseline review WebGPU gap list.'
+  - id: T-0012
+    title: 'Replace todo!() in node resolution analysis with an error'
+    research_ids:
+      - RS-003
+    family: FAM-003
+    plan_ids:
+      - PLAN-004
+    status: ready
+    priority: P2
+    size: S
+    difficulty: simple
+    horizon: current
+    owner: 'unassigned'
+    created: '2026-12-22'
+    updated: '2026-12-22'
+    profile: runtime
+    summary: 'libs/node_resolver/analyze.rs:541 calls todo!() when a relative specifier has no parent. Return a proper resolution error and add a unit test.'
+    scope:
+      - libs/node_resolver/analyze.rs
+      - libs/node_resolver/
+    deliverables:
+      - 'Error path for a relative specifier without a parent'
+      - 'Unit test for the case'
+    acceptance_criteria:
+      - id: AC-1
+        criterion: 'The missing-parent relative specifier path returns an error instead of panicking.'
+        status: pending
+        evidence: ''
+      - id: AC-2
+        criterion: 'A unit test covers the case.'
+        status: pending
+        evidence: ''
+      - id: AC-3
+        criterion: 'deno_node_resolver tests pass.'
+        status: pending
+        evidence: ''
+    verification:
+      - check: 'Run node resolver tests'
+        command: 'cargo test -p node_resolver'
+        expected: 'All tests pass'
+        status: pending
+        result: ''
+      - check: 'Compile deno_node_resolver'
+        command: 'cargo check -p node_resolver'
+        expected: 'Compile succeeds'
+        status: pending
+        result: ''
+    history:
+      - date: '2026-12-22'
+        event: created
+        note: 'Seeded from the resolver todo!() finding in RS-003.'
+      - date: '2026-12-22'
+        event: planned
+        note: 'Scoped error handling and one unit test.'
+  - id: T-0013
+    title: 'Refresh ext/node polyfill README status matrix'
+    requirements:
+      - REQ-004
+    research_ids:
+      - RS-003
+      - RS-006
+    family: FAM-003
+    plan_ids:
+      - PLAN-004
+    status: ready
+    priority: P3
+    size: XS
+    difficulty: simple
+    horizon: next
+    owner: 'unassigned'
+    created: '2026-12-22'
+    updated: '2026-12-22'
+    profile: docs
+    summary: 'Update ext/node/polyfills/README.md so it no longer marks implemented modules such as http2, tls, zlib, v8, and webcrypto as unsupported.'
+    scope:
+      - ext/node/polyfills/README.md
+    deliverables:
+      - 'Updated module status list that matches the code and tests'
+    acceptance_criteria:
+      - id: AC-1
+        criterion: 'Each module row matches the current implementation and tests.'
+        status: pending
+        evidence: ''
+      - id: AC-2
+        criterion: 'The file is formatted.'
+        status: pending
+        evidence: ''
+    verification:
+      - check: 'Check module rows against the builtin list'
+        command: 'grep -n "^- \\[ \\]" ext/node/polyfills/README.md'
+        expected: 'Only truly unsupported modules remain unchecked'
+        status: pending
+        result: ''
+      - check: 'Format the README'
+        command: 'deno run -A tools/format.js'
+        expected: 'Formatting succeeds'
+        status: pending
+        result: ''
+    history:
+      - date: '2026-12-22'
+        event: created
+        note: 'Seeded from the stale README finding in RS-003.'
+      - date: '2026-12-22'
+        event: planned
+        note: 'Scoped to the status matrix and formatting.'
+  - id: T-0014
+    title: 'Add drift test for the four Node builtin module lists'
+    research_ids:
+      - RS-003
+    family: FAM-003
+    plan_ids:
+      - PLAN-004
+    status: ready
+    priority: P2
+    size: S
+    difficulty: moderate
+    horizon: next
+    owner: 'unassigned'
+    created: '2026-12-22'
+    updated: '2026-12-22'
+    profile: runtime
+    summary: 'Add a test that keeps libs/node_resolver/builtin_modules.rs, ext/node/lib.rs, ext/node/polyfills/01_require.js, and ext/node/polyfills/repl.ts builtin lists aligned.'
+    scope:
+      - ext/node/lib.rs
+      - libs/node_resolver/builtin_modules.rs
+      - ext/node/polyfills/01_require.js
+      - ext/node/polyfills/repl.ts
+    deliverables:
+      - 'A drift test across the builtin module lists'
+    acceptance_criteria:
+      - id: AC-1
+        criterion: 'A test compares the four lists and reports missing or extra modules.'
+        status: pending
+        evidence: ''
+      - id: AC-2
+        criterion: 'Intentional differences are documented in the test.'
+        status: pending
+        evidence: ''
+      - id: AC-3
+        criterion: 'The test runs in the normal cargo test suite.'
+        status: pending
+        evidence: ''
+    verification:
+      - check: 'Run Node crate builtin tests'
+        command: 'cargo test -p deno_node builtin'
+        expected: 'All matching tests pass'
+        status: pending
+        result: ''
+      - check: 'Run node resolver tests'
+        command: 'cargo test -p node_resolver'
+        expected: 'All tests pass'
+        status: pending
+        result: ''
+    history:
+      - date: '2026-12-22'
+        event: created
+        note: 'Seeded from the duplicate builtin list finding in RS-003.'
+      - date: '2026-12-22'
+        event: planned
+        note: 'Scoped a single drift test across four lists.'
+  - id: T-0015
+    title: 'Implement module.register() async loader hooks'
+    family: FAM-003
+    plan_ids:
+      - PLAN-004
+    status: proposed
+    priority: P1
+    size: L
+    difficulty: hard
+    horizon: next
+    owner: 'unassigned'
+    created: '2026-12-22'
+    updated: '2026-12-22'
+    profile: runtime
+    research_ids:
+      - RS-003
+    summary: 'Module.register is a no-op in 01_require.js and 48 Node compat tests are ignored for async hooks. Implement resolve, load, and shortCircuit hooks and enable the tests.'
+    scope:
+      - ext/node/polyfills/01_require.js
+      - ext/node/ops/module_hooks.rs
+      - ext/node/lib.rs
+      - tests/node_compat/config.jsonc
+    deliverables:
+      - 'Working async module.register hooks in the Node loader'
+      - 'Enabled compat tests and focused unit tests'
+    acceptance_criteria:
+      - id: AC-1
+        criterion: 'Async module.register hooks run for resolve, load, and shortCircuit as Node documents.'
+        status: pending
+        evidence: ''
+      - id: AC-2
+        criterion: 'The 48 async hook compat tests move from ignored to passing, or a narrower recorded gap remains.'
+        status: pending
+        evidence: ''
+      - id: AC-3
+        criterion: 'Existing module hook tests and new unit tests pass.'
+        status: pending
+        evidence: ''
+    verification:
+      - check: 'Compile deno_node'
+        command: 'cargo check -p deno_node'
+        expected: 'Compile succeeds'
+        status: pending
+        result: ''
+      - check: 'Run module compat tests'
+        command: './x test-compat module-register'
+        expected: 'Enabled tests pass'
+        status: pending
+        result: ''
+    risks:
+      - 'Loader hooks interact with the module map, internal module provenance, and worker loading.'
+    history:
+      - date: '2026-12-22'
+        event: created
+        note: 'Seeded from the ignored test bucket analysis in RS-003.'
+  - id: T-0016
+    title: 'Implement node:test run() discovery, execution, and reporter parity'
+    family: FAM-003
+    plan_ids:
+      - PLAN-004
+    status: proposed
+    priority: P2
+    size: L
+    difficulty: hard
+    horizon: future
+    owner: 'unassigned'
+    created: '2026-12-22'
+    updated: '2026-12-22'
+    profile: runtime
+    research_ids:
+      - RS-003
+    summary: 'The programmatic node:test run() only emits a watch-only stream and does not discover or execute files. Implement real discovery, isolation, reporters, and exit status.'
+    scope:
+      - ext/node/polyfills/testing.ts
+      - ext/node/lib.rs
+      - tests/unit_node
+    deliverables:
+      - 'Programmatic node:test run() implementation'
+      - 'Reporter and exit-code tests'
+    acceptance_criteria:
+      - id: AC-1
+        criterion: 'run() discovers test files, runs them, reports results, and returns matching exit status.'
+        status: pending
+        evidence: ''
+      - id: AC-2
+        criterion: 'Tests cover passing, failing, and filtered files and at least two reporters.'
+        status: pending
+        evidence: ''
+      - id: AC-3
+        criterion: 'Existing node:test tests pass.'
+        status: pending
+        evidence: ''
+    verification:
+      - check: 'Compile deno_node'
+        command: 'cargo check -p deno_node'
+        expected: 'Compile succeeds'
+        status: pending
+        result: ''
+      - check: 'Run node testing unit tests'
+        command: './x test-node test'
+        expected: 'All matching tests pass'
+        status: pending
+        result: ''
+    history:
+      - date: '2026-12-22'
+        event: created
+        note: 'Seeded from the node:test stub finding in RS-003.'
+  - id: T-0017
+    title: 'Burn down Node compat ignores and finish lazy Node bootstrap gaps'
+    family: FAM-003
+    plan_ids:
+      - PLAN-004
+    status: proposed
+    priority: P2
+    size: XL
+    difficulty: hard
+    horizon: future
+    owner: 'unassigned'
+    created: '2026-12-22'
+    updated: '2026-12-22'
+    profile: runtime
+    research_ids:
+      - RS-003
+    summary: 'Reduce ignored Node compat buckets (snapshot and heap profiling, permission model, node inspect, Node-only CLI flags, internal modules) and fix deferred node bootstrap gaps for cluster init, trace events, and forked child IPC.'
+    scope:
+      - tests/node_compat/config.jsonc
+      - ext/node/polyfills/
+      - ext/node/lib.rs
+      - runtime/js/99_main.js
+    deliverables:
+      - 'Passing tests and lower ignored counts for at least one tracked bucket'
+      - 'Fixes or tracked tasks for deferred node bootstrap gaps'
+    acceptance_criteria:
+      - id: AC-1
+        criterion: 'At least one top ignored bucket is reduced with passing tests and a recorded count change.'
+        status: pending
+        evidence: ''
+      - id: AC-2
+        criterion: 'Deferred cluster init, trace events, and forked child IPC setup have fixes or dedicated follow-up tasks.'
+        status: pending
+        evidence: ''
+      - id: AC-3
+        criterion: 'Config, README matrix, and tests stay consistent.'
+        status: pending
+        evidence: ''
+    verification:
+      - check: 'Compile deno_node'
+        command: 'cargo check -p deno_node'
+        expected: 'Compile succeeds'
+        status: pending
+        result: ''
+      - check: 'Run focused Node compat tests'
+        command: './x test-compat'
+        expected: 'Selected tests pass and ignored count drops'
+        status: pending
+        result: ''
+    risks:
+      - 'Requires initialized Node compat submodule and long test runs.'
+    history:
+      - date: '2026-12-22'
+        event: created
+        note: 'Seeded from the ignored test buckets and node-defer comments in RS-003.'
+  - id: T-0018
+    title: 'Remove test-only ops from the user-visible allowlist and add a guard test'
+    family: FAM-004
+    plan_ids:
+      - PLAN-008
+    status: ready
+    priority: P2
+    size: M
+    difficulty: moderate
+    horizon: next
+    owner: 'unassigned'
+    created: '2026-12-22'
+    updated: '2026-12-22'
+    profile: runtime
+    research_ids:
+      - RS-009
+    summary: 'runtime/js/99_main.js keeps a hand-maintained op allowlist that includes test and internal ops. Trim it, derive or test it against declared ops, and keep required runtime ops working.'
+    scope:
+      - runtime/js/99_main.js
+      - runtime/ops/
+      - tests/unit/
+    deliverables:
+      - 'Reduced post-bootstrap op allowlist'
+      - 'A test that detects allowlist drift against declared ops'
+    acceptance_criteria:
+      - id: AC-1
+        criterion: 'Test-only and internal-only ops are not reachable from user code after bootstrap.'
+        status: pending
+        evidence: ''
+      - id: AC-2
+        criterion: 'A test compares the allowlist with declared ops and fails on drift.'
+        status: pending
+        evidence: ''
+      - id: AC-3
+        criterion: 'Runtime and permission unit tests pass.'
+        status: pending
+        evidence: ''
+    verification:
+      - check: 'Run runtime tests'
+        command: 'cargo test -p deno_runtime'
+        expected: 'All tests pass'
+        status: pending
+        result: ''
+      - check: 'Run permissions unit tests'
+        command: './x test-unit permissions'
+        expected: 'All matching tests pass'
+        status: pending
+        result: ''
+    history:
+      - date: '2026-12-22'
+        event: created
+        note: 'Seeded from the op visibility findings in RS-009.'
+      - date: '2026-12-22'
+        event: planned
+        note: 'Scoped the allowlist trim and drift guard test.'
+  - id: T-0019
+    title: 'Split runtime/permissions/lib.rs and remove unimplemented branches'
+    family: FAM-004
+    plan_ids:
+      - PLAN-008
+    status: proposed
+    priority: P2
+    size: L
+    difficulty: hard
+    horizon: future
+    owner: 'unassigned'
+    created: '2026-12-22'
+    updated: '2026-12-22'
+    profile: runtime
+    research_ids:
+      - RS-009
+    summary: 'runtime/permissions/lib.rs is 11.9k lines and ends in unimplemented!() for unsupported targets. Split it into reviewable modules, move tests, and return typed errors for unsupported targets.'
+    scope:
+      - runtime/permissions/lib.rs
+      - runtime/permissions/
+      - runtime/ops/
+    deliverables:
+      - 'Permission engine split into modules with tests separated'
+      - 'Typed errors instead of unimplemented!() for unsupported targets'
+    acceptance_criteria:
+      - id: AC-1
+        criterion: 'The permissions crate is split into reviewable modules with tests moved out of the main file.'
+        status: pending
+        evidence: ''
+      - id: AC-2
+        criterion: 'No user-reachable permission check ends in unimplemented!().'
+        status: pending
+        evidence: ''
+      - id: AC-3
+        criterion: 'Existing permission tests pass unchanged.'
+        status: pending
+        evidence: ''
+    verification:
+      - check: 'Run deno_permissions tests'
+        command: 'cargo test -p deno_permissions'
+        expected: 'All tests pass'
+        status: pending
+        result: ''
+      - check: 'Run permissions unit tests'
+        command: './x test-unit permissions'
+        expected: 'All matching tests pass'
+        status: pending
+        result: ''
+    risks:
+      - 'Permission refactors can change denial behavior; property tests are needed for path rules.'
+    history:
+      - date: '2026-12-22'
+        event: created
+        note: 'Seeded from the permissions findings in RS-009.'
+  - id: T-0020
+    title: 'Harden permission broker IPC framing and add tests'
+    family: FAM-004
+    plan_ids:
+      - PLAN-008
+    status: proposed
+    priority: P2
+    size: L
+    difficulty: hard
+    horizon: future
+    owner: 'unassigned'
+    created: '2026-12-22'
+    updated: '2026-12-22'
+    profile: runtime
+    research_ids:
+      - RS-009
+    summary: 'The experimental permission broker passes messages over a pipe. Add length checks, descriptor cleanup, documented exit codes, and end-to-end tests for allow, deny, and malformed frames.'
+    scope:
+      - runtime/permissions/broker.rs
+      - runtime/permissions/ipc_pipe.rs
+      - cli/lib.rs
+    deliverables:
+      - 'Framing validation and cleanup in the broker IPC'
+      - 'End-to-end tests for allow, deny, and malformed frames'
+    acceptance_criteria:
+      - id: AC-1
+        criterion: 'IPC frames are length-checked and reject truncated or oversized messages without leaking descriptors.'
+        status: pending
+        evidence: ''
+      - id: AC-2
+        criterion: 'End-to-end tests cover allow, deny, and malformed frames.'
+        status: pending
+        evidence: ''
+      - id: AC-3
+        criterion: 'Broker failure exits use documented codes.'
+        status: pending
+        evidence: ''
+    verification:
+      - check: 'Run broker tests'
+        command: 'cargo test -p deno_permissions broker'
+        expected: 'All matching tests pass'
+        status: pending
+        result: ''
+      - check: 'Compile the CLI'
+        command: 'cargo check -p deno'
+        expected: 'Compile succeeds'
+        status: pending
+        result: ''
+    risks:
+      - 'The broker is experimental and enabled only by environment variable.'
+    history:
+      - date: '2026-12-22'
+        event: created
+        note: 'Seeded from the broker and permission findings in RS-009.'
+  - id: T-0021
+    title: 'Forward missing flags and cache the jsr CLI version lookup'
+    research_ids:
+      - RS-005
+    family: FAM-005
+    plan_ids:
+      - PLAN-003
+    status: ready
+    priority: P2
+    size: S
+    difficulty: simple
+    horizon: next
+    owner: 'unassigned'
+    created: '2026-12-22'
+    updated: '2026-12-22'
+    profile: cli
+    summary: 'The jsr CLI delegation forwards only config, unstable, and log flags. Forward DENO_DIR, --reload, --cached-only, and --import-map where supported, and avoid fetching the full jsr packument on every run.'
+    scope:
+      - cli/tools/jsr_cli.rs
+    deliverables:
+      - 'Expanded flag and environment forwarding'
+      - 'Cached or abbreviated jsr CLI version resolution'
+    acceptance_criteria:
+      - id: AC-1
+        criterion: 'DENO_DIR, --reload, --cached-only, and --import-map are forwarded where the jsr CLI accepts them.'
+        status: pending
+        evidence: ''
+      - id: AC-2
+        criterion: 'Version resolution does not fetch the full packument on every run.'
+        status: pending
+        evidence: ''
+      - id: AC-3
+        criterion: 'Spec tests for publish and pack still pass.'
+        status: pending
+        evidence: ''
+    verification:
+      - check: 'Run jsr CLI spec tests'
+        command: './x test-spec jsr_cli'
+        expected: 'All matching tests pass'
+        status: pending
+        result: ''
+      - check: 'Compile the CLI'
+        command: 'cargo check -p deno'
+        expected: 'Compile succeeds'
+        status: pending
+        result: ''
+    history:
+      - date: '2026-12-22'
+        event: created
+        note: 'Seeded from the jsr CLI review in RS-005.'
+      - date: '2026-12-22'
+        event: planned
+        note: 'Scoped forwarding and version lookup caching.'
+  - id: T-0022
+    title: 'Add download, extraction, and offline fallback test for the jsr CLI'
+    research_ids:
+      - RS-005
+    family: FAM-005
+    plan_ids:
+      - PLAN-003
+    status: ready
+    priority: P2
+    size: M
+    difficulty: moderate
+    horizon: next
+    owner: 'unassigned'
+    created: '2026-12-22'
+    updated: '2026-12-22'
+    profile: cli
+    summary: 'Add a test that exercises jsr CLI version resolution, cache reuse, archive extraction, checksum failure, and offline fallback without relying on the live GitHub release in normal CI.'
+    scope:
+      - cli/tools/jsr_cli.rs
+      - tests/specs/jsr_cli/
+      - tests/util/lib/builders.rs
+    deliverables:
+      - 'Focused tests for resolution, extraction, cache, and offline behavior'
+    acceptance_criteria:
+      - id: AC-1
+        criterion: 'A test exercises version resolution, local archive extraction, cache reuse, and offline fallback.'
+        status: pending
+        evidence: ''
+      - id: AC-2
+        criterion: 'Failure paths report actionable errors for checksum mismatch and blocked network.'
+        status: pending
+        evidence: ''
+      - id: AC-3
+        criterion: 'Spec suite passes.'
+        status: pending
+        evidence: ''
+    verification:
+      - check: 'Run jsr CLI spec tests'
+        command: './x test-spec jsr_cli'
+        expected: 'All matching tests pass'
+        status: pending
+        result: ''
+      - check: 'Compile the CLI'
+        command: 'cargo check -p deno'
+        expected: 'Compile succeeds'
+        status: pending
+        result: ''
+    history:
+      - date: '2026-12-22'
+        event: created
+        note: 'Seeded from the jsr CLI test gap in RS-005.'
+      - date: '2026-12-22'
+        event: planned
+        note: 'Scoped test cases that avoid live network dependence.'
+  - id: T-0023
+    title: 'Pin the jsr CLI version and verify checksums independently'
+    family: FAM-005
+    plan_ids:
+      - PLAN-003
+    status: proposed
+    priority: P1
+    size: M
+    difficulty: hard
+    horizon: next
+    owner: 'unassigned'
+    created: '2026-12-22'
+    updated: '2026-12-22'
+    profile: cli
+    research_ids:
+      - RS-005
+    summary: 'publish and pack select the newest jsr CLI at runtime and check the archive against sums from the same release host. Pin a compatible version, verify from an independent source, and document or add an offline path.'
+    scope:
+      - cli/tools/jsr_cli.rs
+      - tools/install_jsr_cli.ts
+      - .github/workflows/ci.ts
+    deliverables:
+      - 'Pinned jsr CLI version with a documented upgrade path'
+      - 'Independent checksum verification and offline or vendored fallback'
+    acceptance_criteria:
+      - id: AC-1
+        criterion: 'Deno pins a compatible jsr CLI version instead of choosing the newest at runtime.'
+        status: pending
+        evidence: ''
+      - id: AC-2
+        criterion: 'Checksums come from a committed or independent source and are verified before execution.'
+        status: pending
+        evidence: ''
+      - id: AC-3
+        criterion: 'Offline or vendored use is documented and covered by a test where possible.'
+        status: pending
+        evidence: ''
+    verification:
+      - check: 'Run jsr CLI spec tests'
+        command: './x test-spec jsr_cli'
+        expected: 'All matching tests pass'
+        status: pending
+        result: ''
+      - check: 'Compile the CLI'
+        command: 'cargo check -p deno'
+        expected: 'Compile succeeds'
+        status: pending
+        result: ''
+    risks:
+      - 'Pinning the version can delay access to jsr fixes; the upgrade path should stay simple.'
+    history:
+      - date: '2026-12-22'
+        event: created
+        note: 'Seeded from the jsr CLI supply-chain findings in RS-005.'
+
+  - id: T-0024
+    title: 'Honor package.json optionalDependencies in resolution and install'
+    requirements:
+      - REQ-006
+    family: FAM-005
+    plan_ids:
+      - PLAN-009
+    status: ready
+    priority: P2
+    size: L
+    difficulty: moderate
+    horizon: next
+    owner: 'unassigned'
+    created: '2026-12-22'
+    updated: '2026-12-22'
+    profile: runtime
+    research_ids:
+      - RS-011
+    summary: 'package.json resolution exposes dependencies and devDependencies only, so optionalDependencies miss the normal install path. Teach resolution and the installer to honor them and drop the additional_roots workaround for --save-optional.'
+    scope:
+      - libs/package_json/lib.rs
+      - libs/npm_installer/
+      - cli/tools/pm/mod.rs
+      - cli/tools/pm/cache_deps.rs
+    deliverables:
+      - 'optionalDependencies included in resolved package.json deps'
+      - 'Installer materializes optional dependencies on plain install'
+      - '--save-optional no longer needs an additional_roots workaround'
+    acceptance_criteria:
+      - id: AC-1
+        criterion: 'resolve_local_package_json_deps exposes optionalDependencies and the installer materializes them.'
+        status: pending
+        evidence: ''
+      - id: AC-2
+        criterion: '--save-optional installs through the config-derived path without the workaround.'
+        status: pending
+        evidence: ''
+      - id: AC-3
+        criterion: 'Spec tests for add --save-optional and package.json optional dependencies pass.'
+        status: pending
+        evidence: ''
+    verification:
+      - check: 'Run save-optional add specs'
+        command: './x test-spec add::save_optional'
+        expected: 'All matching tests pass'
+        status: pending
+        result: ''
+      - check: 'Compile affected crates'
+        command: 'cargo check -p deno_package_json -p deno_npm_installer -p deno'
+        expected: 'Compile succeeds'
+        status: pending
+        result: ''
+    risks:
+      - 'Optional dependency install semantics vary by package manager and platform.'
+    history:
+      - date: '2026-12-22'
+        event: created
+        note: 'Seeded from the package.json optionalDependencies finding in RS-011.'
+      - date: '2026-12-22'
+        event: planned
+        note: 'Scoped resolution, installer, and removal of the workaround.'
+  - id: T-0025
+    title: 'Stop --no-save from creating an empty config file'
+    research_ids:
+      - RS-011
+    family: FAM-005
+    plan_ids:
+      - PLAN-009
+    status: ready
+    priority: P3
+    size: S
+    difficulty: simple
+    horizon: next
+    owner: 'unassigned'
+    created: '2026-12-22'
+    updated: '2026-12-22'
+    profile: cli
+    summary: 'deno add --no-save in a directory without a config still creates an empty config as a side effect of load_configs. Avoid writing any config when nothing is saved.'
+    scope:
+      - cli/tools/pm/mod.rs
+      - cli/tools/pm/cache_deps.rs
+    deliverables:
+      - 'No config file created when --no-save is used in an empty project'
+      - 'Spec test for this case'
+    acceptance_criteria:
+      - id: AC-1
+        criterion: '--no-save in a directory without config installs without creating deno.json or package.json.'
+        status: pending
+        evidence: ''
+      - id: AC-2
+        criterion: 'Spec tests cover this case.'
+        status: pending
+        evidence: ''
+      - id: AC-3
+        criterion: 'Existing add and install specs pass.'
+        status: pending
+        evidence: ''
+    verification:
+      - check: 'Run no-save add specs'
+        command: './x test-spec add::no_save'
+        expected: 'All matching tests pass'
+        status: pending
+        result: ''
+      - check: 'Compile the CLI'
+        command: 'cargo check -p deno'
+        expected: 'Compile succeeds'
+        status: pending
+        result: ''
+    history:
+      - date: '2026-12-22'
+        event: created
+        note: 'Seeded from the --no-save side effect finding in RS-011.'
+      - date: '2026-12-22'
+        event: planned
+        note: 'Scoped loader behavior and a focused spec test.'
+  - id: T-0026
+    title: 'Add property and differential tests for lockfile import and packument parsing'
+    requirements:
+      - REQ-006
+    family: FAM-005
+    plan_ids:
+      - PLAN-009
+    status: proposed
+    priority: P2
+    size: L
+    difficulty: hard
+    horizon: future
+    owner: 'unassigned'
+    created: '2026-12-22'
+    updated: '2026-12-22'
+    profile: runtime
+    research_ids:
+      - RS-011
+    summary: 'Lockfile importers for npm, pnpm, yarn, and bun and the hand-written SIMD packument parser have limited direct tests. Add property or differential tests that run without network.'
+    scope:
+      - libs/npm/
+      - libs/npm/fast_registry_json.rs
+      - libs/resolver/
+    deliverables:
+      - 'Property tests for lockfile importer invariants and round trips'
+      - 'Differential tests comparing the SIMD parser with serde_json'
+    acceptance_criteria:
+      - id: AC-1
+        criterion: 'Property tests cover npm, pnpm, yarn, and bun lockfile import invariants.'
+        status: pending
+        evidence: ''
+      - id: AC-2
+        criterion: 'The SIMD packument parser matches serde_json on generated and fixture inputs.'
+        status: pending
+        evidence: ''
+      - id: AC-3
+        criterion: 'Tests run in CI without network access.'
+        status: pending
+        evidence: ''
+    verification:
+      - check: 'Run deno_npm tests'
+        command: 'cargo test -p deno_npm'
+        expected: 'All tests pass'
+        status: pending
+        result: ''
+      - check: 'Run deno_resolver tests'
+        command: 'cargo test -p deno_resolver'
+        expected: 'All tests pass'
+        status: pending
+        result: ''
+    history:
+      - date: '2026-12-22'
+        event: created
+        note: 'Seeded from solver and lockfile test gaps in RS-011.'
+  - id: T-0027
+    title: 'Remove stale v2.5 warning and dead unstable flags'
+    research_ids:
+      - RS-012
+    family: FAM-006
+    plan_ids:
+      - PLAN-007
+    status: ready
+    priority: P2
+    size: S
+    difficulty: simple
+    horizon: current
+    owner: 'unassigned'
+    created: '2026-12-22'
+    updated: '2026-12-22'
+    profile: cli
+    summary: 'Remove the stale TODO to remove the legacy --unstable warning in Deno v2.5 (cli/lib.rs:1083), and remove or explicitly deprecate the no-op lockfile-v5 and node-globals unstable flags.'
+    scope:
+      - cli/lib.rs
+      - runtime/features/data.rs
+      - runtime/features/gen.js
+      - runtime/features/gen.rs
+      - runtime/features/build.rs
+      - libs/cli_parser/src/defs.rs
+      - libs/cli_parser/src/convert.rs
+      - tests/specs/flags/
+    deliverables:
+      - 'Updated legacy --unstable behavior with no stale version comment'
+      - 'Dead or explicitly deprecated unstable flags with tests'
+    acceptance_criteria:
+      - id: AC-1
+        criterion: 'The stale v2.5 TODO and warning path are removed or updated to current policy.'
+        status: pending
+        evidence: ''
+      - id: AC-2
+        criterion: 'lockfile-v5 and node-globals lose their no-op surface or are explicitly deprecated with a test.'
+        status: pending
+        evidence: ''
+      - id: AC-3
+        criterion: 'Parser tests and flag specs pass.'
+        status: pending
+        evidence: ''
+    verification:
+      - check: 'Run flag spec tests'
+        command: './x test-spec flags'
+        expected: 'All matching tests pass'
+        status: pending
+        result: ''
+      - check: 'Compile CLI and parser'
+        command: 'cargo check -p deno -p deno_cli_parser'
+        expected: 'Compile succeeds'
+        status: pending
+        result: ''
+    history:
+      - date: '2026-12-22'
+        event: created
+        note: 'Seeded from the unstable flag and stale deprecation audit in RS-012.'
+      - date: '2026-12-22'
+        event: planned
+        note: 'Scoped warning cleanup and two dead flags.'
+  - id: T-0028
+    title: 'Tooling hygiene: lint lookup, debug prints, deno path, and dax pin'
+    requirements:
+      - REQ-004
+      - REQ-006
+    research_ids:
+      - RS-007
+      - RS-012
+    family: FAM-006
+    plan_ids:
+      - PLAN-007
+    status: ready
+    priority: P3
+    size: S
+    difficulty: simple
+    horizon: next
+    owner: 'unassigned'
+    created: '2026-12-22'
+    updated: '2026-12-22'
+    profile: process
+    summary: 'Fix the O(n) lookup at cli/tools/lint/mod.rs:554, remove [no-deno-api] debug prints from tools/lint.js, use the current deno executable in format and lint tools, and pin the dax import used by ./x.'
+    scope:
+      - cli/tools/lint/mod.rs
+      - tools/lint.js
+      - tools/format.js
+      - tools/x.ts
+      - tools/deno.lock.json
+    deliverables:
+      - 'Indexed lint lookup'
+      - 'Quiet lint output and current-binary invocation'
+      - 'Pinned and locked tooling imports'
+    acceptance_criteria:
+      - id: AC-1
+        criterion: 'Lint plugin lookup no longer scans linearly at cli/tools/lint/mod.rs:554.'
+        status: pending
+        evidence: ''
+      - id: AC-2
+        criterion: 'lint.js debug prints are removed and format and lint tools use the current deno executable.'
+        status: pending
+        evidence: ''
+      - id: AC-3
+        criterion: 'The dax import for ./x is pinned and locked.'
+        status: pending
+        evidence: ''
+    verification:
+      - check: 'Lint changed tooling scripts'
+        command: 'deno lint --config=tools/deno.json tools/lint.js tools/format.js tools/x.ts'
+        expected: 'Lint reports no problems'
+        status: pending
+        result: ''
+      - check: 'Compile the CLI lint tool'
+        command: 'cargo check -p deno'
+        expected: 'Compile succeeds'
+        status: pending
+        result: ''
+    history:
+      - date: '2026-12-22'
+        event: created
+        note: 'Seeded from tooling findings in RS-012 and RS-007.'
+      - date: '2026-12-22'
+        event: planned
+        note: 'Scoped four small tooling fixes.'
+  - id: T-0029
+    title: 'Fill serve TODOs for worker specifiers'
+    research_ids:
+      - RS-012
+    family: FAM-006
+    plan_ids:
+      - PLAN-007
+    status: ready
+    priority: P3
+    size: S
+    difficulty: simple
+    horizon: future
+    owner: 'unassigned'
+    created: '2026-12-22'
+    updated: '2026-12-22'
+    profile: cli
+    summary: 'cli/tools/serve.rs:99,165 pass empty specifier lists with bare TODO(bartlomieju) comments. Implement real specifier handling or replace the placeholders with explicit behavior and a tracked issue link.'
+    scope:
+      - cli/tools/serve.rs
+    deliverables:
+      - 'No bare placeholder TODOs remain for serve worker specifiers'
+      - 'Behavior covered by serve tests where applicable'
+    acceptance_criteria:
+      - id: AC-1
+        criterion: 'No bare TODO(bartlomieju) placeholder remains in serve.rs around worker specifiers.'
+        status: pending
+        evidence: ''
+      - id: AC-2
+        criterion: 'The chosen behavior is documented in a comment or linked issue.'
+        status: pending
+        evidence: ''
+      - id: AC-3
+        criterion: 'The CLI compiles.'
+        status: pending
+        evidence: ''
+    verification:
+      - check: 'Search for bare TODOs'
+        command: 'grep -n "TODO(bartlomieju)" cli/tools/serve.rs'
+        expected: 'No bare placeholder TODOs remain'
+        status: pending
+        result: ''
+      - check: 'Compile the CLI'
+        command: 'cargo check -p deno'
+        expected: 'Compile succeeds'
+        status: pending
+        result: ''
+    history:
+      - date: '2026-12-22'
+        event: created
+        note: 'Seeded from the serve TODO finding in the baseline review.'
+      - date: '2026-12-22'
+        event: planned
+        note: 'Scoped the two placeholder comments.'
+  - id: T-0030
+    title: 'Deduplicate REPL and HMR helpers'
+    research_ids:
+      - RS-012
+    family: FAM-006
+    plan_ids:
+      - PLAN-007
+    status: proposed
+    priority: P3
+    size: S
+    difficulty: moderate
+    horizon: future
+    owner: 'unassigned'
+    created: '2026-12-22'
+    updated: '2026-12-22'
+    profile: cli
+    summary: 'HMR logic is duplicated between cli/tools/repl/session.rs:194 and cli/tools/run/hmr.rs, and a regex is duplicated at session.rs:1066. Extract shared helpers without changing behavior.'
+    scope:
+      - cli/tools/repl/session.rs
+      - cli/tools/run/hmr.rs
+    deliverables:
+      - 'Shared HMR helper used by REPL and run'
+      - 'One regex definition with no duplicate copy'
+    acceptance_criteria:
+      - id: AC-1
+        criterion: 'REPL and run HMR use one shared implementation with no duplicated regexes.'
+        status: pending
+        evidence: ''
+      - id: AC-2
+        criterion: 'REPL and HMR spec tests pass.'
+        status: pending
+        evidence: ''
+      - id: AC-3
+        criterion: 'No behavior change is observed in REPL or watch mode.'
+        status: pending
+        evidence: ''
+    verification:
+      - check: 'Run REPL spec tests'
+        command: './x test-spec repl'
+        expected: 'All matching tests pass'
+        status: pending
+        result: ''
+      - check: 'Compile the CLI'
+        command: 'cargo check -p deno'
+        expected: 'Compile succeeds'
+        status: pending
+        result: ''
+    history:
+      - date: '2026-12-22'
+        event: created
+        note: 'Seeded from the REPL and HMR duplication finding in the baseline review.'
+  - id: T-0031
+    title: 'Decide the TypeScript checker strategy'
+    requirements:
+      - REQ-004
+    family: FAM-007
+    plan_ids:
+      - PLAN-002
+    status: ready
+    priority: P1
+    size: M
+    difficulty: hard
+    horizon: next
+    owner: 'unassigned'
+    created: '2026-12-22'
+    updated: '2026-12-22'
+    profile: process
+    research_ids:
+      - RS-004
+    summary: 'After the 2.9.9 rollback, choose either the vendored TypeScript fork or a native tsgo path. Record the decision, rationale, risks, and follow-ups in RS-004 and update affected tasks.'
+    scope:
+      - cli/tsc/
+      - cli/type_checker.rs
+      - cli/lsp/
+      - WORK.YML
+    deliverables:
+      - 'Recorded decision in RS-004'
+      - 'Updated plan milestones and follow-up tasks'
+    acceptance_criteria:
+      - id: AC-1
+        criterion: 'RS-004 records one chosen strategy with rationale, risks, and follow-ups.'
+        status: pending
+        evidence: ''
+      - id: AC-2
+        criterion: 'Tasks T-0032 and T-0033 are updated or cancelled to match the decision.'
+        status: pending
+        evidence: ''
+      - id: AC-3
+        criterion: 'The plan status and milestones reflect the decision.'
+        status: pending
+        evidence: ''
+    verification:
+      - check: 'Check the research record'
+        command: 'deno run -A tools/work.ts show RS-004'
+        expected: 'Decision, rationale, and open questions are recorded'
+        status: pending
+        result: ''
+      - check: 'Validate the work record'
+        command: 'deno run -A tools/work.ts validate'
+        expected: 'WORK.YML is valid with 0 errors'
+        status: pending
+        result: ''
+    risks:
+      - 'Maintainers must agree; a stalled decision blocks T-0032 and T-0033.'
+    blocks:
+      - T-0032
+      - T-0033
+    history:
+      - date: '2026-12-22'
+        event: created
+        note: 'Seeded from the TypeScript rollback findings in RS-004.'
+      - date: '2026-12-22'
+        event: planned
+        note: 'Scoped the decision record and follow-up updates.'
+  - id: T-0032
+    title: 'Remove or implement --unstable-tsgo placeholder and single-variant TsServer'
+    family: FAM-007
+    plan_ids:
+      - PLAN-002
+    status: proposed
+    priority: P2
+    size: M
+    difficulty: moderate
+    horizon: future
+    owner: 'unassigned'
+    created: '2026-12-22'
+    updated: '2026-12-22'
+    profile: runtime
+    research_ids:
+      - RS-004
+    summary: '--unstable-tsgo is parsed and stored but nothing reads it for type checking, and cli/lsp/ts_server.rs has a one-variant enum. Remove both or implement the chosen backend.'
+    scope:
+      - runtime/features/data.rs
+      - libs/cli_parser/src/defs.rs
+      - libs/cli_parser/src/convert.rs
+      - cli/standalone/binary.rs
+      - cli/lsp/ts_server.rs
+      - cli/tsc/
+    deliverables:
+      - 'Flag and ts_server cleanup or real backend implementation'
+      - 'Updated flags spec and parser tests'
+    acceptance_criteria:
+      - id: AC-1
+        criterion: 'The flag is either wired to a real checker or removed with migration notes.'
+        status: pending
+        evidence: ''
+      - id: AC-2
+        criterion: 'TsServer is either a real multi-backend abstraction or removed.'
+        status: pending
+        evidence: ''
+      - id: AC-3
+        criterion: 'LSP and parser tests pass.'
+        status: pending
+        evidence: ''
+    verification:
+      - check: 'Compile CLI and parser'
+        command: 'cargo check -p deno -p deno_cli_parser'
+        expected: 'Compile succeeds'
+        status: pending
+        result: ''
+      - check: 'Run flag spec tests'
+        command: './x test-spec flags'
+        expected: 'All matching tests pass'
+        status: pending
+        result: ''
+    depends_on:
+      - T-0031
+    history:
+      - date: '2026-12-22'
+        event: created
+        note: 'Seeded from the tsgo placeholder findings in RS-004.'
+  - id: T-0033
+    title: 'Automate the vendored TypeScript fork upgrade'
+    family: FAM-007
+    plan_ids:
+      - PLAN-002
+    status: proposed
+    priority: P2
+    size: M
+    difficulty: hard
+    horizon: future
+    owner: 'unassigned'
+    created: '2026-12-22'
+    updated: '2026-12-22'
+    profile: runtime
+    research_ids:
+      - RS-004
+    summary: 'If the fork stays, replace the manual upgrade process in cli/tsc/README.md with a reproducible script and CI diff check. If the native path wins, retire the fork instead.'
+    scope:
+      - cli/tsc/README.md
+      - cli/tsc/
+      - tools/
+    deliverables:
+      - 'Upgrade script or CI check, or fork removal if the decision retires it'
+      - 'Updated cli/tsc/README.md'
+    acceptance_criteria:
+      - id: AC-1
+        criterion: 'A reproducible script or CI job produces the fork update and shows a reviewable diff, or the fork is removed.'
+        status: pending
+        evidence: ''
+      - id: AC-2
+        criterion: 'The manual steps in cli/tsc/README.md are replaced or reduced.'
+        status: pending
+        evidence: ''
+      - id: AC-3
+        criterion: 'The check runs against the pinned TypeScript version.'
+        status: pending
+        evidence: ''
+    verification:
+      - check: 'Check fork drift'
+        command: 'deno run -A tools/update_typescript.js --check'
+        expected: 'The fork matches the pinned upstream version or reports the expected diff'
+        status: pending
+        result: ''
+      - check: 'Compile the CLI'
+        command: 'cargo check -p deno'
+        expected: 'Compile succeeds'
+        status: pending
+        result: ''
+    depends_on:
+      - T-0031
+    history:
+      - date: '2026-12-22'
+        event: created
+        note: 'Seeded from the TypeScript fork upgrade risk in RS-004.'
+  - id: T-0034
+    title: 'Replace silent desktop op no-ops with explicit errors or gates'
+    requirements:
+      - REQ-006
+    research_ids:
+      - RS-009
+      - RS-010
+    family: FAM-008
+    plan_ids:
+      - PLAN-010
+    status: ready
+    priority: P2
+    size: S
+    difficulty: moderate
+    horizon: next
+    owner: 'unassigned'
+    created: '2026-12-22'
+    updated: '2026-12-22'
+    profile: runtime
+    summary: 'Desktop ops are compiled into the shared runtime snapshot and silently do nothing outside desktop builds. Return a clear error or feature-gate them so misuse is visible.'
+    scope:
+      - runtime/ops/desktop.rs
+      - runtime/worker.rs
+      - cli/rt_desktop/lib.rs
+    deliverables:
+      - 'Explicit error or feature gate when DesktopApi is absent'
+      - 'Tests for the non-desktop behavior'
+    acceptance_criteria:
+      - id: AC-1
+        criterion: 'Desktop ops return a clear error or are excluded when no DesktopApi is present.'
+        status: pending
+        evidence: ''
+      - id: AC-2
+        criterion: 'The existing desktop happy path still works.'
+        status: pending
+        evidence: ''
+      - id: AC-3
+        criterion: 'deno_runtime tests pass.'
+        status: pending
+        evidence: ''
+    verification:
+      - check: 'Run runtime tests'
+        command: 'cargo test -p deno_runtime'
+        expected: 'All tests pass'
+        status: pending
+        result: ''
+      - check: 'Compile the CLI'
+        command: 'cargo check -p deno'
+        expected: 'Compile succeeds'
+        status: pending
+        result: ''
+    history:
+      - date: '2026-12-22'
+        event: created
+        note: 'Seeded from the silent desktop op finding in RS-009 and RS-010.'
+      - date: '2026-12-22'
+        event: planned
+        note: 'Scoped explicit failure or gating plus tests.'
+  - id: T-0035
+    title: 'Add desktop helper tests and packaging specs'
+    research_ids:
+      - RS-010
+    family: FAM-008
+    plan_ids:
+      - PLAN-010
+    status: ready
+    priority: P2
+    size: M
+    difficulty: moderate
+    horizon: next
+    owner: 'unassigned'
+    created: '2026-12-22'
+    updated: '2026-12-22'
+    profile: cli
+    summary: 'Desktop has 8.4k lines and only two spec tests. Add unit tests for pure packaging, metadata, and framework detection helpers, and add specs for argument validation and packaging paths.'
+    scope:
+      - cli/tools/desktop.rs
+      - cli/tools/framework.rs
+      - tests/specs/check/desktop_flag/
+      - tests/specs/run/desktop_error_report_no_escape/
+    deliverables:
+      - 'Unit tests for pure desktop helpers'
+      - 'New spec tests for argument validation and packaging metadata'
+    acceptance_criteria:
+      - id: AC-1
+        criterion: 'Pure helper functions for packaging, metadata, and framework detection have unit tests.'
+        status: pending
+        evidence: ''
+      - id: AC-2
+        criterion: 'At least one new spec covers desktop argument validation and one covers a packaging helper path.'
+        status: pending
+        evidence: ''
+      - id: AC-3
+        criterion: 'Desktop unit tests pass or platform-specific tests skip cleanly.'
+        status: pending
+        evidence: ''
+    verification:
+      - check: 'Run desktop unit tests'
+        command: 'cargo test -p deno desktop'
+        expected: 'All matching tests pass'
+        status: pending
+        result: ''
+      - check: 'Run desktop spec tests'
+        command: './x test-spec desktop'
+        expected: 'All matching tests pass'
+        status: pending
+        result: ''
+    blocks:
+      - T-0036
+    history:
+      - date: '2026-12-22'
+        event: created
+        note: 'Seeded from the desktop test coverage gap in RS-010.'
+      - date: '2026-12-22'
+        event: planned
+        note: 'Scoped pure helper unit tests and new specs.'
+  - id: T-0036
+    title: 'Split cli/tools/desktop.rs into backend, HMR, packaging, and signing modules'
+    requirements:
+      - REQ-006
+    family: FAM-008
+    plan_ids:
+      - PLAN-010
+    status: proposed
+    priority: P2
+    size: L
+    difficulty: hard
+    horizon: future
+    owner: 'unassigned'
+    created: '2026-12-22'
+    updated: '2026-12-22'
+    profile: runtime
+    research_ids:
+      - RS-010
+    summary: 'cli/tools/desktop.rs is 8.4k lines and mixes packaging for four platform formats, signing, HMR, and backend downloads. Split it into modules after tests exist.'
+    scope:
+      - cli/tools/desktop.rs
+      - cli/tools/desktop/
+    deliverables:
+      - 'Desktop tool split into focused modules'
+      - 'Tests moved with the code'
+    acceptance_criteria:
+      - id: AC-1
+        criterion: 'Desktop code is split into backend, HMR, packaging, and signing modules.'
+        status: pending
+        evidence: ''
+      - id: AC-2
+        criterion: 'Tests from T-0035 move with the code and pass.'
+        status: pending
+        evidence: ''
+      - id: AC-3
+        criterion: 'No behavior change except clearly recorded fixes.'
+        status: pending
+        evidence: ''
+    verification:
+      - check: 'Compile the CLI'
+        command: 'cargo check -p deno'
+        expected: 'Compile succeeds'
+        status: pending
+        result: ''
+      - check: 'Run desktop unit tests'
+        command: 'cargo test -p deno desktop'
+        expected: 'All matching tests pass'
+        status: pending
+        result: ''
+    depends_on:
+      - T-0035
+    risks:
+      - 'Platform-specific code paths are hard to exercise on one machine.'
+    history:
+      - date: '2026-12-22'
+        event: created
+        note: 'Seeded from the desktop giant-file finding in RS-010.'
+  - id: T-0037
+    title: 'Implement desktop HMR for Next.js, Astro, and Remix'
+    requirements:
+      - REQ-006
+    family: FAM-008
+    plan_ids:
+      - PLAN-010
+    status: proposed
+    priority: P3
+    size: M
+    difficulty: hard
+    horizon: future
+    owner: 'unassigned'
+    created: '2026-12-22'
+    updated: '2026-12-22'
+    profile: runtime
+    research_ids:
+      - RS-010
+    summary: 'cli/tools/framework.rs has TODO gaps that skip desktop --hmr for Next.js, Astro, and Remix. Add dev-server handling and test fixtures for each framework.'
+    scope:
+      - cli/tools/framework.rs
+      - cli/tools/desktop.rs
+      - cli/rt_desktop/
+    deliverables:
+      - 'Framework HMR handling for Next.js, Astro, and Remix'
+      - 'Fixtures or tests for each framework path'
+    acceptance_criteria:
+      - id: AC-1
+        criterion: 'Framework HMR detection no longer skips Next.js, Astro, and Remix.'
+        status: pending
+        evidence: ''
+      - id: AC-2
+        criterion: 'Each framework has a documented dev-server command and a test or fixture.'
+        status: pending
+        evidence: ''
+      - id: AC-3
+        criterion: 'Existing Vite HMR tests still pass.'
+        status: pending
+        evidence: ''
+    verification:
+      - check: 'Run framework unit tests'
+        command: 'cargo test -p deno framework'
+        expected: 'All matching tests pass'
+        status: pending
+        result: ''
+      - check: 'Run desktop spec tests'
+        command: './x test-spec desktop'
+        expected: 'All matching tests pass'
+        status: pending
+        result: ''
+    history:
+      - date: '2026-12-22'
+        event: created
+        note: 'Seeded from the framework HMR TODOs in RS-010.'
+  - id: T-0038
+    title: 'Define release, trust, and ABI policy for desktop backend binaries'
+    requirements:
+      - REQ-004
+      - REQ-006
+      - REQ-013
+    family: FAM-008
+    plan_ids:
+      - PLAN-010
+    status: proposed
+    priority: P1
+    size: M
+    difficulty: hard
+    horizon: next
+    owner: 'unassigned'
+    created: '2026-12-22'
+    updated: '2026-12-22'
+    profile: process
+    research_ids:
+      - RS-010
+    summary: 'Desktop downloads Laufey backend binaries from a third-party account and pins sums and ABI 34. Define ownership, release pinning, checksums, signing, and update cadence in writing.'
+    scope:
+      - cli/tools/desktop.rs
+      - cli/laufey_sums.lock
+      - cli/rt_desktop/lib.rs
+      - doc/desktop-architecture.md
+    deliverables:
+      - 'Written backend trust and release policy linked from the desktop architecture doc'
+      - 'Code or build changes required by the policy'
+    acceptance_criteria:
+      - id: AC-1
+        criterion: 'A written policy covers backend source ownership, ABI pinning, checksums, signing, and update cadence.'
+        status: pending
+        evidence: ''
+      - id: AC-2
+        criterion: 'The ABI assert and downloadable release source follow the policy.'
+        status: pending
+        evidence: ''
+      - id: AC-3
+        criterion: 'The policy is linked from doc/desktop-architecture.md and this task.'
+        status: pending
+        evidence: ''
+    verification:
+      - check: 'Check ABI assert and pin'
+        command: 'grep -n "LAUFEY_API_VERSION" cli/rt_desktop/lib.rs'
+        expected: 'Assert matches the documented policy'
+        status: pending
+        result: ''
+      - check: 'Validate the work record'
+        command: 'deno run -A tools/work.ts validate'
+        expected: 'WORK.YML is valid with 0 errors'
+        status: pending
+        result: ''
+    risks:
+      - 'A third-party backend source is a supply-chain risk.'
+    history:
+      - date: '2026-12-22'
+        event: created
+        note: 'Seeded from the desktop backend trust findings in RS-010.'
+
+  - id: T-0039
+    title: 'Make --engine quickjs fail clearly on dev builds or pass through'
+    requirements:
+      - REQ-006
+    research_ids:
+      - RS-010
+    family: FAM-009
+    plan_ids:
+      - PLAN-011
+    status: ready
+    priority: P2
+    size: S
+    difficulty: moderate
+    horizon: next
+    owner: 'unassigned'
+    created: '2026-12-22'
+    updated: '2026-12-22'
+    profile: runtime
+    summary: '--engine quickjs is silently ignored when the dev denort or libdenort is V8-only. Either pass the engine through or return a clear error that names the required runtime.'
+    scope:
+      - cli/standalone/binary.rs
+      - cli/tools/compile.rs
+      - cli/tools/desktop.rs
+      - cli/rt/
+    deliverables:
+      - 'Clear behavior for --engine quickjs on dev builds'
+      - 'Spec test for the chosen behavior'
+    acceptance_criteria:
+      - id: AC-1
+        criterion: 'Dev builds either honor --engine quickjs or return a clear error naming the required runtime.'
+        status: pending
+        evidence: ''
+      - id: AC-2
+        criterion: 'A spec test covers the behavior.'
+        status: pending
+        evidence: ''
+      - id: AC-3
+        criterion: 'Existing compile and desktop specs pass.'
+        status: pending
+        evidence: ''
+    verification:
+      - check: 'Run QuickJS compile spec'
+        command: './x test-spec compile::engine_quickjs'
+        expected: 'All matching tests pass'
+        status: pending
+        result: ''
+      - check: 'Compile the CLI'
+        command: 'cargo check -p deno'
+        expected: 'Compile succeeds'
+        status: pending
+        result: ''
+    history:
+      - date: '2026-12-22'
+        event: created
+        note: 'Seeded from the QuickJS silent-ignore finding in RS-010.'
+      - date: '2026-12-22'
+        event: planned
+        note: 'Scoped clear failure or pass-through plus a spec test.'
+  - id: T-0040
+    title: 'Decide the QuickJS roadmap and security-update policy'
+    requirements:
+      - REQ-004
+      - REQ-006
+    family: FAM-009
+    plan_ids:
+      - PLAN-011
+    status: proposed
+    priority: P1
+    size: M
+    difficulty: hard
+    horizon: future
+    owner: 'unassigned'
+    created: '2026-12-22'
+    updated: '2026-12-22'
+    profile: process
+    research_ids:
+      - RS-010
+    summary: 'The QuickJS backend is experimental, has one smoke spec, and its help says it lacks V8 security updates. Decide whether it is supported, experimental, or removed, and record the security policy.'
+    scope:
+      - libs/deno_v8/
+      - cli/rt/
+      - cli/rt_desktop/
+      - .github/workflows/ci.ts
+      - doc/
+    deliverables:
+      - 'Recorded roadmap and security policy in RS-010'
+      - 'CI, docs, and flag changes that match the decision'
+    acceptance_criteria:
+      - id: AC-1
+        criterion: 'RS-010 records whether QuickJS is supported, experimental, or removed, with a security-update policy.'
+        status: pending
+        evidence: ''
+      - id: AC-2
+        criterion: 'If kept, CI builds and tests the backend and the flag is documented; if removed, flags and artifacts are removed.'
+        status: pending
+        evidence: ''
+      - id: AC-3
+        criterion: 'Follow-up tasks reflect the decision.'
+        status: pending
+        evidence: ''
+    verification:
+      - check: 'Check the research record'
+        command: 'deno run -A tools/work.ts show RS-010'
+        expected: 'Roadmap and security policy are recorded'
+        status: pending
+        result: ''
+      - check: 'Validate the work record'
+        command: 'deno run -A tools/work.ts validate'
+        expected: 'WORK.YML is valid with 0 errors'
+        status: pending
+        result: ''
+    risks:
+      - 'A second engine multiplies CI and compatibility work if kept.'
+    history:
+      - date: '2026-12-22'
+        event: created
+        note: 'Seeded from the QuickJS maturity findings in RS-010.'
+  - id: T-0041
+    title: 'Remove blanket Node compat flaky mode and hash runner submodule contents'
+    research_ids:
+      - RS-007
+    family: FAM-010
+    plan_ids:
+      - PLAN-006
+    status: ready
+    priority: P2
+    size: S
+    difficulty: simple
+    horizon: next
+    owner: 'unassigned'
+    created: '2026-12-22'
+    updated: '2026-12-22'
+    profile: process
+    summary: 'tests/node_compat/mod.rs:191 marks every test flaky on CI, and the CI input hash omits tests/node_compat/runner/suite. Remove the blanket flag and include the submodule contents in hashing.'
+    scope:
+      - tests/node_compat/mod.rs
+      - tests/util/lib/hash.rs
+      - tests/node_compat/config.jsonc
+    deliverables:
+      - 'Explicit flaky handling only for tests marked flaky'
+      - 'Runner submodule contents included in the CI hash'
+    acceptance_criteria:
+      - id: AC-1
+        criterion: 'CI no longer treats every Node compat test as flaky; explicit flaky flags remain.'
+        status: pending
+        evidence: ''
+      - id: AC-2
+        criterion: 'The Node compat CI hash includes runner/suite contents.'
+        status: pending
+        evidence: ''
+      - id: AC-3
+        criterion: 'The Node compat test crate compiles and its runner tests pass.'
+        status: pending
+        evidence: ''
+    verification:
+      - check: 'Compile the Node compat test crate'
+        command: 'cargo check -p node_compat_tests'
+        expected: 'Compile succeeds'
+        status: pending
+        result: ''
+      - check: 'Run hash helper tests'
+        command: 'cargo test -p test_util hash'
+        expected: 'All matching tests pass'
+        status: pending
+        result: ''
+    history:
+      - date: '2026-12-22'
+        event: created
+        note: 'Seeded from the flaky policy and hash findings in RS-007.'
+      - date: '2026-12-22'
+        event: planned
+        note: 'Scoped the flaky flag removal and hash input fix.'
+  - id: T-0042
+    title: 'Add ./x test-integration and ./x test-wpt and fill tests/README.md'
+    research_ids:
+      - RS-006
+      - RS-007
+    family: FAM-010
+    plan_ids:
+      - PLAN-006
+    status: ready
+    priority: P3
+    size: S
+    difficulty: simple
+    horizon: next
+    owner: 'unassigned'
+    created: '2026-12-22'
+    updated: '2026-12-22'
+    profile: process
+    summary: 'Add developer commands for integration and WPT suites to tools/x.ts, and replace the one-line tests/README.md with a map of suites and commands.'
+    scope:
+      - tools/x.ts
+      - tests/README.md
+      - doc/testing.md
+    deliverables:
+      - 'New ./x commands with help text'
+      - 'Filled tests/README.md'
+    acceptance_criteria:
+      - id: AC-1
+        criterion: 'Both commands run the matching suites and accept filters or --list where useful.'
+        status: pending
+        evidence: ''
+      - id: AC-2
+        criterion: 'tests/README.md explains suites and commands.'
+        status: pending
+        evidence: ''
+      - id: AC-3
+        criterion: 'Help output lists the new commands.'
+        status: pending
+        evidence: ''
+    verification:
+      - check: 'Lint the x tool'
+        command: 'deno lint --config=tools/deno.json tools/x.ts'
+        expected: 'Lint reports no problems'
+        status: pending
+        result: ''
+      - check: 'Check help output'
+        command: './x --help'
+        expected: 'test-integration and test-wpt appear in the command list'
+        status: pending
+        result: ''
+    history:
+      - date: '2026-12-22'
+        event: created
+        note: 'Seeded from the developer command gap in RS-007.'
+      - date: '2026-12-22'
+        event: planned
+        note: 'Scoped two commands and the test README.'
+  - id: T-0043
+    title: 'Add CI helper tests, shard specs on main, and add test-impact selection'
+    family: FAM-010
+    plan_ids:
+      - PLAN-006
+    status: proposed
+    priority: P2
+    size: L
+    difficulty: hard
+    horizon: future
+    owner: 'unassigned'
+    created: '2026-12-22'
+    updated: '2026-12-22'
+    profile: process
+    research_ids:
+      - RS-007
+    summary: 'Add tests for CI helper functions, shard spec tests on main pushes, and select tests from changed paths with a local fallback when the external hash service is unavailable.'
+    scope:
+      - .github/workflows/ci.ts
+      - .github/workflows/ci.generated.yml
+      - tests/util/lib/hash.rs
+      - tools/
+    deliverables:
+      - 'Unit tests for CI helper functions'
+      - 'Sharding on main pushes'
+      - 'Path-based test selection with a local fallback'
+    acceptance_criteria:
+      - id: AC-1
+        criterion: 'CI helper functions have unit tests.'
+        status: pending
+        evidence: ''
+      - id: AC-2
+        criterion: 'Spec tests are sharded on main pushes as well as PRs.'
+        status: pending
+        evidence: ''
+      - id: AC-3
+        criterion: 'Test selection uses changed paths and has a local fallback when the hash service is unavailable.'
+        status: pending
+        evidence: ''
+    verification:
+      - check: 'Lint the CI source'
+        command: 'deno lint --config=tools/deno.json .github/workflows/ci.ts'
+        expected: 'Lint reports no problems'
+        status: pending
+        result: ''
+      - check: 'Regenerate the workflow'
+        command: 'deno run -A .github/workflows/ci.ts'
+        expected: 'ci.generated.yml stays in sync with ci.ts'
+        status: pending
+        result: ''
+    risks:
+      - 'CI changes affect every contributor; measure job time before and after.'
+    history:
+      - date: '2026-12-22'
+        event: created
+        note: 'Seeded from the CI helper and hashing findings in RS-007.'
+  - id: T-0044
+    title: 'Make WPT runs incremental and add a coverage ratchet'
+    family: FAM-010
+    plan_ids:
+      - PLAN-006
+    status: proposed
+    priority: P2
+    size: L
+    difficulty: hard
+    horizon: future
+    owner: 'unassigned'
+    created: '2026-12-22'
+    updated: '2026-12-22'
+    profile: process
+    research_ids:
+      - RS-007
+    summary: 'WPT runs the full suite on Linux release builds and there is no coverage ratchet. Add affected-group selection and expectation refresh, and collect coverage with a ratchet.'
+    scope:
+      - tests/wpt/wpt.ts
+      - .github/workflows/ci.ts
+      - tools/
+    deliverables:
+      - 'Incremental WPT selection and expectation refresh flow'
+      - 'Coverage collection and ratchet'
+    acceptance_criteria:
+      - id: AC-1
+        criterion: 'WPT runs affected groups on PRs and refreshes expectations in a controlled way.'
+        status: pending
+        evidence: ''
+      - id: AC-2
+        criterion: 'Coverage is collected and a ratchet prevents regressions.'
+        status: pending
+        evidence: ''
+      - id: AC-3
+        criterion: 'CI time and flake rate are measured before and after.'
+        status: pending
+        evidence: ''
+    verification:
+      - check: 'Lint the WPT runner'
+        command: 'deno lint --config=tools/deno.json tests/wpt/wpt.ts'
+        expected: 'Lint reports no problems'
+        status: pending
+        result: ''
+      - check: 'Regenerate the workflow'
+        command: 'deno run -A .github/workflows/ci.ts'
+        expected: 'ci.generated.yml stays in sync with ci.ts'
+        status: pending
+        result: ''
+    history:
+      - date: '2026-12-22'
+        event: created
+        note: 'Seeded from the WPT and coverage findings in RS-007.'
+  - id: T-0045
+    title: 'Extract shared CLI flag value types from deno_cli_parser dependencies'
+    family: FAM-011
+    plan_ids:
+      - PLAN-007
+    status: proposed
+    priority: P2
+    size: L
+    difficulty: moderate
+    horizon: next
+    owner: 'unassigned'
+    created: '2026-12-22'
+    updated: '2026-12-22'
+    profile: runtime
+    research_ids:
+      - RS-008
+    summary: 'deno_cli_parser depends on deno_runtime, deno_npm_installer, deno_bundle_runtime, and deno_permissions only for value types and messages. Move shared types into a small crate so the parser builds without the runtime graph.'
+    scope:
+      - libs/cli_parser/Cargo.toml
+      - libs/cli_parser/src/
+      - cli/args/
+    deliverables:
+      - 'Small shared types crate with no runtime dependencies'
+      - 'Updated parser and CLI imports'
+    acceptance_criteria:
+      - id: AC-1
+        criterion: 'deno_cli_parser no longer depends on deno_runtime, deno_npm_installer, deno_bundle_runtime, or deno_permissions for value types.'
+        status: pending
+        evidence: ''
+      - id: AC-2
+        criterion: 'Shared types live in a small crate with no runtime dependencies.'
+        status: pending
+        evidence: ''
+      - id: AC-3
+        criterion: 'Parser tests and CLI compile pass.'
+        status: pending
+        evidence: ''
+    verification:
+      - check: 'Compile parser and CLI'
+        command: 'cargo check -p deno_cli_parser -p deno'
+        expected: 'Compile succeeds'
+        status: pending
+        result: ''
+      - check: 'Run parser tests'
+        command: 'cargo test -p deno_cli_parser'
+        expected: 'All tests pass'
+        status: pending
+        result: ''
+    history:
+      - date: '2026-12-22'
+        event: created
+        note: 'Seeded from the parser layering finding in RS-008.'
+  - id: T-0046
+    title: 'Break up CliFactory into feature-scoped services'
+    family: FAM-011
+    plan_ids:
+      - PLAN-007
+    status: proposed
+    priority: P2
+    size: L
+    difficulty: hard
+    horizon: future
+    owner: 'unassigned'
+    created: '2026-12-22'
+    updated: '2026-12-22'
+    profile: runtime
+    research_ids:
+      - RS-008
+    summary: 'cli/factory.rs is a lazy dependency hub with about 50 getters. Split it into feature-scoped services so tools can be tested without building the full factory.'
+    scope:
+      - cli/factory.rs
+      - cli/lib/
+      - cli/tools/
+    deliverables:
+      - 'Feature-scoped service types with explicit dependencies'
+      - 'Tools migrated to the smaller services'
+    acceptance_criteria:
+      - id: AC-1
+        criterion: 'CliFactory is split into feature-scoped services with explicit dependencies.'
+        status: pending
+        evidence: ''
+      - id: AC-2
+        criterion: 'Tools can be tested without constructing the full factory.'
+        status: pending
+        evidence: ''
+      - id: AC-3
+        criterion: 'The CLI compiles and smoke spec tests pass.'
+        status: pending
+        evidence: ''
+    verification:
+      - check: 'Compile the CLI'
+        command: 'cargo check -p deno'
+        expected: 'Compile succeeds'
+        status: pending
+        result: ''
+      - check: 'Run smoke spec tests'
+        command: './x test-spec flags'
+        expected: 'All matching tests pass'
+        status: pending
+        result: ''
+    risks:
+      - 'The factory is used by every tool; migrate in small steps.'
+    history:
+      - date: '2026-12-22'
+        event: created
+        note: 'Seeded from the CliFactory finding in RS-008.'
+  - id: T-0047
+    title: 'Split remaining giant files along module boundaries'
+    family: FAM-011
+    plan_ids:
+      - PLAN-007
+    status: proposed
+    priority: P2
+    size: XL
+    difficulty: hard
+    horizon: future
+    owner: 'unassigned'
+    created: '2026-12-22'
+    updated: '2026-12-22'
+    profile: runtime
+    research_ids:
+      - RS-008
+    summary: 'Split libs/npm/resolution/graph.rs, libs/config/workspace/mod.rs, ext/http/http_next.rs, libs/eszip/v2.rs, libs/http_h1/conn.rs, and libs/node_shim/lib.rs into focused modules with tests alongside.'
+    scope:
+      - libs/npm/resolution/graph.rs
+      - libs/config/workspace/mod.rs
+      - ext/http/http_next.rs
+      - libs/eszip/v2.rs
+      - libs/http_h1/conn.rs
+      - libs/node_shim/lib.rs
+    deliverables:
+      - 'One reviewable split per file'
+      - 'Tests moved next to their modules'
+    acceptance_criteria:
+      - id: AC-1
+        criterion: 'Each listed file is split along clear module boundaries with tests moved alongside.'
+        status: pending
+        evidence: ''
+      - id: AC-2
+        criterion: 'No public behavior changes; crate tests pass.'
+        status: pending
+        evidence: ''
+      - id: AC-3
+        criterion: 'Each split is a separate reviewable change.'
+        status: pending
+        evidence: ''
+    verification:
+      - check: 'Compile affected crates'
+        command: 'cargo check -p deno_npm -p deno_config -p deno_http_h1 -p eszip -p deno_http'
+        expected: 'Compile succeeds'
+        status: pending
+        result: ''
+      - check: 'Run affected crate tests'
+        command: 'cargo test -p deno_npm -p deno_config -p deno_http_h1 -p eszip'
+        expected: 'All tests pass'
+        status: pending
+        result: ''
+    risks:
+      - 'Mechanical moves can hide behavior changes; keep each split small.'
+    history:
+      - date: '2026-12-22'
+        event: created
+        note: 'Seeded from the giant-file findings in RS-008.'
+  - id: T-0048
+    title: 'Convert the work management tool to TypeScript'
+    family: FAM-012
+    plan_ids:
+      - PLAN-005
+    status: done
+    priority: P2
+    size: M
+    difficulty: moderate
+    horizon: current
+    owner: 'coding-agent'
+    created: '2026-12-22'
+    updated: '2026-12-22'
+    profile: process
+    summary: 'Rename tools/work.js to tools/work.ts and add explicit types for the work records, validation result, summary, and CLI functions.'
+    scope:
+      - tools/work.ts
+      - tools/lint.js
+      - AGENTS.MD
+      - CLAUDE.md
+      - doc/work-management.md
+      - tools/README.md
+      - WORK.YML
+    deliverables:
+      - 'tools/work.ts with typed records, validation, summary, and CLI surfaces'
+      - 'Updated commands, imports, and links that point to the TypeScript tool'
+    acceptance_criteria:
+      - id: AC-1
+        criterion: 'tools/work.ts replaces tools/work.js and passes lint and type checks.'
+        status: met
+        evidence: 'deno lint and deno check pass for tools/work.ts and tools/lint.js. tools/work.ts declares typed work records, transitions, summary, validation result, and CLI functions, and tools/work.js no longer exists.'
+      - id: AC-2
+        criterion: 'All repository references point to tools/work.ts and the CLI keeps its command behavior.'
+        status: met
+        evidence: 'AGENTS.MD, CLAUDE.md, doc/work-management.md, tools/README.md, tools/lint.js, and WORK.YML commands and imports now point to tools/work.ts. CLI and validation mutation checks passed. Remaining work.js mentions only describe the rename in T-0048 and LOG-007.'
+    verification:
+      - check: 'Lint and type-check the work tool and lint wiring'
+        command: 'deno lint --config=tools/deno.json tools/work.ts tools/lint.js && deno check --config=tools/deno.json tools/work.ts tools/lint.js && deno check --config=tests/config/deno.json tools/lint.js'
+        expected: 'Lint reports no problems and both checks succeed'
+        status: passed
+        result: 'deno lint exit 0 with no problems; deno check exit 0 for tools/work.ts and tools/lint.js with tools/deno.json and for tools/lint.js with tests/config/deno.json.'
+      - check: 'Validate WORK.YML'
+        command: 'deno run -A tools/work.ts validate'
+        expected: 'WORK.YML is valid with 0 errors'
+        status: passed
+        result: 'WORK.YML is valid (48 tasks, 12 families, 12 research, 10 archive), exit 0.'
+      - check: 'Exercise CLI summaries, views, and traces'
+        command: 'deno run -A tools/work.ts summary && deno run -A tools/work.ts ready && deno run -A tools/work.ts trace T-0001'
+        expected: 'Commands print the expected summaries, entries, and links'
+        status: passed
+        result: 'summary, current, ready, list filters, show, search, requirements, trace for goal/family/plan/task/research/archive/requirement ids, and --json exited 0. Missing or unknown list flags, missing arguments, and unknown commands exited 2. Direct ./tools/work.ts validate exited 0, and a copy with status done but pending verification exited 1.'
+      - check: 'Check formatting of changed files'
+        command: 'deno run -A --no-config npm:dprint@0.47.2 check --config=.dprint.json WORK.YML AGENTS.MD doc/work-management.md tools/work.ts tools/lint.js CLAUDE.md doc/README.md tools/README.md'
+        expected: 'All files are formatted'
+        status: passed
+        result: 'dprint check exit 0 after formatting all changed files.'
+      - check: 'Run the repository JS lint entry point'
+        command: 'deno run -A tools/lint.js --js'
+        expected: 'Lint passes and validates WORK.YML through the TypeScript import'
+        status: passed
+        result: 'Exit 0 after quoting snake_case type keys. Lint validated WORK.YML through the TypeScript import and accepted the top-level files. Pre-existing no-deno-api debug lines printed.'
+    risks:
+      - 'Type assertions at the YAML boundary can hide schema drift if new fields are added without validator checks.'
+    links:
+      - kind: path
+        ref: tools/work.ts
+        note: 'Typed validator and discovery CLI.'
+    history:
+      - date: '2026-12-22'
+        event: created
+        note: 'Requested after the JavaScript tool landed: Deno has first-class TypeScript.'
+      - date: '2026-12-22'
+        event: planned
+        note: 'Planned to rename the tool, add domain and result types, and update all references.'
+      - date: '2026-12-22'
+        event: started
+        note: 'Started the TypeScript conversion and reference updates.'
+      - date: '2026-12-22'
+        event: completed
+        note: 'Converted tools/work.ts with explicit types and updated docs, imports, commands, and WORK.YML references. Lint, type check, validation, CLI checks, and format checks passed.'
+  - id: T-0049
+    title: 'Review and test the TypeScript work tool'
+    family: FAM-012
+    plan_ids:
+      - PLAN-005
+    status: done
+    priority: P2
+    size: M
+    difficulty: moderate
+    horizon: current
+    owner: 'coding-agent'
+    created: '2026-12-22'
+    updated: '2026-12-22'
+    profile: process
+    summary: 'Review tools/work.ts with fresh eyes, simplify types and assertions, fix review findings, and add focused unit and CLI tests.'
+    scope:
+      - tools/work.ts
+      - tools/work_test.ts
+      - tools/README.md
+      - doc/work-management.md
+      - WORK.YML
+    deliverables:
+      - 'Simplified type definitions and safer validation boundaries in tools/work.ts'
+      - 'tools/work_test.ts with validator, summary, view, and CLI tests'
+      - 'Test command documented in tools/README.md and doc/work-management.md'
+    acceptance_criteria:
+      - id: AC-1
+        criterion: 'Review findings are fixed: enum types derive from one list, unsafe validator input casts and non-null assertions are removed, and unused parameters and stray guards are gone.'
+        status: met
+        evidence: 'tools/work.ts derives status and enum union types from const arrays, uses oneOf guards at unknown boundaries, removes work block, discovery, profile, and summary casts, removes the unused Discovery warnings parameter and stray research source guard, and walks trace lookups without non-null assertions. Boundary casts remain only in indexSection, loadWork, and the validation return.'
+      - id: AC-2
+        criterion: 'Focused tests cover validation, summary, views, requirement merging, and CLI behavior, and they pass.'
+        status: met
+        evidence: 'tools/work_test.ts adds 16 tests; deno test passed all 16 with 0 failures.'
+    verification:
+      - check: 'Run work tool tests'
+        command: 'deno test --config=tools/deno.json --allow-read --allow-write --allow-run tools/work_test.ts'
+        expected: 'All tests pass'
+        status: passed
+        result: '16 passed, 0 failed.'
+      - check: 'Lint and type-check the work tool and tests'
+        command: 'deno check --config=tools/deno.json tools/work.ts tools/work_test.ts tools/lint.js && deno lint --config=tools/deno.json tools/work.ts tools/work_test.ts tools/lint.js'
+        expected: 'Type check and lint report no problems'
+        status: passed
+        result: 'deno check and deno lint exited 0 with no problems.'
+      - check: 'Validate WORK.YML'
+        command: 'deno run -A tools/work.ts validate'
+        expected: 'WORK.YML is valid with 0 errors'
+        status: passed
+        result: 'WORK.YML is valid (49 tasks, 12 families, 12 research, 10 archive), exit 0.'
+      - check: 'Check formatting of changed files'
+        command: 'deno run -A --no-config npm:dprint@0.47.2 check --config=.dprint.json tools/work.ts tools/work_test.ts tools/README.md doc/work-management.md WORK.YML'
+        expected: 'All files are formatted'
+        status: passed
+        result: 'dprint check exited 0 for all changed files.'
+      - check: 'Run the repository JS lint entry point'
+        command: 'deno run -A tools/lint.js --js'
+        expected: 'Lint passes and validates WORK.YML'
+        status: passed
+        result: 'Exit 0; lint validated WORK.YML and reported no new issues.'
+    risks:
+      - 'Tests use the live WORK.YML for some mutations; update assertions if the seeded records change.'
+    links:
+      - kind: path
+        ref: tools/work_test.ts
+        note: 'Unit and CLI tests for the work tool.'
+    history:
+      - date: '2026-12-22'
+        event: created
+        note: 'Requested after the TypeScript conversion: review with fresh eyes, simplify, fix findings, and add tests.'
+      - date: '2026-12-22'
+        event: planned
+        note: 'Planned to review tools/work.ts, simplify types and assertions, add tools/work_test.ts, and document the test command.'
+      - date: '2026-12-22'
+        event: started
+        note: 'Started the review and test work.'
+      - date: '2026-12-22'
+        event: completed
+        note: 'Simplified types and assertions, fixed review findings, added 16 tests, and documented the test command. Checks passed.'
+
+research:
+  - id: RS-001
+    title: 'Baseline repository review'
+    status: concluded
+    question: 'What is the state of the repository at baseline c7d37189 and which work matters most next?'
+    context: >-
+      The repository is at Deno 2.9.9 (released 2026-12-07) on commit
+      c7d3718981c0baec6dac349d6ac8e9782cb2fcee. The review covered 77 workspace
+      crates, 46 CLI subcommands, 28 unstable flags, open TODOs, tests, docs, and
+      release notes.
+    method: >-
+      Read-only review of the repository tree, release notes, CLI definitions,
+      permission code, Node polyfill code, test infrastructure, CI workflows, and
+      documentation. Findings were grouped into goals, families, plans, and 47
+      candidate tasks.
+    findings:
+      - 'The release is healthy overall, but recent features left drift in docs, flags, tests, and TypeScript checking.'
+      - 'The 2.9.9 release rolled back the TypeScript checker change; the strategy is undecided.'
+      - 'Node compatibility gaps cluster in module hooks, node:test run(), and ignored compat buckets.'
+      - 'Security and safety follow-ups remain in the op allowlist, permission crate, permission broker, and desktop op stubs.'
+      - 'Package management gaps include optionalDependencies, --no-save side effects, jsr CLI trust, and missing solver tests.'
+      - 'Tooling drift includes stale unstable flags, bare TODOs, duplicated REPL/HMR code, and CI flaky and hash issues.'
+      - 'Documentation drift includes stale Node polyfill status, thin tests/README.md, and missing work-process docs.'
+    sources:
+      - kind: commit
+        ref: c7d3718981c0baec6dac349d6ac8e9782cb2fcee
+        note: 'Baseline commit'
+      - kind: release
+        ref: v2.9.9
+        note: 'Released 2026-12-07'
+      - kind: review
+        ref: 'Read-only repository review on 2026-12-21'
+      - kind: file
+        ref: WORK.YML
+        note: 'Seeded output of this research'
+    decisions:
+      - 'Seed WORK.YML with 7 goals, 12 families, 11 plans, and 47 tasks.'
+      - 'Use RS-001 as the baseline for all follow-up research records.'
+      - 'Create AGENTS.MD and tools/work.ts so validation runs in CI.'
+    open_questions: []
+    linked_task_ids:
+      - T-0001
+    linked_archive_ids: []
+    opened: '2026-12-22'
+    updated: '2026-12-22'
+  - id: RS-002
+    title: 'V8 15.8 ownership and GC buffer audit'
+    status: concluded
+    question: 'Which V8 15.8 upgrade follow-ups remain open for ownership and GC-owned buffers?'
+    context: >-
+      V8 15.8 landed before the 2.9.9 baseline in commit 83291dd2e. Later
+      commits moved HTTP and timer buffers to GC ownership and changed module
+      provenance. Several markers and follow-ups remain.
+    method: >-
+      Reviewed the V8 update commit, GC buffer commits, module provenance commit,
+      and TODO(v8) markers in ext/web, ext/node, runtime, and libs/deno_core.
+    findings:
+      - 'The V8 15.8 update is in the baseline; follow-up tests and cleanup items are still open.'
+      - 'GC-owned HTTP response handles (686784ed6) and timer backing stores (11118665a) removed major manual lifetime paths, and node:net write chunks (ab06e8c8c) and onread buffers (235384119) now retain their backing stores.'
+      - 'Remaining raw pointers sit in the libuv wrapper interop in stream_wrap.rs, stream_wrap_state.rs, pipe_wrap.rs, and handle_wrap.rs; T-0005 audits them.'
+      - 'Some TODO(v8) markers do not name a follow-up task or owner.'
+      - 'The local V8 checkout is external, so V8 work needs a documented sync process.'
+    sources:
+      - kind: commit
+        ref: 83291dd2e
+        note: 'V8 15.8 upgrade'
+      - kind: commit
+        ref: 686784ed6
+        note: 'GC-owned HTTP response handles'
+      - kind: commit
+        ref: 11118665a
+        note: 'Timer and immediate backing stores retained'
+      - kind: commit
+        ref: '235384119'
+        note: 'Onread user buffer backing store pinned'
+      - kind: commit
+        ref: ab06e8c8c
+        note: 'Zero-copied node:net write chunk backing store retained'
+      - kind: commit
+        ref: 07205f385
+        note: 'Module provenance change'
+      - kind: review
+        ref: RS-001 baseline review notes
+    decisions:
+      - 'Track V8 and wrapper follow-ups as T-0005 and T-0007 under FAM-001.'
+      - 'Record the V8 update and ownership changes as archive entries ARC-003, ARC-005, and ARC-006.'
+    open_questions:
+      - 'Which raw-pointer interop paths in the Node libuv wrappers still depend on manual lifetime rules?'
+    linked_task_ids:
+      - T-0005
+      - T-0007
+    linked_archive_ids:
+      - ARC-003
+      - ARC-005
+      - ARC-006
+    opened: '2026-12-22'
+    updated: '2026-12-22'
+  - id: RS-003
+    title: 'Node compatibility gap analysis'
+    status: concluded
+    question: 'Which Node compatibility gaps are small, which are large, and which cause hidden drift?'
+    context: >-
+      The Node compatibility layer spans ext/node, libs/node_resolver, and the
+      Node compat test suite. The 2.9.9 baseline still ignores many tests and
+      keeps several separate builtin module lists.
+    method: >-
+      Reviewed ext/node/polyfills, resolver code, module hook registration, the
+      node:test shim, ext/node/lib.rs bootstrap, the compat test config, and the
+      polyfill README status matrix.
+    findings:
+      - 'libs/node_resolver/analyze.rs:541 calls todo!() when a relative specifier has no parent.'
+      - 'ext/node/polyfills/README.md marks modules such as http2, tls, zlib, v8, and webcrypto as unsupported even though they exist.'
+      - 'Four builtin module lists live in separate files with no drift test.'
+      - 'module.register is a no-op in 01_require.js and 48 async hook compat tests are ignored.'
+      - 'node:test run() only returns a watch-only stream and does not discover or run files.'
+      - 'Large ignored buckets cover snapshot and heap profiling, the permission model, node inspect, Node-only CLI flags, and internal modules.'
+      - 'Deferred node bootstrap gaps remain for cluster init, trace events, and forked child IPC setup.'
+    sources:
+      - kind: file
+        ref: libs/node_resolver/analyze.rs
+      - kind: file
+        ref: ext/node/polyfills/README.md
+      - kind: file
+        ref: ext/node/polyfills/01_require.js
+      - kind: file
+        ref: ext/node/polyfills/testing.ts
+      - kind: file
+        ref: ext/node/lib.rs
+      - kind: file
+        ref: tests/node_compat/config.jsonc
+    decisions:
+      - 'Track six tasks T-0012 through T-0017 on PLAN-004 under FAM-003.'
+      - 'Start with the resolver panic, README refresh, and builtin list guard.'
+    open_questions:
+      - 'Should module.register hooks be marked stable after async hooks pass?'
+      - 'Which ignored compat bucket gives the best value per unit of effort first?'
+    linked_task_ids:
+      - T-0012
+      - T-0013
+      - T-0014
+      - T-0015
+      - T-0016
+      - T-0017
+    linked_archive_ids: []
+    opened: '2026-12-22'
+    updated: '2026-12-22'
+  - id: RS-004
+    title: 'TypeScript checker strategy after the 2.9.9 rollback'
+    status: open
+    question: 'Should Deno keep the vendored TypeScript fork or adopt the native tsgo checker?'
+    context: >-
+      Deno 2.9.9 rolled back the TypeScript checker change in a series of
+      commits. The --unstable-tsgo flag exists but nothing reads it for type
+      checking, cli/lsp/ts_server.rs has a single-variant enum, and the fork
+      upgrade steps in cli/tsc/README.md are manual.
+    method: >-
+      Reviewed rollback commits, cli/tsc, cli/lsp/ts_server.rs, parser flag
+      definitions, and the release notes for 2.9.9. Benchmarks and diagnostic
+      parity checks are still needed before a decision.
+    findings:
+      - 'The 2.9.9 checker change broke builds and was rolled back in commits e7b39ebd5, c79d6dd7d, d8c551b5a, 366cc964c, and d196f635f.'
+      - '--unstable-tsgo is parsed and stored but no checker path reads it.'
+      - 'TsServer wraps one checker variant, so it adds no backend abstraction yet.'
+      - 'Fork upgrades require manual steps and a large review.'
+    sources:
+      - kind: commit
+        ref: e7b39ebd5
+        note: 'Rollback commit 1'
+      - kind: commit
+        ref: d196f635f
+        note: 'Rollback commit 5'
+      - kind: release
+        ref: v2.9.9
+      - kind: file
+        ref: cli/tsc/README.md
+      - kind: file
+        ref: cli/lsp/ts_server.rs
+      - kind: review
+        ref: RS-001 baseline review notes
+    decisions: []
+    open_questions:
+      - 'Which checker gives correct diagnostics and faster cold check on the Deno repository?'
+      - 'Can a fork update be reproduced by a script with a small reviewable patch set?'
+      - 'What migration path protects users of type stripping and the LSP?'
+    linked_task_ids:
+      - T-0031
+      - T-0032
+      - T-0033
+    linked_archive_ids:
+      - ARC-001
+    opened: '2026-12-22'
+    updated: '2026-12-22'
+  - id: RS-005
+    title: 'jsr CLI delegation review'
+    status: concluded
+    question: 'How safe and complete is the delegated jsr CLI for deno publish and deno pack?'
+    context: >-
+      Commit e931a3e8e moved publish and pack to a delegated jsr CLI. Deno
+      resolves a jsr version at runtime, downloads it from a GitHub release into
+      DENO_DIR, verifies it against sums from the release host, and executes it.
+    method: >-
+      Reviewed cli/tools/jsr_cli.rs, the specs under tests/specs/jsr_cli, and
+      related CI and tooling references.
+    findings:
+      - 'The jsr CLI version is chosen at runtime from a remote packument fetch, which adds latency and network dependence.'
+      - 'Checksum verification uses sums published by the same release host, so it adds integrity but not supply-chain independence.'
+      - 'DENO_DIR, --reload, --cached-only, and --import-map are not forwarded to the jsr CLI.'
+      - 'There is no focused test for version resolution, archive extraction, cache reuse, checksum failure, or offline fallback.'
+    sources:
+      - kind: commit
+        ref: e931a3e8e
+        note: 'jsr CLI delegation change'
+      - kind: file
+        ref: cli/tools/jsr_cli.rs
+      - kind: file
+        ref: tests/specs/jsr_cli/
+      - kind: review
+        ref: RS-001 baseline review notes
+    decisions:
+      - 'Forward safe flags and cache version lookup first (T-0021).'
+      - 'Add focused download, extraction, and offline tests (T-0022).'
+      - 'Pin the jsr CLI and verify checksums from an independent source (T-0023).'
+    open_questions:
+      - 'Which jsr CLI version fits the Deno 2.x publish and pack contracts?'
+      - 'Is a vendored or baseline-side fallback acceptable for offline packaging?'
+    linked_task_ids:
+      - T-0021
+      - T-0022
+      - T-0023
+    linked_archive_ids:
+      - ARC-002
+    opened: '2026-12-22'
+    updated: '2026-12-22'
+  - id: RS-006
+    title: 'Documentation drift audit'
+    status: concluded
+    question: 'Which documentation files are stale, thin, or missing for current work?'
+    context: >-
+      The doc directory was built in June 2026 with the docs-only CI fast path,
+      but several files did not keep up with code and tooling changes.
+    method: >-
+      Reviewed doc/README.md, tools/README.md, tests/README.md,
+      ext/node/polyfills/README.md, and the docs-related commits in the baseline
+      history. Checked doc/architecture.md, doc/codebase-map.md,
+      doc/package-management.md, doc/desktop-architecture.md, and
+      runtime/js/README.md against the baseline code and paths.
+    findings:
+      - 'At baseline, doc/README.md and tools/README.md did not list several existing tools and guides.'
+      - 'tests/README.md is a single line and does not map suites to commands.'
+      - 'ext/node/polyfills/README.md still marks implemented modules as unsupported.'
+      - 'The repository had no mandatory work-process document, agent guide, or machine-checked tracker.'
+      - 'doc/architecture.md and doc/codebase-map.md call cli/args/flags.rs the clap flag definition and list removed cli/tools/publish/ plus nonexistent third_party/ and coverage/ directories; cli/args/flags.rs actually re-exports libs/cli_parser.'
+      - 'doc/package-management.md describes two flag parsers and calls cli/args/flags.rs the legacy clap parser, but add flags now live in libs/cli_parser.'
+      - 'doc/desktop-architecture.md states Laufey ABI 26, while cli/rt_desktop/lib.rs asserts LAUFEY_API_VERSION == 34.'
+      - 'runtime/js/README.md lists Web APIs such as Blob, fetch, streams, and workers that live under ext/, while runtime/js holds bootstrap and glue scripts.'
+    sources:
+      - kind: file
+        ref: doc/README.md
+      - kind: file
+        ref: tools/README.md
+      - kind: file
+        ref: tests/README.md
+      - kind: file
+        ref: ext/node/polyfills/README.md
+      - kind: file
+        ref: doc/architecture.md
+      - kind: file
+        ref: doc/codebase-map.md
+      - kind: file
+        ref: doc/package-management.md
+      - kind: file
+        ref: doc/desktop-architecture.md
+      - kind: file
+        ref: runtime/js/README.md
+      - kind: file
+        ref: cli/args/flags.rs
+      - kind: file
+        ref: cli/rt_desktop/lib.rs
+      - kind: file
+        ref: cli/tools/jsr_cli.rs
+      - kind: commit
+        ref: 89a464565
+        note: 'Docs directory and docs-only CI fast path'
+      - kind: commit
+        ref: 88f2ff64c
+        note: 'Desktop runtime internals doc'
+    decisions:
+      - 'Track docs fixes in T-0002, T-0013, and T-0042.'
+      - 'Create AGENTS.MD, WORK.YML, doc/work-management.md, and tools/work.ts as the process documents and tooling.'
+    open_questions: []
+    linked_task_ids:
+      - T-0002
+      - T-0013
+      - T-0042
+    linked_archive_ids:
+      - ARC-010
+    opened: '2026-12-22'
+    updated: '2026-12-22'
+  - id: RS-007
+    title: 'Test and CI pipeline audit'
+    status: concluded
+    question: 'Which test and CI behaviors hide real failures or slow feedback?'
+    context: >-
+      Deno uses ./x commands, a generated GitHub Actions workflow, spec, unit,
+      Node compat, integration, and WPT suites, and an external hash service for
+      test selection.
+    method: >-
+      Reviewed tools/x.ts, tests/README.md, tests/node_compat/mod.rs,
+      tests/util/lib/hash.rs, tests/wpt/wpt.ts, and .github/workflows/ci.ts.
+    findings:
+      - 'tests/node_compat/mod.rs enables all_tests_flaky on CI, which marks every Node compat test as flaky.'
+      - 'The CI input hash omits the Node compat runner submodule contents.'
+      - 'tools/x.ts has no test-integration or test-wpt commands, and tests/README.md is nearly empty.'
+      - 'CI helper functions in ci.ts have little or no direct test coverage.'
+      - 'Spec tests are not sharded on main pushes, and test selection depends on an external hash service with no local fallback.'
+      - 'WPT runs the full suite on Linux release builds and coverage has no ratchet.'
+    sources:
+      - kind: file
+        ref: tests/node_compat/mod.rs
+      - kind: file
+        ref: tests/util/lib/hash.rs
+      - kind: file
+        ref: tools/x.ts
+      - kind: file
+        ref: .github/workflows/ci.ts
+      - kind: file
+        ref: tests/README.md
+      - kind: review
+        ref: RS-001 baseline review notes
+    decisions:
+      - 'Remove the blanket flaky mode and fix hashing (T-0041).'
+      - 'Add developer commands and fill tests/README.md (T-0042).'
+      - 'Track CI helper tests and test selection as T-0043.'
+      - 'Track incremental WPT and the coverage ratchet as T-0044.'
+    open_questions:
+      - 'What CI time budget is acceptable for spec sharding on main?'
+      - 'Should the hash service remain required or optional for test selection?'
+    linked_task_ids:
+      - T-0028
+      - T-0041
+      - T-0042
+      - T-0043
+      - T-0044
+    linked_archive_ids: []
+    opened: '2026-12-22'
+    updated: '2026-12-22'
+  - id: RS-008
+    title: 'Architecture and dependency layering review'
+    status: concluded
+    question: 'Which structural issues slow changes and raise review cost?'
+    context: >-
+      The June 2026 CLI parser replacement (ARC-007) introduced
+      deno_cli_parser. The CLI factory and several large files remain central
+      hubs that many tools depend on.
+    method: >-
+      Reviewed crate manifests, module sizes, dependency edges, and the CLI
+      parser replacement commits.
+    findings:
+      - 'deno_cli_parser depends on deno_runtime, deno_npm_installer, deno_bundle_runtime, and deno_permissions for value types and messages.'
+      - 'cli/factory.rs is a lazy hub with about 50 getters, so tool tests need much of the CLI graph.'
+      - 'runtime/permissions/lib.rs is about 11.9k lines and keeps tests inline.'
+      - 'Large files include libs/npm/resolution/graph.rs, libs/config/workspace/mod.rs, ext/http/http_next.rs, libs/eszip/v2.rs, libs/http_h1/conn.rs, and libs/node_shim/lib.rs.'
+    sources:
+      - kind: file
+        ref: libs/cli_parser/Cargo.toml
+      - kind: file
+        ref: cli/factory.rs
+      - kind: file
+        ref: runtime/permissions/lib.rs
+      - kind: file
+        ref: libs/npm/resolution/graph.rs
+      - kind: commit
+        ref: 85b4cb5f2
+        note: 'CLI parser replacement'
+      - kind: review
+        ref: RS-001 baseline review notes
+    decisions:
+      - 'Extract shared flag types first (T-0045).'
+      - 'Break up CliFactory next (T-0046).'
+      - 'Split the remaining giant files in small changes (T-0047).'
+    open_questions:
+      - 'Which crate boundaries keep the CLI parser usable by external tools?'
+    linked_task_ids:
+      - T-0008
+      - T-0009
+      - T-0045
+      - T-0046
+      - T-0047
+    linked_archive_ids:
+      - ARC-007
+    opened: '2026-12-22'
+    updated: '2026-12-22'
+  - id: RS-009
+    title: 'Permission and op surface review'
+    status: concluded
+    question: 'Which internal ops and permission paths are over-exposed or fragile?'
+    context: >-
+      Permissions are enforced in runtime/permissions and exposed through ops.
+      Bootstrap code controls which ops remain reachable from user code. An
+      experimental broker passes permission decisions over a pipe.
+    method: >-
+      Reviewed runtime/js/99_main.js, runtime/permissions, runtime/ops/desktop.rs,
+      and permission tests.
+    findings:
+      - 'The hand-maintained op allowlist in runtime/js/99_main.js includes test-only and internal-only ops.'
+      - 'Desktop ops compile into the shared runtime snapshot and silently do nothing when DesktopApi is absent.'
+      - 'runtime/permissions/lib.rs ends with unimplemented!() paths for unsupported targets.'
+      - 'The permission broker IPC framing is not length-checked or covered by malformed-frame tests.'
+      - 'Path permission checks are security-sensitive and need property tests when the crate is refactored.'
+    sources:
+      - kind: file
+        ref: runtime/js/99_main.js
+      - kind: file
+        ref: runtime/ops/desktop.rs
+      - kind: file
+        ref: runtime/permissions/lib.rs
+      - kind: file
+        ref: runtime/permissions/broker.rs
+      - kind: review
+        ref: RS-001 baseline review notes
+    decisions:
+      - 'Trim the op allowlist and add a drift guard test (T-0018).'
+      - 'Split the permissions crate and replace unimplemented branches with errors (T-0019).'
+      - 'Harden broker IPC framing and add end-to-end tests (T-0020).'
+      - 'Replace silent desktop op no-ops (T-0034).'
+    open_questions:
+      - 'Which ops must stay reachable from user code to avoid breakage?'
+    linked_task_ids:
+      - T-0018
+      - T-0019
+      - T-0020
+      - T-0034
+    linked_archive_ids: []
+    opened: '2026-12-22'
+    updated: '2026-12-22'
+  - id: RS-010
+    title: 'Desktop and QuickJS backend review'
+    status: open
+    question: 'Should desktop packaging and the QuickJS backend be supported, experimental, or removed?'
+    context: >-
+      Desktop support adds cli/tools/desktop.rs, cli/tools/framework.rs, and
+      cli/rt_desktop, and downloads backend binaries from an external release
+      host with ABI 34. The QuickJS backend exists behind --engine quickjs but
+      is ignored on standard dev builds and has one smoke spec.
+    method: >-
+      Reviewed desktop tool code, framework detection, runtime desktop crate,
+      Laufey sum and ABI pins, compile and desktop specs, and engine selection in
+      standalone binaries.
+    findings:
+      - 'cli/tools/desktop.rs is about 8.4k lines with only two desktop spec tests.'
+      - 'HMR skips Next.js, Astro, and Remix because of TODOs in framework detection.'
+      - 'Backend binaries come from a third-party release account, with pinned sums and an ABI assert but no written trust or update policy.'
+      - '--engine quickjs is silently ignored when the dev denort or libdenort is V8-only.'
+      - 'The QuickJS backend has no documented security-update policy or full CI matrix.'
+    sources:
+      - kind: file
+        ref: cli/tools/desktop.rs
+      - kind: file
+        ref: cli/tools/framework.rs
+      - kind: file
+        ref: cli/rt_desktop/lib.rs
+      - kind: file
+        ref: cli/standalone/binary.rs
+      - kind: file
+        ref: cli/laufey_sums.lock
+      - kind: review
+        ref: RS-001 baseline review notes
+    decisions: []
+    open_questions:
+      - 'Should desktop backend binaries be built in this repository or stay external?'
+      - 'Is QuickJS a supported engine with a security process, or an experiment to remove?'
+      - 'Which frameworks must desktop --hmr support for launch?'
+    linked_task_ids:
+      - T-0034
+      - T-0035
+      - T-0036
+      - T-0037
+      - T-0038
+      - T-0039
+      - T-0040
+    linked_archive_ids:
+      - ARC-008
+      - ARC-009
+    opened: '2026-12-22'
+    updated: '2026-12-22'
+  - id: RS-011
+    title: 'npm package.json, lockfile, and parser gaps'
+    status: concluded
+    question: 'Where do npm resolution, lockfile import, and fast parsing differ from expectations?'
+    context: >-
+      Deno resolves package.json dependencies, imports external lockfiles, and
+      parses registry packuments with a hand-written SIMD parser. Recent work
+      fixed cache and lockfile keys for the url 2.5.9 change.
+    method: >-
+      Reviewed libs/package_json, cli/tools/pm, libs/npm, libs/npm/fast_registry_json.rs,
+      and recent package management commits near the baseline.
+    findings:
+      - 'resolve_local_package_json_deps omits optionalDependencies, so plain install misses them; --save-optional used an additional_roots workaround.'
+      - 'deno add --no-save in a directory without a config still creates an empty config through load_configs.'
+      - 'Lockfile importers for npm, pnpm, yarn, and bun have limited direct test coverage.'
+      - 'The SIMD packument parser has no differential test against serde_json.'
+    sources:
+      - kind: file
+        ref: libs/package_json/lib.rs
+      - kind: file
+        ref: cli/tools/pm/mod.rs
+      - kind: file
+        ref: libs/npm/fast_registry_json.rs
+      - kind: commit
+        ref: c7d3718981
+        note: 'url 2.5.9 cache and lockfile key follow-up'
+      - kind: review
+        ref: RS-001 baseline review notes
+    decisions:
+      - 'Honor optionalDependencies in normal resolution and install (T-0024).'
+      - 'Avoid writing a config on --no-save (T-0025).'
+      - 'Add property and differential tests (T-0026).'
+    open_questions: []
+    linked_task_ids:
+      - T-0024
+      - T-0025
+      - T-0026
+    linked_archive_ids:
+      - ARC-004
+    opened: '2026-12-22'
+    updated: '2026-12-22'
+  - id: RS-012
+    title: 'Unstable flags and tooling drift audit'
+    status: concluded
+    question: 'Which flags, TODOs, and tooling scripts are stale or subtly broken?'
+    context: >-
+      The CLI parser replacement centralized flag definitions. Several flags
+      lost effect over time, some tooling uses hard-coded binary names, and a
+      few comments no longer match the release cycle.
+    method: >-
+      Reviewed libs/cli_parser definitions, runtime/features, cli/lib.rs,
+      tools/lint.js, tools/format.js, tools/x.ts, cli/tools/lint/mod.rs, and
+      cli/tools/serve.rs.
+    findings:
+      - 'cli/lib.rs keeps a TODO to remove the legacy --unstable warning in Deno v2.5, which has passed.'
+      - 'The lockfile-v5 and node-globals unstable flags have no remaining effect.'
+      - 'cli/tools/lint/mod.rs:554 uses a linear plugin lookup, and tools/lint.js leaves debug prints.'
+      - 'Format and lint tooling invoke a hard-coded deno name, and ./x imports dax without a pin.'
+      - 'cli/tools/serve.rs has two bare TODO(bartlomieju) comments with empty specifier lists.'
+      - 'REPL and HMR helpers duplicate logic and a regex in cli/tools/repl/session.rs and cli/tools/run/hmr.rs.'
+    sources:
+      - kind: file
+        ref: cli/lib.rs
+      - kind: file
+        ref: libs/cli_parser/src/defs.rs
+      - kind: file
+        ref: tools/lint.js
+      - kind: file
+        ref: tools/x.ts
+      - kind: file
+        ref: cli/tools/lint/mod.rs
+      - kind: file
+        ref: cli/tools/serve.rs
+      - kind: review
+        ref: RS-001 baseline review notes
+    decisions:
+      - 'Remove stale warnings and dead flags, or deprecate them explicitly (T-0027).'
+      - 'Fix tooling hygiene in one task (T-0028).'
+      - 'Track serve TODOs as T-0029 and REPL/HMR deduplication as T-0030.'
+    open_questions:
+      - 'Which deprecated flags need a full release of warnings before removal?'
+    linked_task_ids:
+      - T-0027
+      - T-0028
+      - T-0029
+      - T-0030
+    linked_archive_ids: []
+    opened: '2026-12-22'
+    updated: '2026-12-22'
+
+archive:
+  - id: ARC-001
+    title: 'TypeScript checker rollback in 2.9.9'
+    status: completed
+    closed: '2026-11-28'
+    family: FAM-007
+    goal_ids:
+      - G-005
+    summary: >-
+      A TypeScript checker change was merged for 2.9.9 and then rolled back in
+      five commits because it broke builds before release.
+    outcome: >-
+      The rollback restored the 2.9.9 build. The checker strategy is undecided
+      and tracked in RS-004 with follow-up tasks T-0031 through T-0033.
+    evidence:
+      - 'Rollback commits e7b39ebd5, c79d6dd7d, d8c551b5a, 366cc964c, and d196f635f are in the baseline history.'
+      - 'Deno 2.9.9 shipped on 2026-12-07 without the checker change.'
+      - 'cli/lsp/ts_server.rs has one variant and --unstable-tsgo has no consumer.'
+    commits:
+      - e7b39ebd5
+      - c79d6dd7d
+      - d8c551b5a
+      - 366cc964c
+      - d196f635f
+    lessons:
+      - 'A checker change needs a benchmark and a staged rollout before release.'
+      - 'A parsed flag with no consumer misleads users; wire it or remove it.'
+    follow_up_task_ids:
+      - T-0031
+      - T-0032
+      - T-0033
+    research_refs:
+      - RS-004
+    archived_on: '2026-12-22'
+    archived_by: 'coding-agent'
+  - id: ARC-002
+    title: 'Delegated publish and pack to the jsr CLI'
+    status: completed
+    closed: '2026-12-10'
+    family: FAM-005
+    goal_ids:
+      - G-003
+    summary: >-
+      Commit e931a3e8e replaced the in-repo publish and pack flow with a
+      delegated jsr CLI downloaded on demand from a GitHub release.
+    outcome: >-
+      publish and pack now run the jsr CLI. The review found missing flag
+      forwarding, runtime version selection, same-host checksum sums, and thin
+      tests, tracked in T-0021 through T-0023.
+    evidence:
+      - 'Commit e931a3e8e is in the baseline history.'
+      - 'cli/tools/jsr_cli.rs resolves, downloads, verifies, and executes the jsr CLI.'
+      - 'tests/specs/jsr_cli covers publish and pack flows.'
+    commits:
+      - e931a3e8e
+    lessons:
+      - 'A binary downloaded at runtime needs a pinned version, independent checksums, and offline tests.'
+      - 'Forward user flags explicitly and test each forwarded flag.'
+    follow_up_task_ids:
+      - T-0021
+      - T-0022
+      - T-0023
+    research_refs:
+      - RS-005
+    archived_on: '2026-12-22'
+    archived_by: 'coding-agent'
+  - id: ARC-003
+    title: 'V8 15.8 upgrade'
+    status: completed
+    closed: '2026-12-03'
+    family: FAM-001
+    goal_ids:
+      - G-001
+    summary: >-
+      Commit 83291dd2e updated the embedded V8 engine to version 15.8 before
+      the 2.9.9 baseline.
+    outcome: >-
+      V8 15.8 is in the baseline and the workspace builds with it. Ownership
+      and TODO(v8) follow-ups remain in T-0005 and T-0007 and in RS-002.
+    evidence:
+      - 'Commit 83291dd2e is in the baseline history.'
+      - 'The 2.9.9 release includes V8 15.8.'
+    commits:
+      - 83291dd2e
+    lessons:
+      - 'V8 updates need a follow-up checklist for ownership markers and tests.'
+      - 'Document the external V8 checkout and sync steps with the upgrade.'
+    follow_up_task_ids:
+      - T-0005
+      - T-0007
+    research_refs:
+      - RS-002
+    archived_on: '2026-12-22'
+    archived_by: 'coding-agent'
+  - id: ARC-004
+    title: 'url 2.5.9 cache and lockfile key update'
+    status: completed
+    closed: '2026-12-21'
+    family: FAM-005
+    goal_ids:
+      - G-003
+    summary: >-
+      Commits ed6ff86f7 and c7d371898 updated cache and lockfile key handling
+      for the url 2.5.9 behavior change on the last day before baseline.
+    outcome: >-
+      The cache and lockfile keys match url 2.5.9 at baseline. Follow-up testing
+      for solver, lockfile import, and parser invariants is tracked in T-0026.
+    evidence:
+      - 'Commits ed6ff86f7 and c7d371898 are in the baseline history.'
+      - 'Baseline commit c7d371898 carries the lockfile key update.'
+    commits:
+      - ed6ff86f7
+      - c7d371898
+    lessons:
+      - 'Cache and lockfile keys that include parser versions must change together.'
+      - 'Lockfile import tests would catch key drift earlier.'
+    follow_up_task_ids:
+      - T-0026
+    research_refs:
+      - RS-011
+    archived_on: '2026-12-22'
+    archived_by: 'coding-agent'
+  - id: ARC-005
+    title: 'GC-owned buffers and raw-handle lifetime fixes'
+    status: completed
+    closed: '2026-12-21'
+    family: FAM-001
+    goal_ids:
+      - G-001
+    summary: >-
+      A series of commits moved HTTP response handles and timer backing stores
+      to GC ownership, retained zero-copy node:net write and onread buffers,
+      fixed V8Slice byte length, and looked up stream sinks by resource id.
+    outcome: >-
+      The buffer lifetime fixes are in the baseline. Remaining raw-pointer
+      interop and core ownership test work is tracked in T-0005 and T-0007.
+    evidence:
+      - 'Commits 686784ed6, 11118665a, 2f969c6ee, 61c773e77, ab06e8c8c, and 235384119 are in the baseline history.'
+      - 'HTTP response handles, timer backing stores, V8Slice byte length, stream sink lookup, node:net zero-copy writes, and onread buffers use GC ownership or retained backing stores at baseline.'
+    commits:
+      - 686784ed6
+      - 11118665a
+      - 2f969c6ee
+      - 61c773e77
+      - ab06e8c8c
+      - '235384119'
+    lessons:
+      - 'GC-owned buffers remove manual lifetime bugs but still need transfer and stress tests.'
+      - 'One ownership model lowers audit cost.'
+    follow_up_task_ids:
+      - T-0005
+      - T-0007
+    research_refs:
+      - RS-002
+    archived_on: '2026-12-22'
+    archived_by: 'coding-agent'
+  - id: ARC-006
+    title: 'Module provenance tracking'
+    status: completed
+    closed: '2026-12-21'
+    family: FAM-001
+    goal_ids:
+      - G-001
+    summary: >-
+      Commit 07205f385 added module provenance tracking so loaders can tell
+      where a module came from.
+    outcome: >-
+      Provenance tracking is in the baseline. Future loader work, including
+      Node module hooks in T-0015, must use the same provenance source.
+    evidence:
+      - 'Commit 07205f385 is in the baseline history.'
+      - 'Module loading paths record origin without separate ad hoc fields.'
+    commits:
+      - 07205f385
+    lessons:
+      - 'Provenance must live in one place so Node and ESM loaders agree.'
+    follow_up_task_ids: []
+    research_refs:
+      - RS-002
+    archived_on: '2026-12-22'
+    archived_by: 'coding-agent'
+  - id: ARC-007
+    title: 'CLI parser replacement'
+    status: completed
+    closed: '2026-06-19'
+    family: FAM-006
+    goal_ids:
+      - G-004
+    summary: >-
+      Commits 85b4cb5f2 and bf3e0bc21 replaced the hand-written CLI argument
+      parser with libs/cli_parser and generated help text.
+    outcome: >-
+      The parser crate is in use, but it depends on runtime, installer, and
+      permission crates for value types. Decoupling that layering is tracked in
+      T-0045.
+    evidence:
+      - 'Commits 85b4cb5f2 and bf3e0bc21 are in history.'
+      - 'libs/cli_parser/Cargo.toml lists deno_runtime and deno_cli_parser dependencies.'
+    commits:
+      - 85b4cb5f2
+      - bf3e0bc21
+    lessons:
+      - 'A parser split that leaves runtime dependencies in value types only moves the coupling.'
+      - 'Remove dead flags in the same cycle as the parser change.'
+    follow_up_task_ids:
+      - T-0045
+    research_refs:
+      - RS-008
+    archived_on: '2026-12-22'
+    archived_by: 'coding-agent'
+  - id: ARC-008
+    title: 'Desktop platform work'
+    status: completed
+    closed: '2026-08-28'
+    family: FAM-008
+    goal_ids:
+      - G-005
+    summary: >-
+      A series of commits added desktop packaging, framework detection, HMR,
+      and external Laufey backend downloads under cli/tools/desktop.rs and
+      cli/rt_desktop.
+    outcome: >-
+      Desktop packaging works on supported platforms with two spec tests. Test
+      coverage, explicit desktop op failures, backend trust policy, HMR gaps,
+      and splitting the 8.4k-line tool are tracked in T-0034 through T-0038.
+    evidence:
+      - 'Commits 370e587b3, f6c7bbaf6, 98dc75925, 05c1716e0, 3b18b5dff, and 366b2f1ed are in history.'
+      - 'cli/laufey_sums.lock and the ABI 34 assert pin the backend binaries.'
+    commits:
+      - 370e587b3
+      - f6c7bbaf6
+      - 98dc75925
+      - 05c1716e0
+      - 3b18b5dff
+      - 366b2f1ed
+    lessons:
+      - 'A feature that downloads external binaries needs a written trust and release policy from the start.'
+      - 'Large feature files need tests before more features are added.'
+    follow_up_task_ids:
+      - T-0034
+      - T-0035
+      - T-0036
+      - T-0037
+      - T-0038
+    research_refs:
+      - RS-010
+    archived_on: '2026-12-22'
+    archived_by: 'coding-agent'
+  - id: ARC-009
+    title: 'QuickJS backend introduction'
+    status: completed
+    closed: '2026-08-05'
+    family: FAM-009
+    goal_ids:
+      - G-005
+    summary: >-
+      Commits fa9ba06e3 and 10f1cf883 added an alternative QuickJS engine
+      behind --engine quickjs for embedded and desktop runtime use.
+    outcome: >-
+      The flag exists, but standard dev builds silently ignore it and the
+      backend has one smoke spec and no security-update policy. Clear flag
+      behavior and a roadmap decision are tracked in T-0039 and T-0040.
+    evidence:
+      - 'Commits fa9ba06e3 and 10f1cf883 are in history.'
+      - '--engine quickjs is accepted by the parser and ignored on V8-only dev builds.'
+    commits:
+      - fa9ba06e3
+      - 10f1cf883
+    lessons:
+      - 'A second engine needs a CI matrix and security-update plan, or it becomes a stale flag.'
+      - 'Flags must not silently fall back to another engine.'
+    follow_up_task_ids:
+      - T-0039
+      - T-0040
+    research_refs:
+      - RS-010
+    archived_on: '2026-12-22'
+    archived_by: 'coding-agent'
+  - id: ARC-010
+    title: 'Docs directory and docs-only CI fast path'
+    status: completed
+    closed: '2026-07-06'
+    family: FAM-012
+    goal_ids:
+      - G-007
+    summary: >-
+      Commits 89a464565 and 88f2ff64c added the doc directory, a docs-only CI
+      fast path, and the desktop runtime internals document.
+    outcome: >-
+      The docs layout and fast path are active. Index drift, thin test docs, and
+      the work-process docs are tracked in T-0002, T-0001, and RS-006.
+    evidence:
+      - 'Commits 89a464565 and 88f2ff64c are in history.'
+      - 'doc/ and the docs-only CI fast path exist at baseline.'
+    commits:
+      - 89a464565
+      - 88f2ff64c
+    lessons:
+      - 'A docs directory stays accurate only when indexes and status files have owners and checks.'
+      - 'A docs-only fast path needs clear rules for what counts as docs-only.'
+    follow_up_task_ids:
+      - T-0002
+      - T-0042
+    research_refs:
+      - RS-006
+    archived_on: '2026-12-22'
+    archived_by: 'coding-agent'
+
+discovery:
+  model: >-
+    Discovery is computed from the records in this file. Each view selects
+    tasks, archive entries, or research by allowed fields and keeps a snapshot
+    of the resulting IDs. The validator fails when a snapshot is out of date, so
+    completed, current, and future work cannot drift from the source records.
+  views:
+    - id: current
+      name: 'Current work'
+      question: 'Which tasks are in progress, in review, or blocked now?'
+      section: tasks
+      selector:
+        status:
+          - in_progress
+          - in_review
+          - blocked
+      snapshot: []
+    - id: ready_now
+      name: 'Ready now'
+      question: 'Which ready tasks have current horizon and can start first?'
+      section: tasks
+      selector:
+        status:
+          - ready
+        horizon:
+          - current
+      snapshot:
+        - T-0012
+        - T-0027
+    - id: next
+      name: 'Next ready work'
+      question: 'Which ready tasks are planned for the next horizon?'
+      section: tasks
+      selector:
+        status:
+          - ready
+        horizon:
+          - next
+      snapshot:
+        - T-0002
+        - T-0003
+        - T-0005
+        - T-0006
+        - T-0008
+        - T-0010
+        - T-0013
+        - T-0014
+        - T-0018
+        - T-0021
+        - T-0022
+        - T-0024
+        - T-0025
+        - T-0028
+        - T-0031
+        - T-0034
+        - T-0035
+        - T-0039
+        - T-0041
+        - T-0042
+    - id: future
+      name: 'Future proposals'
+      question: 'Which tasks are proposed but not ready yet?'
+      section: tasks
+      selector:
+        status:
+          - proposed
+      snapshot:
+        - T-0004
+        - T-0007
+        - T-0009
+        - T-0011
+        - T-0015
+        - T-0016
+        - T-0017
+        - T-0019
+        - T-0020
+        - T-0023
+        - T-0026
+        - T-0030
+        - T-0032
+        - T-0033
+        - T-0036
+        - T-0037
+        - T-0038
+        - T-0040
+        - T-0043
+        - T-0044
+        - T-0045
+        - T-0046
+        - T-0047
+    - id: blocked
+      name: 'Blocked work'
+      question: 'Which tasks are blocked right now?'
+      section: tasks
+      selector:
+        status:
+          - blocked
+      snapshot: []
+    - id: done_pending_archive
+      name: 'Done but not archived'
+      question: 'Which done tasks still need an archive entry?'
+      section: tasks
+      selector:
+        status:
+          - done
+      snapshot:
+        - T-0001
+        - T-0048
+        - T-0049
+    - id: completed
+      name: 'Archive of completed work'
+      question: 'Which work is archived as completed, cancelled, or superseded?'
+      section: archive
+      selector: {}
+      snapshot:
+        - ARC-001
+        - ARC-002
+        - ARC-003
+        - ARC-004
+        - ARC-005
+        - ARC-006
+        - ARC-007
+        - ARC-008
+        - ARC-009
+        - ARC-010
+    - id: research_open
+      name: 'Open research'
+      question: 'Which research questions are open or active?'
+      section: research
+      selector:
+        status:
+          - open
+          - active
+      snapshot:
+        - RS-004
+        - RS-010
+    - id: high_priority
+      name: 'High priority tasks'
+      question: 'Which tasks are P0 or P1?'
+      section: tasks
+      selector:
+        priority:
+          - P0
+          - P1
+      snapshot:
+        - T-0001
+        - T-0005
+        - T-0015
+        - T-0023
+        - T-0031
+        - T-0038
+        - T-0040
+    - id: security
+      name: 'Security and permission tasks'
+      question: 'Which tasks belong to the permission and op surface family?'
+      section: tasks
+      selector:
+        family:
+          - FAM-004
+      snapshot:
+        - T-0018
+        - T-0019
+        - T-0020
+    - id: docs
+      name: 'Documentation and process tasks'
+      question: 'Which tasks belong to the documentation and work knowledge family?'
+      section: tasks
+      selector:
+        family:
+          - FAM-012
+      snapshot:
+        - T-0001
+        - T-0002
+        - T-0003
+        - T-0004
+        - T-0048
+        - T-0049
+  entry_points:
+    - question: 'What should I work on right now?'
+      view: ready_now
+    - question: 'What is in progress or blocked?'
+      view: current
+    - question: 'What work is planned next?'
+      view: next
+    - question: 'What work is proposed for later?'
+      view: future
+    - question: 'What is blocked?'
+      view: blocked
+    - question: 'What is done and waiting for an archive entry?'
+      view: done_pending_archive
+    - question: 'What work is already archived?'
+      view: completed
+    - question: 'Which research questions are still open?'
+      view: research_open
+    - question: 'Which tasks are high priority?'
+      view: high_priority
+    - question: 'Where are the process rules?'
+      where: 'AGENTS.MD and doc/work-management.md'
+    - question: 'How do I inspect one record or trace links?'
+      where: 'deno run -A tools/work.ts show <ID>, trace <ID>, or search <text>'
+
+work_log:
+  - id: LOG-001
+    date: '2026-12-22'
+    actor: 'coding-agent'
+    action: created
+    summary: >-
+      Created WORK.YML with the work model, goals, families, plans, requirements,
+      tasks, research, archive, discovery views, and this log.
+    refs:
+      - T-0001
+  - id: LOG-002
+    date: '2026-12-22'
+    actor: 'coding-agent'
+    action: seed
+    summary: >-
+      Seeded 7 goals, 12 families, 11 plans, 47 tasks, 15 requirements, and 5
+      requirement profiles from the baseline review RS-001.
+    refs:
+      - RS-001
+      - G-001
+      - G-002
+      - G-003
+      - G-004
+      - G-005
+      - G-006
+      - G-007
+  - id: LOG-003
+    date: '2026-12-22'
+    actor: 'coding-agent'
+    action: researched
+    summary: >-
+      Recorded research RS-002 through RS-012 with findings, sources, decisions,
+      and links to tasks and archive entries.
+    refs:
+      - RS-002
+      - RS-003
+      - RS-004
+      - RS-005
+      - RS-006
+      - RS-007
+      - RS-008
+      - RS-009
+      - RS-010
+      - RS-011
+      - RS-012
+  - id: LOG-004
+    date: '2026-12-22'
+    actor: 'coding-agent'
+    action: archived
+    summary: >-
+      Backfilled 10 archive entries ARC-001 through ARC-010 for recent releases,
+      features, and architectural changes before the baseline.
+    refs:
+      - ARC-001
+      - ARC-002
+      - ARC-003
+      - ARC-004
+      - ARC-005
+      - ARC-006
+      - ARC-007
+      - ARC-008
+      - ARC-009
+      - ARC-010
+  - id: LOG-005
+    date: '2026-12-22'
+    actor: 'coding-agent'
+    action: task_completed
+    summary: >-
+      Completed T-0001: added WORK.YML, AGENTS.MD, doc/work-management.md, and
+      tools/work.ts; wired validation into tools/lint.js and linked the process
+      from CLAUDE.md, doc/README.md, and tools/README.md.
+    refs:
+      - T-0001
+      - RS-001
+  - id: LOG-006
+    date: '2026-12-22'
+    actor: 'coding-agent'
+    action: updated
+    summary: >-
+      Post-audit updates: enforced requirement applicability, lifecycle history
+      events, the canonical transition set, and research reciprocity in
+      tools/work.ts; corrected archive dates and attribution, research findings,
+      and task scope; expanded the operating guide and AGENTS.MD rules.
+    refs:
+      - T-0001
+      - T-0002
+      - T-0005
+      - T-0008
+      - T-0013
+      - T-0024
+      - T-0034
+      - T-0042
+      - RS-001
+      - RS-002
+      - RS-006
+      - ARC-001
+      - ARC-005
+      - ARC-009
+      - ARC-010
+  - id: LOG-007
+    date: '2026-12-22'
+    actor: 'coding-agent'
+    action: updated
+    summary: >-
+      Converted tools/work.js to tools/work.ts with typed work records,
+      validation results, summaries, and CLI functions; updated imports, docs,
+      and commands through T-0048.
+    refs:
+      - T-0048
+      - T-0001
+  - id: LOG-008
+    date: '2026-12-22'
+    actor: 'coding-agent'
+    action: task_completed
+    summary: >-
+      Completed T-0049: reviewed and simplified tools/work.ts, fixed review
+      findings, added tools/work_test.ts, and documented the test command in
+      tools/README.md and doc/work-management.md.
+    refs:
+      - T-0049
+      - T-0048
