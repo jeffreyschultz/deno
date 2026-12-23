@@ -62,7 +62,9 @@ APIs. Run on Linux in CI.
 Standard `cargo test`, plus `cargo nextest` for the `deno_core` / `libs/*`
 crates in CI. Lower-layer crates under `libs/` are designed to be testable in
 isolation; some need a sibling crate co-selected to compile (see `CLAUDE.md` and
-the project memory for the specific gotchas).
+the project memory for the specific gotchas). For the local toolchain, CMake,
+libclang, and environment values used here, see
+[`local-rust-build.md`](./local-rust-build.md).
 
 ## Running the suites
 

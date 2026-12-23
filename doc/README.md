@@ -31,6 +31,9 @@ exploration time up front.
   all work: the `WORK.yml` data model, task lifecycle, requirements, research,
   archive, discovery views, and how to validate and operate the process. Read
   [`AGENTS.md`](../AGENTS.md) for the mandatory rules.
+- [`local-rust-build.md`](./local-rust-build.md) — the local rustup, CMake, and
+  libclang setup, the environment values, the `/tmp` restore steps, and the
+  commands that repeat the T-0027 checks.
 - [`package-management.md`](./package-management.md) — how `deno add` /
   `deno install <pkg>` add dependencies: the two flag parsers, the config
   writer, the shared install path, and the `--dev` / `--save-optional` /

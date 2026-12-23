@@ -86,7 +86,9 @@ JavaScript – for instance filesystem operations and networking.
 
 Before building, install the required prerequisites (Rust, native compilers,
 cmake, protobuf, etc.) and clone with `--recurse-submodules` as described in
-[`.github/CONTRIBUTING.md`](.github/CONTRIBUTING.md#building-from-source).
+[`.github/CONTRIBUTING.md`](.github/CONTRIBUTING.md#building-from-source). For
+the local rustup, CMake, and libclang setup used here, including restore steps
+after a `/tmp` reset, see [`doc/local-rust-build.md`](doc/local-rust-build.md).
 
 ### Building Deno
 
@@ -400,7 +402,9 @@ console.log("Debug:", value);
 
 For other build failures (missing `cmake`, `stdarg.h`, etc.), see the full
 prerequisites in
-[`.github/CONTRIBUTING.md`](.github/CONTRIBUTING.md#building-from-source).
+[`.github/CONTRIBUTING.md`](.github/CONTRIBUTING.md#building-from-source). For
+the local `/tmp` tool paths and environment values, see
+[`doc/local-rust-build.md`](doc/local-rust-build.md).
 
 ### Test Failures
 

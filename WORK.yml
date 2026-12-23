@@ -520,10 +520,11 @@ families:
       - T-0055
       - T-0056
       - T-0057
+      - T-0058
     current_focus: 'Fix known doc drift, backfill the archive, and add tooling and checks that keep the work record accurate.'
     risks:
       - 'Docs last changed in August 2026 and describe the old clap parser and removed paths.'
-    updated: '2026-12-22'
+    updated: '2026-12-23'
 
 plans:
   - id: PLAN-001
@@ -702,6 +703,7 @@ plans:
           - T-0055
           - T-0056
           - T-0057
+          - T-0058
     task_ids:
       - T-0002
       - T-0003
@@ -713,6 +715,7 @@ plans:
       - T-0055
       - T-0056
       - T-0057
+      - T-0058
     exit_criteria:
       - 'AGENTS.md, WORK.yml, the work tool, and the process guide are in place and validated.'
       - 'Known doc drift is fixed and verified against the code.'
@@ -4153,6 +4156,72 @@ tasks:
       - date: '2026-12-23'
         event: completed
         note: 'Archived task IDs resolve to archive entries; tests and checks passed.'
+  - id: T-0058
+    title: 'Document the local Rust build setup for T-0027 checks'
+    family: FAM-012
+    plan_ids:
+      - PLAN-005
+    status: done
+    priority: P2
+    size: S
+    difficulty: simple
+    horizon: current
+    owner: 'coding-agent'
+    created: '2026-12-23'
+    updated: '2026-12-23'
+    profile: docs
+    summary: 'Record the local rustup toolchain, CMake and libclang locations, environment values, and /tmp restore steps so the T-0027 checks can run again after /tmp resets.'
+    scope:
+      - doc/local-rust-build.md
+      - doc/README.md
+      - doc/testing.md
+      - CLAUDE.md
+      - WORK.yml
+    deliverables:
+      - 'doc/local-rust-build.md with tool locations, /tmp restore commands, environment values, and T-0027 check commands'
+      - 'Links to the new page from doc/README.md, doc/testing.md, and CLAUDE.md'
+    acceptance_criteria:
+      - id: AC-1
+        criterion: 'The new doc lists the rustup toolchain, CMake and libclang locations, and the PATH, LIBCLANG_PATH, and BINDGEN_EXTRA_CLANG_ARGS values.'
+        status: met
+        evidence: 'doc/local-rust-build.md lists Rust 1.95.0 in $HOME/.cargo/bin and $HOME/.rustup, CMake 4.5.1 at /tmp/cmakepkg/cmake/data/bin/cmake, libclang 18.1.1 at /tmp/libclang/libclang-18.1.1.data/platlib/clang/native, and the PATH, LIBCLANG_PATH, and BINDGEN_EXTRA_CLANG_ARGS values. The documented pip commands recreated CMake 4.5.1 and downloaded the libclang 18.1.1 wheel in test directories.'
+      - id: AC-2
+        criterion: 'The new doc gives commands that recreate the /tmp tools and repeat the T-0027 checks after a /tmp reset.'
+        status: met
+        evidence: 'The doc gives pip, unzip, and curl commands to restore CMake, libclang, and the Deno CLI under /tmp, plus a restore checklist. With the documented environment, the parser tests passed 386 tests, cargo check exited 0, cargo build built deno, denort, and test_server, and ./x test-spec flags passed 43 tests.'
+      - id: AC-3
+        criterion: 'Project docs link to the new page, the changed files are formatted, and WORK.yml validates.'
+        status: met
+        evidence: 'doc/README.md, doc/testing.md, and CLAUDE.md link to doc/local-rust-build.md. dprint check exits 0 for the changed files and WORK.yml validates.'
+    verification:
+      - check: 'Verify the documented tool and environment values'
+        command: 'export PATH="/tmp/cmakepkg/cmake/data/bin:$HOME/.cargo/bin:/tmp/deno-bin:$PATH" && export LIBCLANG_PATH="/tmp/libclang/libclang-18.1.1.data/platlib/clang/native" && export BINDGEN_EXTRA_CLANG_ARGS="-I/usr/lib/gcc/x86_64-linux-gnu/13/include -I/usr/include -I/usr/include/x86_64-linux-gnu" && rustc --version && cargo --version && cmake --version && test -f "$LIBCLANG_PATH/libclang.so" && deno --version'
+        expected: 'Tool versions match the doc and libclang.so exists'
+        status: passed
+        result: 'rustc 1.95.0 (59807616e 2026-04-14), cargo 1.95.0 (f2d3ce0bd 2026-03-21), cmake 4.5.1, and deno 2.9.10; libclang.so present. The documented pip commands recreated CMake 4.5.1 and downloaded the libclang 18.1.1 wheel in test directories.'
+      - check: 'Run T-0027 checks with the documented environment'
+        command: 'cargo test -p deno_cli_parser --lib --features deno_core/v8 && cargo check -p deno -p deno_cli_parser && cargo build -p deno -p denort -p test_server --bin deno --bin denort --bin test_server && ./x test-spec flags'
+        expected: '386 parser tests pass, cargo check exits 0, the three binaries build, and 43 flag spec tests pass'
+        status: passed
+        result: '386 parser tests passed and 0 failed. cargo check exited 0. cargo build exited 0 and built deno, denort, and test_server. ./x test-spec flags exited 0 with 43 tests passed.'
+      - check: 'Validate WORK.yml and format changed files'
+        command: 'deno run -A tools/work.ts validate && deno run -A --no-config npm:dprint@0.47.2 check --config=.dprint.json doc/local-rust-build.md doc/README.md doc/testing.md CLAUDE.md WORK.yml'
+        expected: 'Validation passes and dprint check exits 0'
+        status: passed
+        result: 'WORK.yml is valid (54 tasks, 12 families, 12 research, 14 archive) and dprint check exited 0 for all five changed files.'
+    history:
+      - date: '2026-12-23'
+        event: created
+        note: 'Record the local Rust setup so the T-0027 checks can run again after a /tmp reset.'
+      - date: '2026-12-23'
+        event: planned
+        note: 'Scoped the new doc, index links, and restore steps.'
+      - date: '2026-12-23'
+        event: started
+        note: 'Wrote doc/local-rust-build.md and linked it from the project docs.'
+      - date: '2026-12-23'
+        event: completed
+        note: 'Documented the rustup, CMake, and libclang setup and restore steps. The documented environment passed the T-0027 parser, check, build, and flag spec checks.'
 
 research:
   - id: RS-001
@@ -5272,6 +5341,7 @@ discovery:
         - T-0051
         - T-0056
         - T-0057
+        - T-0058
     - id: completed
       name: 'Archive of completed work'
       question: 'Which work is archived as completed, cancelled, or superseded?'
@@ -5347,6 +5417,7 @@ discovery:
         - T-0055
         - T-0056
         - T-0057
+        - T-0058
   entry_points:
     - question: 'What should I work on right now?'
       view: ready_now
@@ -5579,3 +5650,14 @@ work_log:
       T-0027 moved from review to done.
     refs:
       - T-0027
+  - id: LOG-016
+    date: '2026-12-23'
+    actor: 'coding-agent'
+    action: task_completed
+    summary: >-
+      Completed T-0058: documented the local rustup, CMake, and libclang setup,
+      the environment values, and the /tmp restore steps in
+      doc/local-rust-build.md and linked it from doc/README.md, doc/testing.md,
+      and CLAUDE.md. The T-0027 checks passed with the documented environment.
+    refs:
+      - T-0058
