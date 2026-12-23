@@ -55,10 +55,10 @@ deno run -A tools/work.ts blocked
 deno run -A tools/work.ts completed
 deno run -A tools/work.ts research
 deno run -A tools/work.ts list --status ready --family FAM-003
-deno run -A tools/work.ts show T-0001
+deno run -A tools/work.ts show T-0012
 deno run -A tools/work.ts search "structured clone"
-deno run -A tools/work.ts requirements T-0001
-deno run -A tools/work.ts trace T-0001
+deno run -A tools/work.ts requirements T-0012
+deno run -A tools/work.ts trace T-0012
 ```
 
 Every command accepts `--json` and `--file <path>`.

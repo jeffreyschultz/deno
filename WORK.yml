@@ -518,6 +518,8 @@ families:
       - T-0053
       - T-0054
       - T-0055
+      - T-0056
+      - T-0057
     current_focus: 'Fix known doc drift, backfill the archive, and add tooling and checks that keep the work record accurate.'
     risks:
       - 'Docs last changed in August 2026 and describe the old clap parser and removed paths.'
@@ -698,6 +700,8 @@ plans:
           - T-0053
           - T-0054
           - T-0055
+          - T-0056
+          - T-0057
     task_ids:
       - T-0002
       - T-0003
@@ -707,6 +711,8 @@ plans:
       - T-0053
       - T-0054
       - T-0055
+      - T-0056
+      - T-0057
     exit_criteria:
       - 'AGENTS.md, WORK.yml, the work tool, and the process guide are in place and validated.'
       - 'Known doc drift is fixed and verified against the code.'
@@ -1706,12 +1712,12 @@ tasks:
     family: FAM-003
     plan_ids:
       - PLAN-004
-    status: in_progress
+    status: ready
     priority: P2
     size: S
     difficulty: simple
     horizon: current
-    owner: 'coding-agent'
+    owner: 'unassigned'
     created: '2026-12-22'
     updated: '2026-12-23'
     profile: runtime
@@ -1739,13 +1745,13 @@ tasks:
       - check: 'Run node resolver tests'
         command: 'cargo test -p node_resolver'
         expected: 'All tests pass'
-        status: pending
-        result: ''
+        status: not_run
+        result: 'Not run: cargo is not installed in this environment. The attempted code change was reverted.'
       - check: 'Compile deno_node_resolver'
         command: 'cargo check -p node_resolver'
         expected: 'Compile succeeds'
-        status: pending
-        result: ''
+        status: not_run
+        result: 'Not run: cargo is not installed in this environment. The attempted code change was reverted.'
     history:
       - date: '2026-12-22'
         event: created
@@ -1756,6 +1762,9 @@ tasks:
       - date: '2026-12-23'
         event: started
         note: 'Replaced todo!() with an InvalidModuleSpecifierError path and added a unit test. Rust checks are not run yet because cargo is not installed in this environment.'
+      - date: '2026-12-23'
+        event: updated
+        note: 'Reverted the resolver change because cargo is not installed here. cargo check and cargo test -p node_resolver did not run. Returned to ready.'
   - id: T-0013
     title: 'Refresh ext/node polyfill README status matrix'
     requirements:
@@ -2525,7 +2534,7 @@ tasks:
     family: FAM-006
     plan_ids:
       - PLAN-007
-    status: in_progress
+    status: in_review
     priority: P2
     size: S
     difficulty: simple
@@ -2550,12 +2559,12 @@ tasks:
     acceptance_criteria:
       - id: AC-1
         criterion: 'The stale v2.5 TODO and warning path are removed or updated to current policy.'
-        status: pending
-        evidence: ''
+        status: met
+        evidence: 'libs/cli_parser/src/convert.rs returns a CliError when the bare --unstable flag is set. The warning block in cli/lib.rs, the legacy_flag_enabled field in cli/lib/args.rs and cli/standalone/binary.rs, and the stale v2.5 TODO comments are removed.'
       - id: AC-2
         criterion: 'lockfile-v5 and node-globals lose their no-op surface or are explicitly deprecated with a test.'
-        status: pending
-        evidence: ''
+        status: met
+        evidence: 'runtime/features/data.rs marks lockfile-v5 deprecated, hides it, and drops its env var; runtime/features/gen.rs and libs/cli_parser/src/defs.rs have matching helper text. node-globals keeps its deprecated hidden no-op help. The new deprecated_unstable_flags test in libs/cli_parser/src/tests_full.rs checks the --unstable error and that both no-op flags parse without changing the subcommand.'
       - id: AC-3
         criterion: 'Parser tests and flag specs pass.'
         status: pending
@@ -2564,13 +2573,13 @@ tasks:
       - check: 'Run flag spec tests'
         command: './x test-spec flags'
         expected: 'All matching tests pass'
-        status: pending
-        result: ''
+        status: not_run
+        result: 'Not run: cargo and a built deno binary are not available in this environment.'
       - check: 'Compile CLI and parser'
         command: 'cargo check -p deno -p deno_cli_parser'
         expected: 'Compile succeeds'
-        status: pending
-        result: ''
+        status: not_run
+        result: 'Not run: cargo is not installed in this environment.'
     history:
       - date: '2026-12-22'
         event: created
@@ -2581,6 +2590,9 @@ tasks:
       - date: '2026-12-23'
         event: started
         note: 'Started the audit of the legacy --unstable warning path and the lockfile-v5 and node-globals flags. Rust checks are not available until cargo is installed.'
+      - date: '2026-12-23'
+        event: review
+        note: 'Code changes are complete. Gap: cargo is not installed, so cargo check, parser tests, and flag spec tests did not run. They must pass in CI before done.'
   - id: T-0028
     title: 'Tooling hygiene: lint lookup, debug prints, deno path, and dax pin'
     requirements:
@@ -4017,6 +4029,112 @@ tasks:
         event: planned
         note: 'Scoped a short rename checklist and one pointer in AGENTS.md.'
 
+  - id: T-0056
+    title: 'Fix work tool README examples after archiving'
+    family: FAM-012
+    plan_ids:
+      - PLAN-005
+    status: done
+    priority: P3
+    size: XS
+    difficulty: simple
+    horizon: current
+    owner: 'coding-agent'
+    created: '2026-12-23'
+    updated: '2026-12-23'
+    profile: docs
+    summary: 'Replace archived T-0001 in tools/README.md examples with live task T-0012 after the PR review found the commands failed.'
+    scope:
+      - tools/README.md
+    deliverables:
+      - 'tools/README.md examples that use live task T-0012'
+    acceptance_criteria:
+      - id: AC-1
+        criterion: 'The show, requirements, and trace examples in tools/README.md use a live task ID and run without an unknown id error.'
+        status: met
+        evidence: 'tools/README.md now uses T-0012 in the show, requirements, and trace examples; show T-0012, requirements T-0012, and trace T-0012 exit 0.'
+    verification:
+      - check: 'Run documented example commands'
+        command: 'deno run -A tools/work.ts show T-0012 && deno run -A tools/work.ts requirements T-0012 && deno run -A tools/work.ts trace T-0012'
+        expected: 'All three commands exit 0'
+        status: passed
+        result: 'All three commands exited 0 after the README update.'
+      - check: 'Check formatting and validate WORK.yml'
+        command: 'deno run -A tools/work.ts validate && deno run -A --no-config npm:dprint@0.47.2 check --config=.dprint.json WORK.yml tools/README.md'
+        expected: 'Validation and format check pass'
+        status: passed
+        result: 'Validation passed and dprint check exited 0.'
+    history:
+      - date: '2026-12-23'
+        event: created
+        note: 'PR review found that tools/README.md used archived T-0001 in three examples.'
+      - date: '2026-12-23'
+        event: planned
+        note: 'Planned to switch the examples to live task T-0012 and run them.'
+      - date: '2026-12-23'
+        event: started
+        note: 'Updated the three examples.'
+      - date: '2026-12-23'
+        event: completed
+        note: 'Examples now use T-0012 and pass.'
+  - id: T-0057
+    title: 'Resolve archived task IDs in show, requirements, and trace'
+    family: FAM-012
+    plan_ids:
+      - PLAN-005
+    status: ready
+    priority: P2
+    size: S
+    difficulty: simple
+    horizon: next
+    owner: 'unassigned'
+    created: '2026-12-23'
+    updated: '2026-12-23'
+    profile: process
+    summary: 'PR review found that show, requirements, and trace only look up live tasks, so archived task IDs fail. Resolve archived T-NNNN IDs through archive.task_ref and show the archive entry or a clear pointer.'
+    scope:
+      - tools/work.ts
+      - tools/work_test.ts
+      - tools/README.md
+      - doc/work-management.md
+      - WORK.yml
+    deliverables:
+      - 'Archived task ID lookup for show, requirements, and trace'
+      - 'Tests for archived task ID lookup and a missing ID'
+      - 'Docs and README notes for archived ID queries'
+    acceptance_criteria:
+      - id: AC-1
+        criterion: 'show, requirements, and trace accept an archived T-NNNN and print the archive entry or a clear message that names the archive ID.'
+        status: pending
+        evidence: ''
+      - id: AC-2
+        criterion: 'Tests cover an archived task ID and a missing ID, and the work tool checks pass.'
+        status: pending
+        evidence: ''
+    verification:
+      - check: 'Run work tool tests'
+        command: 'deno test --config=tools/deno.json --allow-read --allow-write --allow-run tools/work_test.ts'
+        expected: 'All tests pass'
+        status: pending
+        result: ''
+      - check: 'Lint and type-check the work tool and tests'
+        command: 'deno check --config=tools/deno.json tools/work.ts tools/work_test.ts tools/lint.js && deno lint --config=tools/deno.json tools/work.ts tools/work_test.ts tools/lint.js'
+        expected: 'Type check and lint report no problems'
+        status: pending
+        result: ''
+      - check: 'Validate WORK.yml'
+        command: 'deno run -A tools/work.ts validate'
+        expected: 'WORK.yml is valid with 0 errors'
+        status: pending
+        result: ''
+    history:
+      - date: '2026-12-23'
+        event: created
+        note: 'Added from the PR review finding that archived task IDs fail in show, requirements, and trace.'
+      - date: '2026-12-23'
+        event: planned
+        note: 'Scoped archive task_ref lookup and tests.'
+
 research:
   - id: RS-001
     title: 'Baseline repository review'
@@ -5039,7 +5157,6 @@ discovery:
           - in_review
           - blocked
       snapshot:
-        - T-0012
         - T-0027
     - id: ready_now
       name: 'Ready now'
@@ -5050,7 +5167,8 @@ discovery:
           - ready
         horizon:
           - current
-      snapshot: []
+      snapshot:
+        - T-0012
     - id: next
       name: 'Next ready work'
       question: 'Which ready tasks are planned for the next horizon?'
@@ -5085,6 +5203,7 @@ discovery:
         - T-0053
         - T-0054
         - T-0055
+        - T-0057
     - id: future
       name: 'Future proposals'
       question: 'Which tasks are proposed but not ready yet?'
@@ -5133,6 +5252,7 @@ discovery:
           - done
       snapshot:
         - T-0051
+        - T-0056
     - id: completed
       name: 'Archive of completed work'
       question: 'Which work is archived as completed, cancelled, or superseded?'
@@ -5206,6 +5326,8 @@ discovery:
         - T-0053
         - T-0054
         - T-0055
+        - T-0056
+        - T-0057
   entry_points:
     - question: 'What should I work on right now?'
       view: ready_now
@@ -5392,3 +5514,29 @@ work_log:
       - T-0027
       - RS-003
       - RS-012
+  - id: LOG-012
+    date: '2026-12-23'
+    actor: 'coding-agent'
+    action: review
+    summary: >-
+      Reverted the T-0012 resolver change because cargo is not installed and
+      recorded the cargo checks as not_run. Finished the T-0027 code changes:
+      the bare --unstable flag is a hard error, lockfile-v5 is deprecated as a
+      no-op, and parser tests are added. Rust checks for T-0027 are not_run
+      until a toolchain is available.
+    refs:
+      - T-0012
+      - T-0027
+      - RS-003
+      - RS-012
+  - id: LOG-013
+    date: '2026-12-23'
+    actor: 'coding-agent'
+    action: review
+    summary: >-
+      PR review fixes: updated tools/README.md examples to live task T-0012 in
+      T-0056 and added follow-up T-0057 for archived task ID lookup in show,
+      requirements, and trace.
+    refs:
+      - T-0056
+      - T-0057

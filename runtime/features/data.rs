@@ -88,11 +88,13 @@ pub static FEATURE_DESCRIPTIONS: &[UnstableFeatureDescription] = &[
     env_var: Some("DENO_UNSTABLE_LAZY_DYNAMIC_IMPORTS"),
   },
   UnstableFeatureDescription {
+    // Deprecated: the lockfile v5 format is now the default, so this flag is a
+    // no-op kept only for backwards compatibility.
     name: "lockfile-v5",
-    help_text: "Enable unstable lockfile v5",
-    show_in_help: true,
+    help_text: "Deprecated. The lockfile v5 format is always enabled, so this flag has no effect.",
+    show_in_help: false,
     kind: UnstableFeatureKind::Cli,
-    env_var: Some("DENO_UNSTABLE_LOCKFILE_V5"),
+    env_var: None,
   },
   UnstableFeatureDescription {
     name: "net",

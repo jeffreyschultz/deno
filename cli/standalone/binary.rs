@@ -1183,7 +1183,6 @@ impl<'a> DenoCompileBinaryWriter<'a> {
       },
       node_modules,
       unstable_config: UnstableConfig {
-        legacy_flag_enabled: false,
         detect_cjs: self.cli_options.unstable_detect_cjs(),
         features: self
           .cli_options

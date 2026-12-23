@@ -170,7 +170,7 @@ pub fn convert(result: ParseResult) -> Result<Flags, CliError> {
   env_file_arg_parse(&result, &mut flags);
 
   // Unstable feature flags (applies to all subcommands)
-  unstable_args_parse(&result, &mut flags);
+  unstable_args_parse(&result, &mut flags)?;
 
   match result.subcommand.as_deref() {
     Some("run") => run_parse(&result, &mut flags, false)?,
@@ -908,9 +908,15 @@ fn ext_arg_parse(result: &ParseResult, flags: &mut Flags) {
   }
 }
 
-fn unstable_args_parse(result: &ParseResult, flags: &mut Flags) {
+fn unstable_args_parse(
+  result: &ParseResult,
+  flags: &mut Flags,
+) -> Result<(), CliError> {
   if result.get_bool("unstable") {
-    flags.unstable_config.legacy_flag_enabled = true;
+    return Err(CliError::new(
+      CliErrorKind::InvalidValue,
+      "The `--unstable` flag was removed in Deno 2.0. Use granular `--unstable-*` flags instead.\nLearn more at: https://docs.deno.com/runtime/manual/tools/unstable_flags",
+    ));
   }
 
   // Map each unstable feature flag to features list and individual bools
@@ -975,6 +981,7 @@ fn unstable_args_parse(result: &ParseResult, flags: &mut Flags) {
 
   // Sort features for deterministic output
   flags.unstable_config.features.sort();
+  Ok(())
 }
 
 fn allow_scripts_arg_parse(

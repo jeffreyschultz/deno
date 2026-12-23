@@ -472,7 +472,7 @@ ArgDef::new("unstable-bare-node-builtins")
     .long("unstable-lockfile-v5")
     .set_true()
     .hidden()
-.help("Enable unstable lockfile v5"),
+.help("Deprecated. The lockfile v5 format is always enabled, so this flag has no effect."),
   ArgDef::new("unstable-net")
     .long("unstable-net")
     .set_true()
