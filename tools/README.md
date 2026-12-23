@@ -33,8 +33,8 @@ cargo run -- run --allow-read --allow-write --allow-run ./tools/<script>
 
 ## work.ts
 
-`work.ts` validates and queries [`WORK.YML`](../WORK.YML), the single work
-record for the repository. The rules are in [`AGENTS.MD`](../AGENTS.MD) and the
+`work.ts` validates and queries [`WORK.yml`](../WORK.yml), the single work
+record for the repository. The rules are in [`AGENTS.md`](../AGENTS.md) and the
 guide is in [`doc/work-management.md`](../doc/work-management.md).
 
 Validate the work record (also run by `tools/lint.js`):

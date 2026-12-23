@@ -3,7 +3,7 @@
 // deno-lint-ignore-file no-console
 
 /**
- * Work management tool for WORK.YML.
+ * Work management tool for WORK.yml.
  *
  * Usage:
  *   deno run -A tools/work.ts validate
@@ -318,7 +318,7 @@ export type AnyEntry =
   | ArchiveEntry
   | LogEntry;
 
-export const DEFAULT_WORK_PATH = new URL("../WORK.YML", import.meta.url);
+export const DEFAULT_WORK_PATH = new URL("../WORK.yml", import.meta.url);
 
 const TOP_LEVEL_KEYS = [
   "work",
@@ -785,8 +785,8 @@ export function validateWorkBlock(
   if (work.schema_version !== "1.0.0") {
     errors.push("work.schema_version: expected '1.0.0'");
   }
-  if (work.tracker !== "WORK.YML") {
-    errors.push("work.tracker: expected 'WORK.YML'");
+  if (work.tracker !== "WORK.yml") {
+    errors.push("work.tracker: expected 'WORK.yml'");
   }
   if (!isDate(work.created)) {
     errors.push("work.created: must be an ISO date (YYYY-MM-DD)");
@@ -2270,7 +2270,7 @@ export function validateWorkObject(data: unknown): ValidationResult {
   if (!isObj(data)) {
     return {
       valid: false,
-      errors: ["WORK.YML: root must be a mapping"],
+      errors: ["WORK.yml: root must be a mapping"],
       warnings,
       summary: null,
       data: null,
@@ -2278,12 +2278,12 @@ export function validateWorkObject(data: unknown): ValidationResult {
   }
   for (const key of Object.keys(data)) {
     if (!TOP_LEVEL_KEYS.includes(key)) {
-      warnings.push(`WORK.YML: unknown top-level key '${key}'`);
+      warnings.push(`WORK.yml: unknown top-level key '${key}'`);
     }
   }
   for (const key of TOP_LEVEL_KEYS) {
     if (!(key in data)) {
-      errors.push(`WORK.YML: missing required top-level section '${key}'`);
+      errors.push(`WORK.yml: missing required top-level section '${key}'`);
     }
   }
   const goals = indexSection<Goal>(
@@ -2478,7 +2478,7 @@ export function assertValidWork(
   const result = validateWork(workPath);
   if (!result.valid) {
     throw new Error(
-      `WORK.YML validation failed with ${result.errors.length} error(s):\n` +
+      `WORK.yml validation failed with ${result.errors.length} error(s):\n` +
         result.errors.map((error) => `  - ${error}`).join("\n"),
     );
   }
@@ -2487,13 +2487,13 @@ export function assertValidWork(
 
 function printHelp(): void {
   console.log(
-    `Manage and inspect WORK.YML.
+    `Manage and inspect WORK.yml.
 
 Usage:
   deno run -A tools/work.ts <command> [options]
 
 Commands:
-  validate              Validate WORK.YML (default)
+  validate              Validate WORK.yml (default)
   summary               Show totals and in-flight work
   current               View: in_progress, in_review, blocked tasks
   ready                 View: ready tasks for the current horizon
@@ -2511,7 +2511,7 @@ Commands:
 
 Options:
   --json                Machine-readable JSON output
-  --file <path>         Path to WORK.YML (default: repository root)
+  --file <path>         Path to WORK.yml (default: repository root)
   --help                Show this help`,
   );
 }
@@ -2585,7 +2585,7 @@ function commandView(
   };
   const result = viewData(data, viewIds[command]);
   if (!result) {
-    console.error(`View for '${command}' is missing from WORK.YML`);
+    console.error(`View for '${command}' is missing from WORK.yml`);
     return 1;
   }
   const entries = result.ids.map((id) =>
@@ -3002,15 +3002,15 @@ function main(): number {
         : "";
       console.log(
         result.valid
-          ? `WORK.YML is valid${detail}.`
-          : `WORK.YML is invalid: ${result.errors.length} error(s).`,
+          ? `WORK.yml is valid${detail}.`
+          : `WORK.yml is invalid: ${result.errors.length} error(s).`,
       );
     }
     return result.valid ? 0 : 1;
   }
   if (!result.valid || !result.data) {
     for (const error of result.errors) console.error(`ERROR: ${error}`);
-    console.error("Fix WORK.YML validation errors before running queries.");
+    console.error("Fix WORK.yml validation errors before running queries.");
     return 1;
   }
   const data = result.data;
@@ -3027,7 +3027,7 @@ function main(): number {
     }
     const s = result.summary;
     if (!s) {
-      console.error("WORK.YML summary is unavailable.");
+      console.error("WORK.yml summary is unavailable.");
       return 1;
     }
     console.log(`goals: ${s.totals.goals}`);

@@ -4,8 +4,8 @@ This directory holds long-form, mostly-stable context about how the Deno
 codebase is structured. It is meant to be read by both humans and AI coding
 agents before they start working in the repository.
 
-`AGENTS.MD` at the repository root states the mandatory rules for the work
-record in `WORK.YML`. `CLAUDE.md` at the repository root is the short,
+`AGENTS.md` at the repository root states the mandatory rules for the work
+record in `WORK.yml`. `CLAUDE.md` at the repository root is the short,
 operational guide: how to build, which command runs which test, formatting and
 lint rules, the git workflow. The files in `doc/` are the longer companion to
 it: the architectural "why" and the map of where things live, the kind of
@@ -28,9 +28,9 @@ exploration time up front.
   wires a native window to a Deno runtime: the load model, the ABI handshake,
   the two transports, and the lifecycle edges.
 - [`work-management.md`](./work-management.md) — the single line of effort for
-  all work: the `WORK.YML` data model, task lifecycle, requirements, research,
+  all work: the `WORK.yml` data model, task lifecycle, requirements, research,
   archive, discovery views, and how to validate and operate the process. Read
-  [`AGENTS.MD`](../AGENTS.MD) for the mandatory rules.
+  [`AGENTS.md`](../AGENTS.md) for the mandatory rules.
 - [`package-management.md`](./package-management.md) — how `deno add` /
   `deno install <pkg>` add dependencies: the two flag parsers, the config
   writer, the shared install path, and the `--dev` / `--save-optional` /

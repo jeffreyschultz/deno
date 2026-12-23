@@ -52,7 +52,7 @@ function decode(bytes: Uint8Array): string {
   return new TextDecoder().decode(bytes);
 }
 
-Deno.test("current WORK.YML is valid and has a summary", () => {
+Deno.test("current WORK.yml is valid and has a summary", () => {
   const result = validateWork();
   assertEquals(result.errors, []);
   assert(result.valid);
@@ -200,10 +200,10 @@ Deno.test("buildSummary counts tasks and in-flight work", () => {
   assertEquals(summary.in_flight, ["T-0002"]);
 });
 
-Deno.test("CLI validate exits 0 and reports valid WORK.YML", async () => {
+Deno.test("CLI validate exits 0 and reports valid WORK.yml", async () => {
   const output = await runCli(["validate"]);
   assertEquals(output.code, 0);
-  assertStringIncludes(decode(output.stdout), "WORK.YML is valid");
+  assertStringIncludes(decode(output.stdout), "WORK.yml is valid");
 });
 
 Deno.test("CLI list --json returns filtered tasks", async () => {

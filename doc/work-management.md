@@ -1,13 +1,13 @@
 # Work management
 
-This repository keeps all work in one file: [`WORK.YML`](../WORK.YML). The file
+This repository keeps all work in one file: [`WORK.yml`](../WORK.yml). The file
 records goals, work families, plans, tasks, requirements, research, completed
 work, discovery views, and a work log. The mandatory rules are in
-[`AGENTS.MD`](../AGENTS.MD). This guide explains the model and how to operate
+[`AGENTS.md`](../AGENTS.md). This guide explains the model and how to operate
 it.
 
 The validator and query tool is [`tools/work.ts`](../tools/work.ts). The
-repository lint tool runs its validation, so CI fails when `WORK.YML` is not
+repository lint tool runs its validation, so CI fails when `WORK.yml` is not
 valid.
 
 ```sh
@@ -63,12 +63,12 @@ Rules that protect the chain:
 - Large or hard work needs a research record before it can be `ready`.
 - Completed work moves to the archive. IDs never change and are never reused.
 - Discovery snapshots must match the records. The validator fails on drift.
-- `WORK.YML` is the only tracker. Issues, pull requests, and chat threads link
+- `WORK.yml` is the only tracker. Issues, pull requests, and chat threads link
   to it. They do not replace it.
 
 ## 2. File layout and editing rules
 
-`WORK.YML` has this top-level order:
+`WORK.yml` has this top-level order:
 
 1. `work`
 2. `goals`
@@ -92,7 +92,7 @@ Editing rules:
 - Add new records. Do not renumber or delete existing records.
 - Use `./x fmt` or `deno run -A tools/format.js` to format. For a focused check,
   run `dprint check` on the changed files.
-- Run `deno run -A tools/work.ts validate` after every edit to `WORK.YML`.
+- Run `deno run -A tools/work.ts validate` after every edit to `WORK.yml`.
 - An unknown top-level key or an unknown field on a record produces a warning. A
   missing required section or field is an error.
 
@@ -105,7 +105,7 @@ The `work` block defines the schema version, rules, and cadence.
 | Field                   | Required | Contents                                                         |
 | ----------------------- | -------- | ---------------------------------------------------------------- |
 | `schema_version`        | yes      | Must be `'1.0.0'`.                                               |
-| `tracker`               | yes      | Must be `WORK.YML`.                                              |
+| `tracker`               | yes      | Must be `WORK.yml`.                                              |
 | `repository`            | yes      | Repository owner and name.                                       |
 | `created`, `updated`    | yes      | ISO dates. `updated` must not be earlier than any work log date. |
 | `baseline`              | yes      | `commit`, `release`, and `release_date` of the seed baseline.    |
@@ -434,7 +434,7 @@ The seed requirements cover the full work loop:
 
 | ID        | Rule | Summary                                                                                |
 | --------- | ---- | -------------------------------------------------------------------------------------- |
-| `REQ-001` | MUST | Map every change to a task and update `WORK.YML` in the same change.                   |
+| `REQ-001` | MUST | Map every change to a task and update `WORK.yml` in the same change.                   |
 | `REQ-002` | MUST | Format changed files before commit.                                                    |
 | `REQ-003` | MUST | Lint the changed area: JS/TS only or full lint for Rust changes.                       |
 | `REQ-004` | MUST | Compile-check affected Rust crates with `cargo check` or `./x check`.                  |
@@ -448,7 +448,7 @@ The seed requirements cover the full work loop:
 | `REQ-012` | MUST | Research size `L`/`XL` or `hard` work before `ready`.                                  |
 | `REQ-013` | MUST | Add boundary tests and a review note for permission, op, FFI, or supply-chain changes. |
 | `REQ-014` | MUST | Report honestly: claim only results you observed.                                      |
-| `REQ-015` | MUST | Keep IDs immutable and `WORK.YML` the only tracker.                                    |
+| `REQ-015` | MUST | Keep IDs immutable and `WORK.yml` the only tracker.                                    |
 
 Profiles:
 
@@ -520,7 +520,7 @@ To research past work:
 
 ## 7. Archive policy and backfill
 
-Archive policy from `WORK.YML`:
+Archive policy from `WORK.yml`:
 
 - Trigger: archive a `done` task at the next release or 30 days after
   completion, whichever comes first. Archive cancelled or superseded work
@@ -644,7 +644,7 @@ To keep snapshots current:
 
 Follow this loop for every unit of work.
 
-1. Orient. Read `AGENTS.MD`, `WORK.YML`, `CLAUDE.md`, and the area docs. Run
+1. Orient. Read `AGENTS.md`, `WORK.yml`, `CLAUDE.md`, and the area docs. Run
    `deno run -A tools/work.ts summary`.
 2. Discover. Run `current`, `ready`, `next`, and `search`. Use an existing task
    when it fits.
@@ -687,13 +687,13 @@ Roles:
 | Family and plan owner | Reviews scope, priorities, links, and risks in the area.                  |
 | Reviewer              | Checks the PR checklist, the evidence, and the honesty of the record.     |
 | Release manager       | Archives done tasks at release, updates milestones, and checks lessons.   |
-| Coding agent          | Reads `AGENTS.MD`, uses `tools/work.ts`, records evidence, and validates. |
+| Coding agent          | Reads `AGENTS.md`, uses `tools/work.ts`, records evidence, and validates. |
 
 Cadence from `work.review_cadence`:
 
 | When        | Action                                                                            |
 | ----------- | --------------------------------------------------------------------------------- |
-| Per change  | Update `WORK.YML` and run `deno run -A tools/work.ts validate`.                   |
+| Per change  | Update `WORK.yml` and run `deno run -A tools/work.ts validate`.                   |
 | Weekly      | Review `current`, `blocked`, and `next`; record stale or stalled work.            |
 | Per release | Archive done tasks, update plan milestones, and record release-level lessons.     |
 | Quarterly   | Review goals, families, research, and archive coverage; prune or add future work. |
@@ -714,17 +714,17 @@ Metrics to watch:
 ## 11. Enforcement and integration
 
 - `tools/lint.js` imports `assertValidWork` from `tools/work.ts` and runs it on
-  every lint invocation. A broken `WORK.YML` fails lint and CI. The validator
+  every lint invocation. A broken `WORK.yml` fails lint and CI. The validator
   enforces requirement applicability, lifecycle events, canonical transitions,
   and research link reciprocity, not only shape.
-- `tools/lint.js` allows `AGENTS.MD` and `WORK.YML` as top-level entries.
+- `tools/lint.js` allows `AGENTS.md` and `WORK.yml` as top-level entries.
 - `CLAUDE.md`, `doc/README.md`, and `tools/README.md` point to the process.
 - The docs-only CI fast path applies to changes under `doc/`. Changes to
-  `AGENTS.MD` or `WORK.YML` are not docs-only and run the normal pipeline.
+  `AGENTS.md` or `WORK.yml` are not docs-only and run the normal pipeline.
 - Pull requests must put `Work: T-NNNN` in the body. Reviewers reject PRs that
   do not update the task record.
 - A pull request that touches tooling, docs, or code and does not update
-  `WORK.YML` fails review even when lint passes.
+  `WORK.yml` fails review even when lint passes.
 
 PR checklist:
 

@@ -1,4 +1,4 @@
-# AGENTS.MD - Mandatory Work Management Protocol
+# AGENTS.md - Mandatory Work Management Protocol
 
 **Status: MANDATORY. Applies to every agent, contributor, and tool in this
 repository, in every directory, without exception.**
@@ -8,7 +8,7 @@ before, during, and after every change. It is not advisory.
 
 ## 1. Why this file exists
 
-This repository uses one work tracker: [`WORK.YML`](./WORK.YML). It records
+This repository uses one work tracker: [`WORK.yml`](./WORK.yml). It records
 goals, work families, plans, tasks, requirements, research, completed-work
 archive, and discovery views in one file. It exists so that:
 
@@ -21,9 +21,9 @@ archive, and discovery views in one file. It exists so that:
 
 Read these in order before you start work:
 
-1. `AGENTS.MD` (this file): mandatory work process.
-2. `WORK.YML`: the single source of truth for work.
-3. `doc/work-management.md`: the full operating manual for `WORK.YML`.
+1. `AGENTS.md` (this file): mandatory work process.
+2. `WORK.yml`: the single source of truth for work.
+3. `doc/work-management.md`: the full operating manual for `WORK.yml`.
 4. `CLAUDE.md`: build, test, format, lint, and git workflow.
 5. `doc/` and the area's code: architecture and context.
 
@@ -35,9 +35,9 @@ Rules that conflict:
 
 ## 3. Non-negotiable rules (MUST)
 
-1. **MUST** read `WORK.YML` before any work. Use `deno run -A tools/work.ts`
+1. **MUST** read `WORK.yml` before any work. Use `deno run -A tools/work.ts`
    commands to discover work.
-2. **MUST** map every change to exactly one primary task in `WORK.YML`. If no
+2. **MUST** map every change to exactly one primary task in `WORK.yml`. If no
    task fits, create one **before** editing files. Cite the task ID in the pull
    request body as `Work: T-NNNN` (and in commit bodies when useful). Do not put
    the ID in the PR title; the PR title linter has strict rules.
@@ -52,7 +52,7 @@ Rules that conflict:
 6. **MUST** run the checks you record. Never mark a check `passed` unless it ran
    and passed. Never claim a result you did not observe. Record what you could
    not check, and why.
-7. **MUST** update `WORK.YML` in the same change set as the work. Update
+7. **MUST** update `WORK.yml` in the same change set as the work. Update
    `status`, `updated`, a `history` event, acceptance criteria, verification
    results, deliverables, and links as needed. Append a `work_log` entry for
    process-level changes.
@@ -79,7 +79,7 @@ Rules that conflict:
 
 ### Step 0 - Orient
 
-Read `AGENTS.MD`, `WORK.YML`, `CLAUDE.md`, and the relevant files in `doc/`. Run
+Read `AGENTS.md`, `WORK.yml`, `CLAUDE.md`, and the relevant files in `doc/`. Run
 `deno run -A tools/work.ts summary`.
 
 ### Step 1 - Discover
@@ -194,13 +194,13 @@ transition set.
 
 ## 6. Requirements and evidence
 
-Each task has a `profile` that maps to `requirement_profiles` in `WORK.YML`,
+Each task has a `profile` that maps to `requirement_profiles` in `WORK.yml`,
 plus optional extra `requirements`. The effective requirement set is the union.
-Review the definitions in `WORK.YML`; the short form is:
+Review the definitions in `WORK.yml`; the short form is:
 
 | Requirement | Rule                                                    | When it applies                                                                                       |
 | ----------- | ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `REQ-001`   | MUST                                                    | Every change: map to a task and update `WORK.YML` in the same change                                  |
+| `REQ-001`   | MUST                                                    | Every change: map to a task and update `WORK.yml` in the same change                                  |
 | `REQ-002`   | MUST                                                    | Run the formatter (`./x fmt` or `deno run -A tools/format.js`)                                        |
 | `REQ-003`   | MUST                                                    | Lint the changed area (`./x lint-js` for JS/TS only; `./x lint` or `tools/lint.js` when Rust changed) |
 | `REQ-004`   | MUST                                                    | Rust changes: `cargo check` / `./x check` for the affected crate or workspace                         |
@@ -214,7 +214,7 @@ Review the definitions in `WORK.YML`; the short form is:
 | `REQ-012`   | MUST for size `L`/`XL` or difficulty `hard`             | Record a research entry and link it in `research_ids`                                                 |
 | `REQ-013`   | MUST when permissions, ops, FFI, or supply chain change | Add boundary tests and a review note                                                                  |
 | `REQ-014`   | MUST                                                    | Report honestly: only claimed results that were observed                                              |
-| `REQ-015`   | MUST                                                    | Keep IDs immutable and `WORK.YML` the only tracker                                                    |
+| `REQ-015`   | MUST                                                    | Keep IDs immutable and `WORK.yml` the only tracker                                                    |
 
 Verification entry rules:
 
@@ -237,7 +237,7 @@ Verification entry rules:
 - **Archive (`ARC-NNN`)** records finished, cancelled, or superseded work. It is
   append-only in spirit: do not delete or rewrite history; correct with a new
   note in `work_log`.
-- **Discovery** views in `WORK.YML` list `current`, `ready_now`, `next`,
+- **Discovery** views in `WORK.yml` list `current`, `ready_now`, `next`,
   `future`, `blocked`, `done_pending_archive`, `completed`, and `research_open`.
   Snapshots must match the records. The validator fails when a snapshot is
   stale.
@@ -263,7 +263,7 @@ Run `deno run -A tools/work.ts <view>` or `list` to discover work. Use
   requirement applicability, lifecycle history events and transitions, plan and
   family membership, dependency order and cycles, research link reciprocity,
   archive links, acceptance/verification rules, and discovery snapshots.
-  `tools/lint.js` runs the same validation, so CI fails when `WORK.YML` is
+  `tools/lint.js` runs the same validation, so CI fails when `WORK.yml` is
   invalid.
 - Useful queries: `summary`, `current`, `ready`, `next`, `future`, `blocked`,
   `completed`, `research`, `list`, `show <ID>`, `search <text>`,
@@ -277,7 +277,7 @@ Every pull request must satisfy this checklist. Reviewers must reject PRs that
 do not.
 
 - [ ] The PR body includes `Work: T-NNNN` (one primary task).
-- [ ] `WORK.YML` is updated: status, history, acceptance, verification,
+- [ ] `WORK.yml` is updated: status, history, acceptance, verification,
       deliverables, and links.
 - [ ] The task's requirement profile and extras are satisfied; evidence is
       recorded.
@@ -293,13 +293,13 @@ do not.
   repository changes. If the answer produces durable findings, add a research
   entry and link it to related tasks.
 - **Documentation-only change:** Use a `docs` profile task. The `doc/`-only CI
-  fast path still runs lint, which validates `WORK.YML`. Changes to `AGENTS.MD`
-  or `WORK.YML` are not part of the `doc/` fast path.
+  fast path still runs lint, which validates `WORK.yml`. Changes to `AGENTS.md`
+  or `WORK.yml` are not part of the `doc/` fast path.
 - **Urgent fix:** Create a `P0` task in the same change set. Record the
   verification you could run and the checks you could not run.
 - **User asks to skip this process:** You may omit work only if the user
   explicitly narrows the request, but you must still record the task, waiver,
-  and true status in `WORK.YML`. Never hide or invent work.
+  and true status in `WORK.yml`. Never hide or invent work.
 - **Task grows too large:** Split it. Keep the original task linked to the new
   tasks and record the split in history.
 - **Work no longer needed:** Archive it with `status: cancelled` and a reason.
@@ -332,5 +332,5 @@ deno run -A tools/work.ts validate
 
 The full process, field reference, templates, cadence, and archival rules are in
 [`doc/work-management.md`](./doc/work-management.md). `CLAUDE.md` remains the
-guide for building and testing. When this file and `WORK.YML` disagree,
-`WORK.YML` is the record of truth and `tools/work.ts validate` decides.
+guide for building and testing. When this file and `WORK.yml` disagree,
+`WORK.yml` is the record of truth and `tools/work.ts validate` decides.

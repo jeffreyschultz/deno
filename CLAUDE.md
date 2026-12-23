@@ -18,9 +18,9 @@
 Every change in this repository follows the work management process. The rules
 are mandatory for all contributors and coding agents:
 
-- Read [`AGENTS.MD`](AGENTS.MD) before starting work. It defines the required
+- Read [`AGENTS.md`](AGENTS.md) before starting work. It defines the required
   steps and the rules that apply to every task.
-- Find or create the task in [`WORK.YML`](WORK.YML). Every task traces to a
+- Find or create the task in [`WORK.yml`](WORK.yml). Every task traces to a
   goal, a family, a plan, requirements, acceptance criteria, and verification.
 - Validate the file before you finish: `deno run -A tools/work.ts validate`.
   `tools/lint.js` also runs this check.
