@@ -27,6 +27,7 @@ use crate::PathClean;
 use crate::ResolutionMode;
 use crate::UrlOrPath;
 use crate::UrlOrPathRef;
+use crate::errors::InvalidModuleSpecifierError;
 use crate::errors::ModuleNotFoundError;
 use crate::resolution::NodeResolverRc;
 use crate::resolution::parse_npm_pkg_name;
@@ -538,7 +539,9 @@ impl<
           .file_extension_probe(parent.join(specifier), referrer_path)
           .map(|p| Some(UrlOrPath::Path(p)));
       } else {
-        todo!();
+        return Err(JsErrorBox::from_err(
+          relative_specifier_no_parent_error(specifier, referrer_path),
+        ));
       }
     }
 
@@ -676,6 +679,19 @@ impl<
       maybe_referrer: Some(UrlOrPath::Path(referrer.to_path_buf())),
       suggested_ext: None,
     }))
+  }
+}
+
+fn relative_specifier_no_parent_error(
+  specifier: &str,
+  referrer_path: &Path,
+) -> InvalidModuleSpecifierError {
+  InvalidModuleSpecifierError {
+    request: specifier.to_string(),
+    reason: Cow::Borrowed(
+      "cannot be resolved because the referrer has no parent directory",
+    ),
+    maybe_referrer: Some(referrer_path.display().to_string()),
   }
 }
 
@@ -1054,6 +1070,15 @@ const __deno_export_4__ = mod;
 export { __deno_export_4__ as "module.exports" };
 "#
     );
+  }
+
+  #[test]
+  fn test_relative_specifier_without_parent_is_error() {
+    let err =
+      relative_specifier_no_parent_error("./mod.js", std::path::Path::new("/"));
+    assert_eq!(err.request, "./mod.js");
+    assert_eq!(err.maybe_referrer.as_deref(), Some("/"));
+    assert!(err.reason.contains("parent"));
   }
 
   #[test]

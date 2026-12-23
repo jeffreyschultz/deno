@@ -1706,14 +1706,14 @@ tasks:
     family: FAM-003
     plan_ids:
       - PLAN-004
-    status: ready
+    status: in_progress
     priority: P2
     size: S
     difficulty: simple
     horizon: current
-    owner: 'unassigned'
+    owner: 'coding-agent'
     created: '2026-12-22'
-    updated: '2026-12-22'
+    updated: '2026-12-23'
     profile: runtime
     summary: 'libs/node_resolver/analyze.rs:541 calls todo!() when a relative specifier has no parent. Return a proper resolution error and add a unit test.'
     scope:
@@ -1753,6 +1753,9 @@ tasks:
       - date: '2026-12-22'
         event: planned
         note: 'Scoped error handling and one unit test.'
+      - date: '2026-12-23'
+        event: started
+        note: 'Replaced todo!() with an InvalidModuleSpecifierError path and added a unit test. Rust checks are not run yet because cargo is not installed in this environment.'
   - id: T-0013
     title: 'Refresh ext/node polyfill README status matrix'
     requirements:
@@ -2522,14 +2525,14 @@ tasks:
     family: FAM-006
     plan_ids:
       - PLAN-007
-    status: ready
+    status: in_progress
     priority: P2
     size: S
     difficulty: simple
     horizon: current
-    owner: 'unassigned'
+    owner: 'coding-agent'
     created: '2026-12-22'
-    updated: '2026-12-22'
+    updated: '2026-12-23'
     profile: cli
     summary: 'Remove the stale TODO to remove the legacy --unstable warning in Deno v2.5 (cli/lib.rs:1083), and remove or explicitly deprecate the no-op lockfile-v5 and node-globals unstable flags.'
     scope:
@@ -2575,6 +2578,9 @@ tasks:
       - date: '2026-12-22'
         event: planned
         note: 'Scoped warning cleanup and two dead flags.'
+      - date: '2026-12-23'
+        event: started
+        note: 'Started the audit of the legacy --unstable warning path and the lockfile-v5 and node-globals flags. Rust checks are not available until cargo is installed.'
   - id: T-0028
     title: 'Tooling hygiene: lint lookup, debug prints, deno path, and dax pin'
     requirements:
@@ -5032,7 +5038,9 @@ discovery:
           - in_progress
           - in_review
           - blocked
-      snapshot: []
+      snapshot:
+        - T-0012
+        - T-0027
     - id: ready_now
       name: 'Ready now'
       question: 'Which ready tasks have current horizon and can start first?'
@@ -5042,9 +5050,7 @@ discovery:
           - ready
         horizon:
           - current
-      snapshot:
-        - T-0012
-        - T-0027
+      snapshot: []
     - id: next
       name: 'Next ready work'
       question: 'Which ready tasks are planned for the next horizon?'
@@ -5373,3 +5379,16 @@ work_log:
       - T-0053
       - T-0054
       - T-0055
+  - id: LOG-011
+    date: '2026-12-23'
+    actor: 'coding-agent'
+    action: task_started
+    summary: >-
+      Started T-0012 and T-0027. T-0012 replaces the resolver todo!() with an
+      error and adds a unit test. T-0027 begins the legacy --unstable warning
+      and dead flag cleanup.
+    refs:
+      - T-0012
+      - T-0027
+      - RS-003
+      - RS-012
