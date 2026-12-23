@@ -12,7 +12,7 @@ work:
   tracker: WORK.yml
   repository: denoland/deno
   created: '2026-12-22'
-  updated: '2026-12-22'
+  updated: '2026-12-23'
   baseline:
     commit: c7d3718981c0baec6dac349d6ac8e9782cb2fcee
     release: 2.9.9
@@ -510,14 +510,15 @@ families:
       - doc/
       - tools/work.ts
     task_ids:
-      - T-0001
       - T-0002
       - T-0003
       - T-0004
-      - T-0048
-      - T-0049
-      - T-0050
-    current_focus: 'Stand up the work management system, then fix known doc drift and backfill the archive.'
+      - T-0051
+      - T-0052
+      - T-0053
+      - T-0054
+      - T-0055
+    current_focus: 'Fix known doc drift, backfill the archive, and add tooling and checks that keep the work record accurate.'
     risks:
       - 'Docs last changed in August 2026 and describe the old clap parser and removed paths.'
     updated: '2026-12-22'
@@ -685,11 +686,6 @@ plans:
     family_ids:
       - FAM-012
     milestones:
-      - id: M-1
-        title: 'Work system bootstrap'
-        status: done
-        task_ids:
-          - T-0001
       - id: M-2
         title: 'Docs and archive truth'
         status: in_progress
@@ -697,17 +693,20 @@ plans:
           - T-0002
           - T-0003
           - T-0004
-          - T-0048
-          - T-0049
-          - T-0050
+          - T-0051
+          - T-0052
+          - T-0053
+          - T-0054
+          - T-0055
     task_ids:
-      - T-0001
       - T-0002
       - T-0003
       - T-0004
-      - T-0048
-      - T-0049
-      - T-0050
+      - T-0051
+      - T-0052
+      - T-0053
+      - T-0054
+      - T-0055
     exit_criteria:
       - 'AGENTS.md, WORK.yml, the work tool, and the process guide are in place and validated.'
       - 'Known doc drift is fixed and verified against the code.'
@@ -717,7 +716,7 @@ plans:
     research_ids:
       - RS-001
       - RS-006
-    updated: '2026-12-22'
+    updated: '2026-12-23'
   - id: PLAN-006
     title: 'Test and CI integrity'
     objective: 'Make test results trustworthy, fast to select, and supported by clear developer commands.'
@@ -1155,116 +1154,6 @@ requirement_profiles:
     - REQ-015
 
 tasks:
-  - id: T-0001
-    title: 'Create WORK.yml, AGENTS.md, and the work management process'
-    family: FAM-012
-    plan_ids:
-      - PLAN-005
-    status: done
-    priority: P1
-    size: L
-    difficulty: moderate
-    horizon: current
-    owner: 'coding-agent'
-    created: '2026-12-22'
-    updated: '2026-12-22'
-    profile: process
-    research_ids:
-      - RS-001
-    summary: 'Create the mandatory work management system: WORK.yml tracker, AGENTS.md protocol, doc/work-management.md guide, tools/work.ts validator and query CLI, and repository wiring.'
-    scope:
-      - WORK.yml
-      - AGENTS.md
-      - doc/work-management.md
-      - tools/work.ts
-      - tools/lint.js
-      - CLAUDE.md
-      - doc/README.md
-      - tools/README.md
-    deliverables:
-      - 'WORK.yml seeded from the December 22 repository review'
-      - 'AGENTS.md mandatory protocol'
-      - 'doc/work-management.md operating manual'
-      - 'tools/work.ts validator and discovery CLI'
-      - 'tools/lint.js validation hook and top-level allowlist entries'
-      - 'CLAUDE.md, doc/README.md, and tools/README.md pointers'
-    acceptance_criteria:
-      - id: AC-1
-        criterion: 'WORK.yml records goals, families, plans, tasks, requirements, research, archive, discovery, and work_log with valid links in both directions.'
-        status: met
-        evidence: 'deno run -A tools/work.ts validate checked bidirectional links, plan and family membership, dependencies, research coverage, archive links, and discovery snapshots and reported the file valid with 48 tasks, 12 families, 12 research, and 10 archive entries.'
-      - id: AC-2
-        criterion: 'AGENTS.md defines mandatory rules, workflow, lifecycle, requirements, research, archive, discovery, validation, and the PR checklist.'
-        status: met
-        evidence: 'AGENTS.md sections 1-11 cover the mandatory rules, seven-step workflow, lifecycle table, requirement and evidence rules, research/archive/discovery rules, validation and tooling, PR checklist, exceptions, and quick reference.'
-      - id: AC-3
-        criterion: 'doc/work-management.md explains the single line of effort, lifecycle, requirements, research, archive, discovery, cadence, and templates.'
-        status: met
-        evidence: 'doc/work-management.md sections 1-14 cover the single line of effort, file layout, field reference for every section, lifecycle and transitions, requirements and verification matrix, research method, archive policy and backfill, discovery, operating loop, roles and cadence, enforcement, templates, worked example T-0012, and FAQ.'
-      - id: AC-4
-        criterion: 'tools/lint.js allows the two new root files and runs WORK.yml validation; CLAUDE.md and doc/README.md point to the process.'
-        status: met
-        evidence: 'tools/lint.js imports assertValidWork from ./work.ts, pushes assertValidWork() into the lint promises, and lists AGENTS.md and WORK.yml in the top-level allowlist. deno run -A tools/lint.js --js exited 0 with the new root files present. CLAUDE.md has a Mandatory work management section and doc/README.md links work-management.md and AGENTS.md.'
-      - id: AC-5
-        criterion: 'Seeded tasks, research, and archive reflect the December 22 review and discovery snapshots match.'
-        status: met
-        evidence: 'WORK.yml contains 7 goals, 12 families, 11 plans, 47 seeded tasks from RS-001 plus T-0048, 15 requirements, 5 profiles, 12 research records, and 10 archive entries whose commits were checked with git cat-file. Discovery views validate against computed snapshots after T-0001 and T-0048 moved to done.'
-    verification:
-      - check: 'Validate WORK.yml'
-        command: 'deno run -A tools/work.ts validate'
-        expected: 'WORK.yml is valid with 0 errors'
-        status: passed
-        result: 'WORK.yml is valid (48 tasks, 12 families, 12 research, 10 archive), exit 0.'
-      - check: 'Lint and check the work tool and lint wiring'
-        command: 'deno lint --config=tools/deno.json tools/work.ts tools/lint.js && deno check --config=tools/deno.json tools/work.ts tools/lint.js'
-        expected: 'Lint reports no problems and check succeeds'
-        status: passed
-        result: 'deno lint exit 0 with no problems; deno check exit 0 for tools/work.ts and tools/lint.js.'
-      - check: 'Check formatting of changed files'
-        command: 'deno run -A --no-config npm:dprint@0.47.2 check --config=.dprint.json WORK.yml AGENTS.md doc/work-management.md tools/work.ts tools/lint.js CLAUDE.md doc/README.md tools/README.md'
-        expected: 'All files are formatted'
-        status: passed
-        result: 'dprint check exit 0 after formatting all changed files.'
-      - check: 'Exercise discovery commands'
-        command: 'deno run -A tools/work.ts summary && deno run -A tools/work.ts ready && deno run -A tools/work.ts trace T-0001'
-        expected: 'Summary and views print the expected entries'
-        status: passed
-        result: 'Summary printed the expected totals; ready listed T-0012 and T-0027; trace T-0001 printed family FAM-012, plan PLAN-005, goal G-007, 11 requirements, RS-001, and discovery views.'
-      - check: 'Check the validation hook export'
-        command: "deno eval --config=tools/deno.json \"import { assertValidWork } from './tools/work.ts'; await assertValidWork(); console.log('assertValidWork ok');\""
-        expected: 'assertValidWork resolves and validates WORK.yml'
-        status: passed
-        result: 'assertValidWork ok, exit 0.'
-      - check: 'Run the repository JS lint entry point'
-        command: 'deno run -A tools/lint.js --js'
-        expected: 'Lint passes and accepts WORK.yml and AGENTS.md'
-        status: passed
-        result: 'Exit 0. The lint run validated WORK.yml through assertValidWork and accepted the new top-level files in the allowlist. Pre-existing no-deno-api debug lines printed.'
-    risks:
-      - 'A process file adds upkeep; validation in lint keeps the record honest.'
-    links:
-      - kind: doc
-        ref: doc/work-management.md
-        note: 'Operating manual for the process.'
-    history:
-      - date: '2026-12-22'
-        event: created
-        note: 'Created after the repository review identified the need for one work tracker.'
-      - date: '2026-12-22'
-        event: planned
-        note: 'Scoped the tracker, protocol, guide, validator, and repository wiring.'
-      - date: '2026-12-22'
-        event: started
-        note: 'Started building the files and tooling.'
-      - date: '2026-12-22'
-        event: completed
-        note: 'Completed WORK.yml, AGENTS.md, doc/work-management.md, tools/work.ts, and repository wiring. Validator, lint, type check, format check, and discovery commands passed.'
-      - date: '2026-12-22'
-        event: updated
-        note: 'Post-audit hardening: enforced requirement applicability, lifecycle events, transition set, and research reciprocity in tools/work.ts; corrected seed records and expanded the guide.'
-      - date: '2026-12-22'
-        event: updated
-        note: 'Updated references for T-0048: the tool is now tools/work.ts and the tracker has 48 tasks.'
   - id: T-0002
     title: 'Documentation truth pass for doc/ and runtime/js/README.md'
     family: FAM-012
@@ -3812,167 +3701,8 @@ tasks:
       - date: '2026-12-22'
         event: created
         note: 'Seeded from the giant-file findings in RS-008.'
-  - id: T-0048
-    title: 'Convert the work management tool to TypeScript'
-    family: FAM-012
-    plan_ids:
-      - PLAN-005
-    status: done
-    priority: P2
-    size: M
-    difficulty: moderate
-    horizon: current
-    owner: 'coding-agent'
-    created: '2026-12-22'
-    updated: '2026-12-22'
-    profile: process
-    summary: 'Rename tools/work.js to tools/work.ts and add explicit types for the work records, validation result, summary, and CLI functions.'
-    scope:
-      - tools/work.ts
-      - tools/lint.js
-      - AGENTS.md
-      - CLAUDE.md
-      - doc/work-management.md
-      - tools/README.md
-      - WORK.yml
-    deliverables:
-      - 'tools/work.ts with typed records, validation, summary, and CLI surfaces'
-      - 'Updated commands, imports, and links that point to the TypeScript tool'
-    acceptance_criteria:
-      - id: AC-1
-        criterion: 'tools/work.ts replaces tools/work.js and passes lint and type checks.'
-        status: met
-        evidence: 'deno lint and deno check pass for tools/work.ts and tools/lint.js. tools/work.ts declares typed work records, transitions, summary, validation result, and CLI functions, and tools/work.js no longer exists.'
-      - id: AC-2
-        criterion: 'All repository references point to tools/work.ts and the CLI keeps its command behavior.'
-        status: met
-        evidence: 'AGENTS.md, CLAUDE.md, doc/work-management.md, tools/README.md, tools/lint.js, and WORK.yml commands and imports now point to tools/work.ts. CLI and validation mutation checks passed. Remaining work.js mentions only describe the rename in T-0048 and LOG-007.'
-    verification:
-      - check: 'Lint and type-check the work tool and lint wiring'
-        command: 'deno lint --config=tools/deno.json tools/work.ts tools/lint.js && deno check --config=tools/deno.json tools/work.ts tools/lint.js && deno check --config=tests/config/deno.json tools/lint.js'
-        expected: 'Lint reports no problems and both checks succeed'
-        status: passed
-        result: 'deno lint exit 0 with no problems; deno check exit 0 for tools/work.ts and tools/lint.js with tools/deno.json and for tools/lint.js with tests/config/deno.json.'
-      - check: 'Validate WORK.yml'
-        command: 'deno run -A tools/work.ts validate'
-        expected: 'WORK.yml is valid with 0 errors'
-        status: passed
-        result: 'WORK.yml is valid (48 tasks, 12 families, 12 research, 10 archive), exit 0.'
-      - check: 'Exercise CLI summaries, views, and traces'
-        command: 'deno run -A tools/work.ts summary && deno run -A tools/work.ts ready && deno run -A tools/work.ts trace T-0001'
-        expected: 'Commands print the expected summaries, entries, and links'
-        status: passed
-        result: 'summary, current, ready, list filters, show, search, requirements, trace for goal/family/plan/task/research/archive/requirement ids, and --json exited 0. Missing or unknown list flags, missing arguments, and unknown commands exited 2. Direct ./tools/work.ts validate exited 0, and a copy with status done but pending verification exited 1.'
-      - check: 'Check formatting of changed files'
-        command: 'deno run -A --no-config npm:dprint@0.47.2 check --config=.dprint.json WORK.yml AGENTS.md doc/work-management.md tools/work.ts tools/lint.js CLAUDE.md doc/README.md tools/README.md'
-        expected: 'All files are formatted'
-        status: passed
-        result: 'dprint check exit 0 after formatting all changed files.'
-      - check: 'Run the repository JS lint entry point'
-        command: 'deno run -A tools/lint.js --js'
-        expected: 'Lint passes and validates WORK.yml through the TypeScript import'
-        status: passed
-        result: 'Exit 0 after quoting snake_case type keys. Lint validated WORK.yml through the TypeScript import and accepted the top-level files. Pre-existing no-deno-api debug lines printed.'
-    risks:
-      - 'Type assertions at the YAML boundary can hide schema drift if new fields are added without validator checks.'
-    links:
-      - kind: path
-        ref: tools/work.ts
-        note: 'Typed validator and discovery CLI.'
-    history:
-      - date: '2026-12-22'
-        event: created
-        note: 'Requested after the JavaScript tool landed: Deno has first-class TypeScript.'
-      - date: '2026-12-22'
-        event: planned
-        note: 'Planned to rename the tool, add domain and result types, and update all references.'
-      - date: '2026-12-22'
-        event: started
-        note: 'Started the TypeScript conversion and reference updates.'
-      - date: '2026-12-22'
-        event: completed
-        note: 'Converted tools/work.ts with explicit types and updated docs, imports, commands, and WORK.yml references. Lint, type check, validation, CLI checks, and format checks passed.'
-  - id: T-0049
-    title: 'Review and test the TypeScript work tool'
-    family: FAM-012
-    plan_ids:
-      - PLAN-005
-    status: done
-    priority: P2
-    size: M
-    difficulty: moderate
-    horizon: current
-    owner: 'coding-agent'
-    created: '2026-12-22'
-    updated: '2026-12-22'
-    profile: process
-    summary: 'Review tools/work.ts with fresh eyes, simplify types and assertions, fix review findings, and add focused unit and CLI tests.'
-    scope:
-      - tools/work.ts
-      - tools/work_test.ts
-      - tools/README.md
-      - doc/work-management.md
-      - WORK.yml
-    deliverables:
-      - 'Simplified type definitions and safer validation boundaries in tools/work.ts'
-      - 'tools/work_test.ts with validator, summary, view, and CLI tests'
-      - 'Test command documented in tools/README.md and doc/work-management.md'
-    acceptance_criteria:
-      - id: AC-1
-        criterion: 'Review findings are fixed: enum types derive from one list, unsafe validator input casts and non-null assertions are removed, and unused parameters and stray guards are gone.'
-        status: met
-        evidence: 'tools/work.ts derives status and enum union types from const arrays, uses oneOf guards at unknown boundaries, removes work block, discovery, profile, and summary casts, removes the unused Discovery warnings parameter and stray research source guard, and walks trace lookups without non-null assertions. Boundary casts remain only in indexSection, loadWork, and the validation return.'
-      - id: AC-2
-        criterion: 'Focused tests cover validation, summary, views, requirement merging, and CLI behavior, and they pass.'
-        status: met
-        evidence: 'tools/work_test.ts adds 16 tests; deno test passed all 16 with 0 failures.'
-    verification:
-      - check: 'Run work tool tests'
-        command: 'deno test --config=tools/deno.json --allow-read --allow-write --allow-run tools/work_test.ts'
-        expected: 'All tests pass'
-        status: passed
-        result: '16 passed, 0 failed.'
-      - check: 'Lint and type-check the work tool and tests'
-        command: 'deno check --config=tools/deno.json tools/work.ts tools/work_test.ts tools/lint.js && deno lint --config=tools/deno.json tools/work.ts tools/work_test.ts tools/lint.js'
-        expected: 'Type check and lint report no problems'
-        status: passed
-        result: 'deno check and deno lint exited 0 with no problems.'
-      - check: 'Validate WORK.yml'
-        command: 'deno run -A tools/work.ts validate'
-        expected: 'WORK.yml is valid with 0 errors'
-        status: passed
-        result: 'WORK.yml is valid (49 tasks, 12 families, 12 research, 10 archive), exit 0.'
-      - check: 'Check formatting of changed files'
-        command: 'deno run -A --no-config npm:dprint@0.47.2 check --config=.dprint.json tools/work.ts tools/work_test.ts tools/README.md doc/work-management.md WORK.yml'
-        expected: 'All files are formatted'
-        status: passed
-        result: 'dprint check exited 0 for all changed files.'
-      - check: 'Run the repository JS lint entry point'
-        command: 'deno run -A tools/lint.js --js'
-        expected: 'Lint passes and validates WORK.yml'
-        status: passed
-        result: 'Exit 0; lint validated WORK.yml and reported no new issues.'
-    risks:
-      - 'Tests use the live WORK.yml for some mutations; update assertions if the seeded records change.'
-    links:
-      - kind: path
-        ref: tools/work_test.ts
-        note: 'Unit and CLI tests for the work tool.'
-    history:
-      - date: '2026-12-22'
-        event: created
-        note: 'Requested after the TypeScript conversion: review with fresh eyes, simplify, fix findings, and add tests.'
-      - date: '2026-12-22'
-        event: planned
-        note: 'Planned to review tools/work.ts, simplify types and assertions, add tools/work_test.ts, and document the test command.'
-      - date: '2026-12-22'
-        event: started
-        note: 'Started the review and test work.'
-      - date: '2026-12-22'
-        event: completed
-        note: 'Simplified types and assertions, fixed review findings, added 16 tests, and documented the test command. Checks passed.'
-  - id: T-0050
-    title: 'Use lowercase extensions for AGENTS.md and WORK.yml'
+  - id: T-0051
+    title: 'Archive completed work and record follow-up tasks'
     family: FAM-012
     plan_ids:
       - PLAN-005
@@ -3982,71 +3712,304 @@ tasks:
     difficulty: simple
     horizon: current
     owner: 'coding-agent'
-    created: '2026-12-22'
-    updated: '2026-12-22'
+    created: '2026-12-23'
+    updated: '2026-12-23'
     profile: process
-    summary: 'Rename AGENTS.MD to AGENTS.md and WORK.YML to WORK.yml, and update all references.'
+    summary: 'Archive T-0001, T-0048, T-0049, and T-0050 into archive entries with outcomes, evidence, and lessons; add tasks for the brainstormed follow-ups; update discovery snapshots and validate WORK.yml.'
     scope:
-      - AGENTS.md
       - WORK.yml
-      - CLAUDE.md
-      - doc/README.md
-      - doc/work-management.md
-      - tools/README.md
-      - tools/lint.js
-      - tools/work.ts
       - tools/work_test.ts
     deliverables:
-      - 'AGENTS.md and WORK.yml file names with lowercase extensions'
-      - 'Updated references in docs, lint allowlist, and the work tool'
+      - 'Archive entries ARC-011 through ARC-014'
+      - 'Follow-up tasks T-0052 through T-0055'
+      - 'Updated discovery snapshots and work log'
+      - 'Work tool tests updated to use live task IDs instead of archived ones'
     acceptance_criteria:
       - id: AC-1
-        criterion: 'AGENTS.MD and WORK.YML are renamed to AGENTS.md and WORK.yml, and every reference uses the new names.'
+        criterion: 'T-0001, T-0048, T-0049, and T-0050 are archived as ARC-011 through ARC-014 with outcome, evidence, commits, lessons, and follow-up links, and the live task lists no longer include them.'
         status: met
-        evidence: 'git mv renamed both files; a git grep for AGENTS.MD and WORK.YML returns 0 matches. The tracker field is WORK.yml and the tool expects WORK.yml.'
+        evidence: 'ARC-011 through ARC-014 include task_ref, outcome, evidence, commits, lessons, and live follow-up tasks. The four tasks are removed from tasks, FAM-012, PLAN-005, RS-001, and discovery snapshots. ARC-011 is linked in RS-001 linked_archive_ids and research_refs. Work tool tests use live task T-0051 instead of archived T-0001 and T-0048.'
       - id: AC-2
-        criterion: 'Validation, tool tests, lint, and formatting pass after the rename.'
+        criterion: 'Follow-up ideas are recorded as tasks linked to FAM-012 and PLAN-005, and discovery snapshots match the records.'
         status: met
-        evidence: 'deno run -A tools/work.ts validate passed; work tool tests, deno check, deno lint, dprint check, and tools/lint.js --js passed.'
+        evidence: 'T-0052 through T-0055 record the snapshot command, JSON Schema, file path reference test, and rename procedure. Discovery snapshots for done_pending_archive, completed, high_priority, next, and docs match the records.'
     verification:
       - check: 'Validate WORK.yml'
         command: 'deno run -A tools/work.ts validate'
         expected: 'WORK.yml is valid with 0 errors'
         status: passed
-        result: 'WORK.yml is valid (50 tasks, 12 families, 12 research, 10 archive), exit 0.'
+        result: 'WORK.yml is valid (51 tasks, 12 families, 12 research, 14 archive), exit 0.'
       - check: 'Run work tool tests'
         command: 'deno test --config=tools/deno.json --allow-read --allow-write --allow-run tools/work_test.ts'
         expected: 'All tests pass'
         status: passed
-        result: '16 passed, 0 failed.'
+        result: '16 passed, 0 failed after updating fixtures for archived IDs.'
       - check: 'Lint and type-check the work tool and tests'
         command: 'deno check --config=tools/deno.json tools/work.ts tools/work_test.ts tools/lint.js && deno lint --config=tools/deno.json tools/work.ts tools/work_test.ts tools/lint.js'
         expected: 'Type check and lint report no problems'
         status: passed
         result: 'deno check and deno lint exited 0 with no problems.'
       - check: 'Check formatting of changed files'
-        command: 'deno run -A --no-config npm:dprint@0.47.2 check --config=.dprint.json AGENTS.md WORK.yml CLAUDE.md doc/README.md doc/work-management.md tools/README.md tools/lint.js tools/work.ts tools/work_test.ts'
+        command: 'deno run -A --no-config npm:dprint@0.47.2 check --config=.dprint.json WORK.yml tools/work_test.ts'
         expected: 'All files are formatted'
         status: passed
-        result: 'dprint check exited 0 for all changed files.'
+        result: 'dprint check exited 0.'
       - check: 'Run the repository JS lint entry point'
         command: 'deno run -A tools/lint.js --js'
         expected: 'Lint passes and validates WORK.yml'
         status: passed
         result: 'Exit 0; lint validated WORK.yml and reported no new issues.'
+    risks:
+      - 'Archived task IDs remain reserved and must not be reused.'
     history:
-      - date: '2026-12-22'
+      - date: '2026-12-23'
         event: created
-        note: 'Requested to keep AGENTS and WORK uppercase and lowercase the file extensions.'
-      - date: '2026-12-22'
+        note: 'Requested to archive the four done tasks, record tasks for the follow-up ideas, and validate WORK.yml.'
+      - date: '2026-12-23'
         event: planned
-        note: 'Planned to rename both files, update all references, and rerun validation and tests.'
-      - date: '2026-12-22'
+        note: 'Planned to add ARC-011 through ARC-014, remove archived tasks from live lists, add T-0052 through T-0055, and update discovery snapshots.'
+      - date: '2026-12-23'
         event: started
-        note: 'Started the rename and reference update.'
-      - date: '2026-12-22'
+        note: 'Started the archive and follow-up task update.'
+      - date: '2026-12-23'
         event: completed
-        note: 'Renamed both files, updated references in nine files, and passed all checks.'
+        note: 'Archived four tasks, added four follow-up tasks, updated snapshots, and passed validation and tests.'
+  - id: T-0052
+    title: 'Add a command to update stale discovery snapshots'
+    family: FAM-012
+    plan_ids:
+      - PLAN-005
+    status: ready
+    priority: P2
+    size: M
+    difficulty: moderate
+    horizon: next
+    owner: 'unassigned'
+    created: '2026-12-23'
+    updated: '2026-12-23'
+    profile: process
+    summary: 'Add a tools/work.ts command that computes discovery view snapshots, prints the expected IDs, and updates WORK.yml in place when asked, so users do not edit snapshots by hand.'
+    scope:
+      - tools/work.ts
+      - tools/work_test.ts
+      - tools/README.md
+      - doc/work-management.md
+      - AGENTS.md
+      - WORK.yml
+    deliverables:
+      - 'A work.ts command that shows or writes discovery snapshots'
+      - 'Tests for snapshot output, in-place update, and validation after the update'
+      - 'Help text and docs for the new command'
+    acceptance_criteria:
+      - id: AC-1
+        criterion: 'A work.ts command prints the expected snapshot lists for every discovery view and writes them to WORK.yml when a write option is given.'
+        status: pending
+        evidence: ''
+      - id: AC-2
+        criterion: 'Tests cover the read mode, the write mode, and a validation pass after the write.'
+        status: pending
+        evidence: ''
+      - id: AC-3
+        criterion: 'Help text, tools/README.md, and doc/work-management.md document the new command, and checks pass.'
+        status: pending
+        evidence: ''
+    verification:
+      - check: 'Run work tool tests'
+        command: 'deno test --config=tools/deno.json --allow-read --allow-write --allow-run tools/work_test.ts'
+        expected: 'All tests pass'
+        status: pending
+        result: ''
+      - check: 'Lint and type-check the work tool and tests'
+        command: 'deno check --config=tools/deno.json tools/work.ts tools/work_test.ts tools/lint.js && deno lint --config=tools/deno.json tools/work.ts tools/work_test.ts tools/lint.js'
+        expected: 'Type check and lint report no problems'
+        status: pending
+        result: ''
+      - check: 'Validate WORK.yml'
+        command: 'deno run -A tools/work.ts validate'
+        expected: 'WORK.yml is valid with 0 errors'
+        status: pending
+        result: ''
+      - check: 'Check formatting of changed files'
+        command: 'deno run -A --no-config npm:dprint@0.47.2 check --config=.dprint.json tools/work.ts tools/work_test.ts tools/README.md doc/work-management.md AGENTS.md WORK.yml'
+        expected: 'All files are formatted'
+        status: pending
+        result: ''
+    history:
+      - date: '2026-12-23'
+        event: created
+        note: 'Added from the archive follow-up brainstorm to remove manual snapshot edits.'
+      - date: '2026-12-23'
+        event: planned
+        note: 'Scoped a read and write snapshot command with tests and docs.'
+  - id: T-0053
+    title: 'Add a JSON Schema for WORK.yml'
+    family: FAM-012
+    plan_ids:
+      - PLAN-005
+    status: ready
+    priority: P2
+    size: M
+    difficulty: moderate
+    horizon: next
+    owner: 'unassigned'
+    created: '2026-12-23'
+    updated: '2026-12-23'
+    profile: process
+    summary: 'Provide a JSON Schema for WORK.yml that describes sections, fields, enums, ID patterns, and links so editors give autocomplete and error checks.'
+    scope:
+      - tools/work.schema.json
+      - tools/work_test.ts
+      - tools/README.md
+      - doc/work-management.md
+      - WORK.yml
+    deliverables:
+      - 'A JSON Schema that covers the WORK.yml structure, required fields, enums, and ID patterns'
+      - 'A schema model comment in WORK.yml'
+      - 'A drift test that fails when schema enums or required fields differ from the validator'
+    acceptance_criteria:
+      - id: AC-1
+        criterion: 'tools/work.schema.json covers every top-level section, required field, enum value, and ID pattern that tools/work.ts checks.'
+        status: pending
+        evidence: ''
+      - id: AC-2
+        criterion: 'A test checks that schema enums and required fields match the validator lists, and WORK.yml points editors to the schema.'
+        status: pending
+        evidence: ''
+      - id: AC-3
+        criterion: 'Docs describe editor setup with the schema, and checks pass.'
+        status: pending
+        evidence: ''
+    verification:
+      - check: 'Run work tool tests'
+        command: 'deno test --config=tools/deno.json --allow-read --allow-write --allow-run tools/work_test.ts'
+        expected: 'All tests pass'
+        status: pending
+        result: ''
+      - check: 'Validate WORK.yml'
+        command: 'deno run -A tools/work.ts validate'
+        expected: 'WORK.yml is valid with 0 errors'
+        status: pending
+        result: ''
+      - check: 'Check formatting of changed files'
+        command: 'deno run -A --no-config npm:dprint@0.47.2 check --config=.dprint.json tools/work.schema.json tools/work_test.ts tools/README.md doc/work-management.md WORK.yml'
+        expected: 'All files are formatted'
+        status: pending
+        result: ''
+    history:
+      - date: '2026-12-23'
+        event: created
+        note: 'Added from the archive follow-up brainstorm to get editor checks for WORK.yml.'
+      - date: '2026-12-23'
+        event: planned
+        note: 'Scoped the schema, model comment, drift test, and docs.'
+  - id: T-0054
+    title: 'Test that file paths named in docs exist'
+    family: FAM-012
+    plan_ids:
+      - PLAN-005
+    status: ready
+    priority: P2
+    size: S
+    difficulty: simple
+    horizon: next
+    owner: 'unassigned'
+    created: '2026-12-23'
+    updated: '2026-12-23'
+    profile: process
+    summary: 'Add a test that checks repository paths named in AGENTS.md, CLAUDE.md, doc/, and tools READMEs exist, so renames fail fast.'
+    scope:
+      - tools/work_test.ts
+      - AGENTS.md
+      - CLAUDE.md
+      - doc/
+      - tools/README.md
+    deliverables:
+      - 'A test that extracts repository path references from process docs and fails on missing paths'
+      - 'Rules for writing path references so the test does not report false matches'
+    acceptance_criteria:
+      - id: AC-1
+        criterion: 'The test fails when a named repository path does not exist and passes on the current tree.'
+        status: pending
+        evidence: ''
+      - id: AC-2
+        criterion: 'The test ignores commands, URLs, and placeholders, and the docs state the path reference rules.'
+        status: pending
+        evidence: ''
+      - id: AC-3
+        criterion: 'Work tool tests, lint, and type checks pass.'
+        status: pending
+        evidence: ''
+    verification:
+      - check: 'Run work tool tests'
+        command: 'deno test --config=tools/deno.json --allow-read --allow-write --allow-run tools/work_test.ts'
+        expected: 'All tests pass'
+        status: pending
+        result: ''
+      - check: 'Lint and type-check the work tool and tests'
+        command: 'deno check --config=tools/deno.json tools/work.ts tools/work_test.ts tools/lint.js && deno lint --config=tools/deno.json tools/work.ts tools/work_test.ts tools/lint.js'
+        expected: 'Type check and lint report no problems'
+        status: pending
+        result: ''
+      - check: 'Validate WORK.yml'
+        command: 'deno run -A tools/work.ts validate'
+        expected: 'WORK.yml is valid with 0 errors'
+        status: pending
+        result: ''
+    history:
+      - date: '2026-12-23'
+        event: created
+        note: 'Added after the file rename showed that broken path references need a test.'
+      - date: '2026-12-23'
+        event: planned
+        note: 'Scoped path extraction, false-positive rules, and tests.'
+  - id: T-0055
+    title: 'Document the file rename procedure'
+    family: FAM-012
+    plan_ids:
+      - PLAN-005
+    status: ready
+    priority: P3
+    size: XS
+    difficulty: simple
+    horizon: next
+    owner: 'unassigned'
+    created: '2026-12-23'
+    updated: '2026-12-23'
+    profile: docs
+    summary: 'Add a short procedure to doc/work-management.md for renaming tracked files: update references, docs, lint allowlists, tracker fields, and tests, then run validation and search for old names.'
+    scope:
+      - doc/work-management.md
+      - AGENTS.md
+    deliverables:
+      - 'A file rename checklist in doc/work-management.md'
+      - 'A pointer to the checklist from AGENTS.md'
+    acceptance_criteria:
+      - id: AC-1
+        criterion: 'The checklist covers references, docs, lint allowlists, the tracker field, tool defaults, tests, validation, and a search for old names.'
+        status: pending
+        evidence: ''
+      - id: AC-2
+        criterion: 'AGENTS.md points to the checklist and the changed docs are formatted.'
+        status: pending
+        evidence: ''
+    verification:
+      - check: 'Check formatting of changed files'
+        command: 'deno run -A --no-config npm:dprint@0.47.2 check --config=.dprint.json doc/work-management.md AGENTS.md'
+        expected: 'All files are formatted'
+        status: pending
+        result: ''
+      - check: 'Validate WORK.yml'
+        command: 'deno run -A tools/work.ts validate'
+        expected: 'WORK.yml is valid with 0 errors'
+        status: pending
+        result: ''
+    history:
+      - date: '2026-12-23'
+        event: created
+        note: 'Added from the rename follow-up brainstorm.'
+      - date: '2026-12-23'
+        event: planned
+        note: 'Scoped a short rename checklist and one pointer in AGENTS.md.'
 
 research:
   - id: RS-001
@@ -4088,11 +4051,11 @@ research:
       - 'Use RS-001 as the baseline for all follow-up research records.'
       - 'Create AGENTS.md and tools/work.ts so validation runs in CI.'
     open_questions: []
-    linked_task_ids:
-      - T-0001
-    linked_archive_ids: []
+    linked_task_ids: []
+    linked_archive_ids:
+      - ARC-011
     opened: '2026-12-22'
-    updated: '2026-12-22'
+    updated: '2026-12-23'
   - id: RS-002
     title: 'V8 15.8 ownership and GC buffer audit'
     status: concluded
@@ -4931,6 +4894,128 @@ archive:
     archived_on: '2026-12-22'
     archived_by: 'coding-agent'
 
+  - id: ARC-011
+    title: 'Create WORK.yml, AGENTS.md, and the work management process'
+    status: completed
+    closed: '2026-12-22'
+    family: FAM-012
+    goal_ids:
+      - G-007
+    summary: >-
+      Added one work tracker for the repository, a mandatory protocol for
+      contributors and agents, an operating guide, and a typed validator and
+      query tool wired into lint.
+    outcome: >-
+      WORK.yml, AGENTS.md, doc/work-management.md, and tools/work.ts are in
+      place. Lint validates WORK.yml. Docs, archive, and discovery follow-ups
+      are tracked in T-0002 through T-0004 and T-0052 through T-0055.
+    evidence:
+      - 'Commit 7c4625a11 adds WORK.yml, AGENTS.md, doc/work-management.md, tools/work.ts, tools/work_test.ts, and the lint and doc wiring.'
+      - 'tools/lint.js imports assertValidWork and validates WORK.yml on every JS lint run.'
+      - 'deno run -A tools/work.ts validate passes for the current tracker.'
+    commits:
+      - 7c4625a11
+    lessons:
+      - 'A work tracker stays accurate when validation runs in lint and tests from the first change.'
+      - 'A process guide needs a small command set and a single source of truth to stay usable.'
+    follow_up_task_ids:
+      - T-0002
+      - T-0003
+      - T-0004
+      - T-0052
+      - T-0053
+      - T-0054
+      - T-0055
+    research_refs:
+      - RS-001
+    task_ref: T-0001
+    archived_on: '2026-12-23'
+    archived_by: 'coding-agent'
+  - id: ARC-012
+    title: 'Convert the work management tool to TypeScript'
+    status: completed
+    closed: '2026-12-22'
+    family: FAM-012
+    goal_ids:
+      - G-007
+    summary: >-
+      Renamed tools/work.js to tools/work.ts and added types for work records,
+      validation results, summaries, views, and CLI functions.
+    outcome: >-
+      tools/work.ts is the validator and query CLI. Imports in tools/lint.js and
+      tests use it, and docs and commands point to it.
+    evidence:
+      - 'Commit 7c4625a11 carries the TypeScript tool and its tests.'
+      - 'tools/work.ts declares typed work records and validation results; tools/work.js is gone.'
+      - 'deno check and deno lint pass for tools/work.ts and tools/work_test.ts.'
+    commits:
+      - 7c4625a11
+    lessons:
+      - 'Typed records expose schema drift at the YAML boundary and make query code simpler.'
+      - 'Keep type assertions at the parsing and validation boundary only.'
+    follow_up_task_ids:
+      - T-0053
+    task_ref: T-0048
+    archived_on: '2026-12-23'
+    archived_by: 'coding-agent'
+  - id: ARC-013
+    title: 'Review and test the TypeScript work tool'
+    status: completed
+    closed: '2026-12-22'
+    family: FAM-012
+    goal_ids:
+      - G-007
+    summary: >-
+      Reviewed tools/work.ts with fresh eyes, simplified types and assertions,
+      fixed review findings, and added 16 unit and CLI tests in
+      tools/work_test.ts.
+    outcome: >-
+      tools/work.ts derives enum unions from const arrays and guards unknown
+      boundaries with oneOf. The test suite passes, and the test command is in
+      tools/README.md and doc/work-management.md.
+    evidence:
+      - 'Commit 7c4625a11 carries the review cleanup, tools/work_test.ts, and the test docs.'
+      - 'deno test ran 16 tests with 0 failures.'
+      - 'deno run -A tools/work.ts validate, deno check, deno lint, dprint check, and tools/lint.js --js passed.'
+    commits:
+      - 7c4625a11
+    lessons:
+      - 'A review with fresh eyes finds unsafe casts and unused paths that type checks alone miss.'
+      - 'Small tests for validation errors and CLI exit codes catch behavior changes early.'
+    follow_up_task_ids:
+      - T-0054
+    task_ref: T-0049
+    archived_on: '2026-12-23'
+    archived_by: 'coding-agent'
+  - id: ARC-014
+    title: 'Use lowercase extensions for AGENTS.md and WORK.yml'
+    status: completed
+    closed: '2026-12-22'
+    family: FAM-012
+    goal_ids:
+      - G-007
+    summary: >-
+      Renamed AGENTS.MD to AGENTS.md and WORK.YML to WORK.yml to match the
+      CLAUDE.md and README.md convention, and updated all references.
+    outcome: >-
+      Both files use uppercase base names with lowercase extensions. Docs, the
+      lint allowlist, the tool default path, the tracker field, and tests use
+      the new names.
+    evidence:
+      - 'Commit d3a2db583 renames both files and updates nine files with references.'
+      - 'git grep for AGENTS.MD and WORK.YML returns 0 matches.'
+      - 'Validation, 16 work tool tests, deno check, deno lint, dprint check, and tools/lint.js --js passed.'
+    commits:
+      - d3a2db583
+    lessons:
+      - 'Rename files and all references in one change, then search for the old names.'
+      - 'Follow the repository file extension casing before creating files.'
+    follow_up_task_ids:
+      - T-0055
+    task_ref: T-0050
+    archived_on: '2026-12-23'
+    archived_by: 'coding-agent'
+
 discovery:
   model: >-
     Discovery is computed from the records in this file. Each view selects
@@ -4990,6 +5075,10 @@ discovery:
         - T-0039
         - T-0041
         - T-0042
+        - T-0052
+        - T-0053
+        - T-0054
+        - T-0055
     - id: future
       name: 'Future proposals'
       question: 'Which tasks are proposed but not ready yet?'
@@ -5037,10 +5126,7 @@ discovery:
         status:
           - done
       snapshot:
-        - T-0001
-        - T-0048
-        - T-0049
-        - T-0050
+        - T-0051
     - id: completed
       name: 'Archive of completed work'
       question: 'Which work is archived as completed, cancelled, or superseded?'
@@ -5057,6 +5143,10 @@ discovery:
         - ARC-008
         - ARC-009
         - ARC-010
+        - ARC-011
+        - ARC-012
+        - ARC-013
+        - ARC-014
     - id: research_open
       name: 'Open research'
       question: 'Which research questions are open or active?'
@@ -5077,7 +5167,6 @@ discovery:
           - P0
           - P1
       snapshot:
-        - T-0001
         - T-0005
         - T-0015
         - T-0023
@@ -5103,13 +5192,14 @@ discovery:
         family:
           - FAM-012
       snapshot:
-        - T-0001
         - T-0002
         - T-0003
         - T-0004
-        - T-0048
-        - T-0049
-        - T-0050
+        - T-0051
+        - T-0052
+        - T-0053
+        - T-0054
+        - T-0055
   entry_points:
     - question: 'What should I work on right now?'
       view: ready_now
@@ -5143,7 +5233,7 @@ work_log:
       Created WORK.yml with the work model, goals, families, plans, requirements,
       tasks, research, archive, discovery views, and this log.
     refs:
-      - T-0001
+      - ARC-011
   - id: LOG-002
     date: '2026-12-22'
     actor: 'coding-agent'
@@ -5206,7 +5296,7 @@ work_log:
       tools/work.ts; wired validation into tools/lint.js and linked the process
       from CLAUDE.md, doc/README.md, and tools/README.md.
     refs:
-      - T-0001
+      - ARC-011
       - RS-001
   - id: LOG-006
     date: '2026-12-22'
@@ -5218,7 +5308,7 @@ work_log:
       tools/work.ts; corrected archive dates and attribution, research findings,
       and task scope; expanded the operating guide and AGENTS.md rules.
     refs:
-      - T-0001
+      - ARC-011
       - T-0002
       - T-0005
       - T-0008
@@ -5242,8 +5332,8 @@ work_log:
       validation results, summaries, and CLI functions; updated imports, docs,
       and commands through T-0048.
     refs:
-      - T-0048
-      - T-0001
+      - ARC-012
+      - ARC-011
   - id: LOG-008
     date: '2026-12-22'
     actor: 'coding-agent'
@@ -5253,8 +5343,8 @@ work_log:
       findings, added tools/work_test.ts, and documented the test command in
       tools/README.md and doc/work-management.md.
     refs:
-      - T-0049
-      - T-0048
+      - ARC-013
+      - ARC-012
   - id: LOG-009
     date: '2026-12-22'
     actor: 'coding-agent'
@@ -5263,5 +5353,23 @@ work_log:
       Completed T-0050: renamed AGENTS.MD to AGENTS.md and WORK.YML to
       WORK.yml, and updated references in docs, lint, and the work tool.
     refs:
-      - T-0050
-      - T-0048
+      - ARC-014
+      - ARC-012
+  - id: LOG-010
+    date: '2026-12-23'
+    actor: 'coding-agent'
+    action: archived
+    summary: >-
+      Archived T-0001, T-0048, T-0049, and T-0050 as ARC-011 through ARC-014,
+      added follow-up tasks T-0052 through T-0055, and recorded this change as
+      T-0051.
+    refs:
+      - T-0051
+      - ARC-011
+      - ARC-012
+      - ARC-013
+      - ARC-014
+      - T-0052
+      - T-0053
+      - T-0054
+      - T-0055

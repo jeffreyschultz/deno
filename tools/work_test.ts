@@ -92,7 +92,7 @@ Deno.test("validateWorkObject rejects a stale discovery snapshot", () => {
 
 Deno.test("validateWorkObject rejects a done task with pending criteria", () => {
   const errors = errorsFor((doc) => {
-    const task = itemById(doc, "tasks", "T-0001");
+    const task = itemById(doc, "tasks", "T-0051");
     const criteria = task.acceptance_criteria as Item[];
     criteria[0].status = "pending";
   });
@@ -217,13 +217,14 @@ Deno.test("CLI list --json returns filtered tasks", async () => {
   ]);
   assertEquals(output.code, 0);
   const tasks = JSON.parse(decode(output.stdout)) as Item[];
-  assert(tasks.length >= 2);
+  assert(tasks.length >= 1);
   assert(tasks.every((task) => task.family === "FAM-012"));
   assert(tasks.every((task) => task.status === "done"));
+  assert(tasks.some((task) => task.id === "T-0051"));
 });
 
 Deno.test("CLI trace --json walks a task and its requirements", async () => {
-  const output = await runCli(["trace", "T-0048", "--json"]);
+  const output = await runCli(["trace", "T-0051", "--json"]);
   assertEquals(output.code, 0);
   const trace = JSON.parse(decode(output.stdout)) as Doc;
   assertEquals(trace.kind, "task");
