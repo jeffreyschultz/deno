@@ -2534,7 +2534,7 @@ tasks:
     family: FAM-006
     plan_ids:
       - PLAN-007
-    status: in_review
+    status: done
     priority: P2
     size: S
     difficulty: simple
@@ -2567,19 +2567,24 @@ tasks:
         evidence: 'runtime/features/data.rs marks lockfile-v5 deprecated, hides it, and drops its env var; runtime/features/gen.rs and libs/cli_parser/src/defs.rs have matching helper text. node-globals keeps its deprecated hidden no-op help. The new deprecated_unstable_flags test in libs/cli_parser/src/tests_full.rs checks the --unstable error and that both no-op flags parse without changing the subcommand.'
       - id: AC-3
         criterion: 'Parser tests and flag specs pass.'
-        status: pending
-        evidence: ''
+        status: met
+        evidence: 'cargo test -p deno_cli_parser --lib --features deno_core/v8 passed 386 tests, including deprecated_unstable_flags. ./x test-spec flags passed all 43 matching spec tests after building the debug deno and denort binaries.'
     verification:
       - check: 'Run flag spec tests'
         command: './x test-spec flags'
         expected: 'All matching tests pass'
-        status: not_run
-        result: 'Not run: cargo and a built deno binary are not available in this environment.'
+        status: passed
+        result: 'All 43 matching spec tests passed, including the flags and compile specs.'
       - check: 'Compile CLI and parser'
         command: 'cargo check -p deno -p deno_cli_parser'
         expected: 'Compile succeeds'
-        status: not_run
-        result: 'Not run: cargo is not installed in this environment.'
+        status: passed
+        result: 'Finished dev profile and exited 0.'
+      - check: 'Run parser tests'
+        command: 'cargo test -p deno_cli_parser --lib --features deno_core/v8'
+        expected: 'All parser tests pass'
+        status: passed
+        result: '386 passed, 0 failed; includes the new deprecated_unstable_flags test.'
     history:
       - date: '2026-12-22'
         event: created
@@ -2593,6 +2598,9 @@ tasks:
       - date: '2026-12-23'
         event: review
         note: 'Code changes are complete. Gap: cargo is not installed, so cargo check, parser tests, and flag spec tests did not run. They must pass in CI before done.'
+      - date: '2026-12-23'
+        event: completed
+        note: 'Installed Rust 1.95.0 with rustup. Parser tests, cargo check, and flags spec tests passed; closed the review gap and moved T-0027 to done.'
   - id: T-0028
     title: 'Tooling hygiene: lint lookup, debug prints, deno path, and dax pin'
     requirements:
@@ -5167,8 +5175,7 @@ discovery:
           - in_progress
           - in_review
           - blocked
-      snapshot:
-        - T-0027
+      snapshot: []
     - id: ready_now
       name: 'Ready now'
       question: 'Which ready tasks have current horizon and can start first?'
@@ -5261,6 +5268,7 @@ discovery:
         status:
           - done
       snapshot:
+        - T-0027
         - T-0051
         - T-0056
         - T-0057
@@ -5561,3 +5569,13 @@ work_log:
       IDs and documented the behavior.
     refs:
       - T-0057
+  - id: LOG-015
+    date: '2026-12-23'
+    actor: 'coding-agent'
+    action: task_completed
+    summary: >-
+      Installed Rust 1.95.0 with rustup and passed the T-0027 checks: 386 parser
+      tests, cargo check for deno and deno_cli_parser, and 43 flag spec tests.
+      T-0027 moved from review to done.
+    refs:
+      - T-0027
