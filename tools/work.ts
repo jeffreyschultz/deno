@@ -2664,6 +2664,13 @@ function commandList(
   return 0;
 }
 
+function archivedTaskEntry(
+  data: WorkDocument,
+  taskId: string,
+): ArchiveEntry | undefined {
+  return arr(data.archive).find((entry) => entry.task_ref === taskId);
+}
+
 function commandShow(data: WorkDocument, id: string): number {
   const m = maps(data);
   const entry = [
@@ -2675,7 +2682,7 @@ function commandShow(data: WorkDocument, id: string): number {
     ...m.research.values(),
     ...m.archive.values(),
     ...m.logs.values(),
-  ].find((item) => item.id === id);
+  ].find((item) => item.id === id) ?? archivedTaskEntry(data, id);
   if (!entry) {
     console.error(`Unknown id '${id}'`);
     return 1;
@@ -2735,8 +2742,25 @@ function commandRequirements(
 ): number {
   const task = arr(data.tasks).find((item) => item.id === taskId);
   if (!task) {
-    console.error(`Unknown task '${taskId}'`);
-    return 1;
+    const archived = archivedTaskEntry(data, taskId);
+    if (!archived) {
+      console.error(`Unknown task '${taskId}'`);
+      return 1;
+    }
+    if (json) {
+      console.log(
+        JSON.stringify(
+          { task_id: taskId, archived_as: archived.id, archive: archived },
+          null,
+          2,
+        ),
+      );
+    } else {
+      console.log(
+        `${taskId} is archived as ${archived.id}. Requirements are recorded on the archive entry.`,
+      );
+    }
+    return 0;
   }
   const reqMap = new Map<string, Requirement>(
     arr(data.requirements).map((req): [string, Requirement] => [req.id, req]),
@@ -2811,7 +2835,8 @@ function commandTrace(
   const plan = m.plans.get(targetId);
   const task = m.tasks.get(targetId);
   const research = m.research.get(targetId);
-  const archived = m.archive.get(targetId);
+  const archived = m.archive.get(targetId) ??
+    archivedTaskEntry(data, targetId);
   const requirement = m.requirements.get(targetId);
   if (goal) {
     const familyIds = arr(goal.family_ids);

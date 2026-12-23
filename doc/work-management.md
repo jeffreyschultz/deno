@@ -621,6 +621,9 @@ deno run -A tools/work.ts trace T-0015
 deno run -A tools/work.ts trace ARC-001
 ```
 
+Archived task IDs also work with `show`, `requirements`, and `trace`. They
+resolve through the archive `task_ref` and print the archive entry.
+
 Every command accepts `--json` and `--file <path>`. Use `--json` for scripts and
 agents.
 

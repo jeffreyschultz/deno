@@ -4082,12 +4082,12 @@ tasks:
     family: FAM-012
     plan_ids:
       - PLAN-005
-    status: ready
+    status: done
     priority: P2
     size: S
     difficulty: simple
     horizon: next
-    owner: 'unassigned'
+    owner: 'coding-agent'
     created: '2026-12-23'
     updated: '2026-12-23'
     profile: process
@@ -4105,28 +4105,33 @@ tasks:
     acceptance_criteria:
       - id: AC-1
         criterion: 'show, requirements, and trace accept an archived T-NNNN and print the archive entry or a clear message that names the archive ID.'
-        status: pending
-        evidence: ''
+        status: met
+        evidence: 'show T-0001 prints ARC-011 with task_ref T-0001. requirements T-0001 prints that it is archived as ARC-011 and the JSON form returns archived_as ARC-011. trace T-0001 reports kind archive with entry ARC-011.'
       - id: AC-2
         criterion: 'Tests cover an archived task ID and a missing ID, and the work tool checks pass.'
-        status: pending
-        evidence: ''
+        status: met
+        evidence: 'The CLI test resolves archived task IDs through archive task_ref and covers show, requirements text and JSON, trace, and a missing ID. 17 tests passed; deno check and deno lint exited 0.'
     verification:
       - check: 'Run work tool tests'
         command: 'deno test --config=tools/deno.json --allow-read --allow-write --allow-run tools/work_test.ts'
         expected: 'All tests pass'
-        status: pending
-        result: ''
+        status: passed
+        result: '17 passed, 0 failed.'
       - check: 'Lint and type-check the work tool and tests'
         command: 'deno check --config=tools/deno.json tools/work.ts tools/work_test.ts tools/lint.js && deno lint --config=tools/deno.json tools/work.ts tools/work_test.ts tools/lint.js'
         expected: 'Type check and lint report no problems'
-        status: pending
-        result: ''
+        status: passed
+        result: 'deno check and deno lint exited 0 with no problems.'
       - check: 'Validate WORK.yml'
         command: 'deno run -A tools/work.ts validate'
         expected: 'WORK.yml is valid with 0 errors'
-        status: pending
-        result: ''
+        status: passed
+        result: 'WORK.yml is valid (53 tasks, 12 families, 12 research, 14 archive), exit 0.'
+      - check: 'Check formatting of changed files'
+        command: 'deno run -A --no-config npm:dprint@0.47.2 check --config=.dprint.json tools/work.ts tools/work_test.ts tools/README.md doc/work-management.md WORK.yml'
+        expected: 'All files are formatted'
+        status: passed
+        result: 'dprint check exited 0 for all changed files.'
     history:
       - date: '2026-12-23'
         event: created
@@ -4134,6 +4139,12 @@ tasks:
       - date: '2026-12-23'
         event: planned
         note: 'Scoped archive task_ref lookup and tests.'
+      - date: '2026-12-23'
+        event: started
+        note: 'Added the archived task lookup helper and updated show, requirements, and trace.'
+      - date: '2026-12-23'
+        event: completed
+        note: 'Archived task IDs resolve to archive entries; tests and checks passed.'
 
 research:
   - id: RS-001
@@ -5203,7 +5214,6 @@ discovery:
         - T-0053
         - T-0054
         - T-0055
-        - T-0057
     - id: future
       name: 'Future proposals'
       question: 'Which tasks are proposed but not ready yet?'
@@ -5253,6 +5263,7 @@ discovery:
       snapshot:
         - T-0051
         - T-0056
+        - T-0057
     - id: completed
       name: 'Archive of completed work'
       question: 'Which work is archived as completed, cancelled, or superseded?'
@@ -5539,4 +5550,14 @@ work_log:
       requirements, and trace.
     refs:
       - T-0056
+      - T-0057
+  - id: LOG-014
+    date: '2026-12-23'
+    actor: 'coding-agent'
+    action: task_completed
+    summary: >-
+      Completed T-0057: show, requirements, and trace now resolve archived task
+      IDs through archive task_ref. Added a CLI test for archived and missing
+      IDs and documented the behavior.
+    refs:
       - T-0057

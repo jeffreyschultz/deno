@@ -232,6 +232,31 @@ Deno.test("CLI trace --json walks a task and its requirements", async () => {
   assert((trace.requirements as string[]).length > 0);
 });
 
+Deno.test("CLI resolves archived task IDs through archive task_ref", async () => {
+  const show = await runCli(["show", "T-0001"]);
+  assertEquals(show.code, 0);
+  const entry = JSON.parse(decode(show.stdout)) as Item;
+  assertEquals(entry.id, "ARC-011");
+  assertEquals(entry.task_ref, "T-0001");
+
+  const req = await runCli(["requirements", "T-0001"]);
+  assertEquals(req.code, 0);
+  assertStringIncludes(decode(req.stdout), "archived as ARC-011");
+  const reqJson = await runCli(["requirements", "T-0001", "--json"]);
+  assertEquals(reqJson.code, 0);
+  const reqData = JSON.parse(decode(reqJson.stdout)) as Doc;
+  assertEquals(reqData.archived_as, "ARC-011");
+
+  const trace = await runCli(["trace", "T-0001", "--json"]);
+  assertEquals(trace.code, 0);
+  const traceData = JSON.parse(decode(trace.stdout)) as Doc;
+  assertEquals(traceData.kind, "archive");
+  assertEquals((traceData.entry as Item).id, "ARC-011");
+
+  const missing = await runCli(["show", "T-9999"]);
+  assertEquals(missing.code, 1);
+});
+
 Deno.test("CLI returns exit 2 for unknown list options", async () => {
   const output = await runCli(["list", "--bogus", "x"]);
   assertEquals(output.code, 2);
