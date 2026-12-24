@@ -12,7 +12,7 @@ work:
   tracker: WORK.yml
   repository: denoland/deno
   created: '2026-12-22'
-  updated: '2026-12-23'
+  updated: '2026-12-24'
   baseline:
     commit: c7d3718981c0baec6dac349d6ac8e9782cb2fcee
     release: 2.9.9
@@ -640,7 +640,7 @@ plans:
       - 'Runtime downloads from GitHub can break publish and pack in restricted networks.'
     research_ids:
       - RS-005
-    updated: '2026-12-22'
+    updated: '2026-12-24'
   - id: PLAN-004
     title: 'Node.js compatibility burn-down'
     objective: 'Reduce ignored Node compat tests, remove stubs, and finish lazy Node bootstrap.'
@@ -1715,14 +1715,14 @@ tasks:
     family: FAM-003
     plan_ids:
       - PLAN-004
-    status: ready
+    status: done
     priority: P2
     size: S
     difficulty: simple
     horizon: current
-    owner: 'unassigned'
+    owner: 'coding-agent'
     created: '2026-12-22'
-    updated: '2026-12-23'
+    updated: '2026-12-24'
     profile: runtime
     summary: 'libs/node_resolver/analyze.rs:541 calls todo!() when a relative specifier has no parent. Return a proper resolution error and add a unit test.'
     scope:
@@ -1734,27 +1734,32 @@ tasks:
     acceptance_criteria:
       - id: AC-1
         criterion: 'The missing-parent relative specifier path returns an error instead of panicking.'
-        status: pending
-        evidence: ''
+        status: met
+        evidence: 'resolve() in libs/node_resolver/analyze.rs returns InvalidModuleSpecifierError (ERR_INVALID_MODULE_SPECIFIER) when a ./ or ../ specifier has a referrer path with no parent directory. The todo!() is removed.'
       - id: AC-2
         criterion: 'A unit test covers the case.'
-        status: pending
-        evidence: ''
+        status: met
+        evidence: 'analyze::tests::test_relative_specifier_without_parent_is_error drives resolve() with the root referrer file:/// (file:///C:/ on Windows) and checks the error type, request, reason, referrer, and message.'
       - id: AC-3
         criterion: 'deno_node_resolver tests pass.'
-        status: pending
-        evidence: ''
+        status: met
+        evidence: 'cargo test -p node_resolver passed 18 tests, 0 failed, including the new test. cargo check -p node_resolver exited 0.'
     verification:
       - check: 'Run node resolver tests'
         command: 'cargo test -p node_resolver'
         expected: 'All tests pass'
-        status: not_run
-        result: 'Not run: cargo is not installed in this environment. The attempted code change was reverted.'
+        status: passed
+        result: '18 passed, 0 failed; includes analyze::tests::test_relative_specifier_without_parent_is_error.'
       - check: 'Compile deno_node_resolver'
         command: 'cargo check -p node_resolver'
         expected: 'Compile succeeds'
-        status: not_run
-        result: 'Not run: cargo is not installed in this environment. The attempted code change was reverted.'
+        status: passed
+        result: 'Finished the dev profile in 1.24s and exited 0.'
+      - check: 'Lint the changed crate'
+        command: 'cargo clippy -p node_resolver --all-targets --locked -- -D warnings --deny clippy::unused_async --deny clippy::print_stderr --deny clippy::print_stdout --deny clippy::large_futures'
+        expected: 'No clippy errors or warnings'
+        status: passed
+        result: 'Finished the dev profile in 2.57s and exited 0. The full ./x lint was not run: it checks the whole workspace, and its allow_attributes_without_reason deny fails on a pre-existing allow attribute in libs/maybe_sync/lib.rs:87.'
     history:
       - date: '2026-12-22'
         event: created
@@ -1768,6 +1773,12 @@ tasks:
       - date: '2026-12-23'
         event: updated
         note: 'Reverted the resolver change because cargo is not installed here. cargo check and cargo test -p node_resolver did not run. Returned to ready.'
+      - date: '2026-12-24'
+        event: started
+        note: 'Restored the /tmp CMake, libclang, and Deno CLI tools from doc/local-rust-build.md. Replaced todo!() with an InvalidModuleSpecifierError return and added a unit test that drives resolve() with a root referrer.'
+      - date: '2026-12-24'
+        event: completed
+        note: 'cargo test -p node_resolver passed 18 tests, cargo check -p node_resolver exited 0, and cargo clippy for node_resolver exited 0. Marked done.'
   - id: T-0013
     title: 'Refresh ext/node polyfill README status matrix'
     requirements:
@@ -5254,8 +5265,7 @@ discovery:
           - ready
         horizon:
           - current
-      snapshot:
-        - T-0012
+      snapshot: []
     - id: next
       name: 'Next ready work'
       question: 'Which ready tasks are planned for the next horizon?'
@@ -5337,6 +5347,7 @@ discovery:
         status:
           - done
       snapshot:
+        - T-0012
         - T-0027
         - T-0051
         - T-0056
@@ -5661,3 +5672,14 @@ work_log:
       and CLAUDE.md. The T-0027 checks passed with the documented environment.
     refs:
       - T-0058
+  - id: LOG-017
+    date: '2026-12-24'
+    actor: 'coding-agent'
+    action: task_completed
+    summary: >-
+      Completed T-0012: replaced the todo!() in libs/node_resolver/analyze.rs
+      with an InvalidModuleSpecifierError path and added a unit test that
+      drives resolve() with a root referrer. cargo test -p node_resolver,
+      cargo check -p node_resolver, and cargo clippy for node_resolver passed.
+    refs:
+      - T-0012
