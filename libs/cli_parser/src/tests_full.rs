@@ -9973,8 +9973,8 @@ fn bundle_sourcemap_rejects_invalid_value() {
 
 #[test]
 fn deprecated_unstable_flags() {
-  let err = flags_from_vec(svec!["deno", "--unstable", "run", "main.ts"])
-    .unwrap_err();
+  let err =
+    flags_from_vec(svec!["deno", "--unstable", "run", "main.ts"]).unwrap_err();
   assert_eq!(err.kind, CliErrorKind::InvalidValue);
   assert!(err.message.contains("--unstable"));
 

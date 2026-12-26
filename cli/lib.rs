@@ -1080,7 +1080,6 @@ async fn resolve_flags_and_init(
     );
   }
 
-
   if let Ok(audit_target) = std::env::var("DENO_AUDIT_PERMISSIONS") {
     use deno_runtime::deno_permissions::AuditSink;
 

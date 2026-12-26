@@ -517,10 +517,11 @@ families:
       - T-0053
       - T-0054
       - T-0055
+      - T-0060
     current_focus: 'Fix known doc drift, backfill the archive, and add tooling and checks that keep the work record accurate.'
     risks:
       - 'Docs last changed in August 2026 and describe the old clap parser and removed paths.'
-    updated: '2026-12-24'
+    updated: '2026-12-26'
 
 plans:
   - id: PLAN-001
@@ -694,6 +695,7 @@ plans:
           - T-0053
           - T-0054
           - T-0055
+          - T-0060
     task_ids:
       - T-0002
       - T-0003
@@ -702,6 +704,7 @@ plans:
       - T-0053
       - T-0054
       - T-0055
+      - T-0060
     exit_criteria:
       - 'AGENTS.md, WORK.yml, the work tool, and the process guide are in place and validated.'
       - 'Known doc drift is fixed and verified against the code.'
@@ -711,7 +714,7 @@ plans:
     research_ids:
       - RS-001
       - RS-006
-    updated: '2026-12-24'
+    updated: '2026-12-26'
   - id: PLAN-006
     title: 'Test and CI integrity'
     objective: 'Make test results trustworthy, fast to select, and supported by clear developer commands.'
@@ -4039,6 +4042,118 @@ tasks:
 
     requirements:
       - REQ-006
+  - id: T-0060
+    title: 'Full PR verification pass: lint, format, and remaining tests'
+    family: FAM-012
+    plan_ids:
+      - PLAN-005
+    status: done
+    priority: P2
+    size: S
+    difficulty: simple
+    horizon: next
+    owner: 'coding-agent'
+    created: '2026-12-26'
+    updated: '2026-12-26'
+    profile: process
+    requirements:
+      - REQ-004
+    summary: 'Run full ./x lint, whole-repo tools/format.js, and remaining changed-area tests on the PR branch; fix the clippy and formatting failures and record the pre-existing failures.'
+    scope:
+      - runtime/worker.rs
+      - cli/lib.rs
+      - libs/cli_parser/src/tests_full.rs
+      - WORK.yml
+    deliverables:
+      - 'Full ./x lint passes for clippy and JS/tooling checks'
+      - 'Whole-repo formatter run and formatting check pass'
+      - 'Remaining crate, spec, and work tool checks pass except recorded pre-existing failures'
+    acceptance_criteria:
+      - id: AC-1
+        criterion: 'Full ./x lint passes with no clippy or JS/tooling errors.'
+        status: met
+        evidence: 'Fixed clippy::collapsible_match in runtime/worker.rs extension_key with a guarded match arm; ./x lint then exited 0 with both clippy runs and all JS/tooling checks complete.'
+      - id: AC-2
+        criterion: 'Whole-repo tools/format.js run and tools/format.js --check pass.'
+        status: met
+        evidence: 'tools/format.js formatted cli/lib.rs and libs/cli_parser/src/tests_full.rs; tools/format.js --check exited 0 afterward.'
+      - id: AC-3
+        criterion: 'Remaining changed-area test checks run and any failures are explained.'
+        status: met
+        evidence: 'Passed: deno_runtime lib 42, test_util lib 25, deno_npm_installer 49, deno_node lib 132, deno lib 782 passed, 0 failed (28.73s); specs lint 72, serve 19, pm 23, repl 2, worker 25. Pre-existing failures remain in four specs::install integrity specs, several lockfile/npm/run integrity specs, and one test_util doctest.'
+      - id: AC-4
+        criterion: 'Whether the four specs::install checksum failures are pre-existing is confirmed.'
+        status: met
+        evidence: 'Confirmed pre-existing: baseline..HEAD has no diff in tests/util/server, tests/registry, Cargo.toml, or Cargo.lock; test_server generates sha512-KYI8e... for @denotest/add 1.0.0 against fixture uvNpnVPU..., and the same mismatch also fails lockfile, npm, and run integrity specs.'
+    verification:
+      - check: 'Run full lint'
+        command: './x lint'
+        expected: 'Exit 0 with clippy and JS/tooling checks passing'
+        status: passed
+        result: 'First run failed clippy on runtime/worker.rs:1686 collapsible_match. After the fix, ./x lint exited 0: workspace clippy finished in 50.00s, deno_core clippy finished in 22.69s, and the JS/tooling checks printed no errors.'
+      - check: 'Run whole-repo formatter and check'
+        command: 'deno run -A tools/format.js && deno run -A tools/format.js --check'
+        expected: 'Exit 0 with no unformatted files'
+        status: passed
+        result: 'tools/format.js formatted 2 files (cli/lib.rs, libs/cli_parser/src/tests_full.rs); tools/format.js --check exited 0.'
+      - check: 'Run deno_runtime lib tests'
+        command: 'cargo test -p deno_runtime --lib --features deno_core/v8 -j 1'
+        expected: 'All tests pass after the clippy fix'
+        status: passed
+        result: '42 passed, 0 failed.'
+      - check: 'Run test_util unit tests'
+        command: 'cargo test -p test_util --lib -j 1'
+        expected: 'All unit tests pass'
+        status: passed
+        result: '25 passed, 0 failed. Plain cargo test -p test_util also runs a pre-existing failing doctest in tests/util/lib/assertions.rs, which is unchanged from baseline.'
+      - check: 'Run deno_npm_installer tests'
+        command: 'cargo test -p deno_npm_installer -j 1'
+        expected: 'All tests pass'
+        status: passed
+        result: '49 passed, 0 failed; doctests 0 passed, 0 failed.'
+      - check: 'Run deno_node lib tests'
+        command: 'cargo test -p deno_node --lib --features deno_core/v8 -j 1'
+        expected: 'All tests pass'
+        status: passed
+        result: '132 passed, 0 failed.'
+      - check: 'Run deno lib tests'
+        command: 'cargo test -p deno --lib -j 1'
+        expected: 'All tests pass'
+        status: passed
+        result: '782 passed, 0 failed (28.73s).'
+      - check: 'Run remaining spec suites'
+        command: './target/debug/deps/specs-024098d4f377965b specs::lint::|specs::serve::|specs::pm::|specs::repl::|specs::worker::'
+        expected: 'All matching specs pass'
+        status: passed
+        result: 'specs::lint 72 passed; specs::serve 19 passed; specs::pm 23 passed; specs::repl 2 passed; specs::worker 25 passed.'
+      - check: 'Confirm checksum failures are pre-existing'
+        command: 'git diff c7d3718981c0baec6dac349d6ac8e9782cb2fcee..HEAD -- tests/util/server tests/registry Cargo.toml Cargo.lock'
+        expected: 'No diff in tarball generation inputs from baseline'
+        status: passed
+        result: 'Empty diff. test_server generates sha512-KYI8e... for @denotest/add 1.0.0 against fixture uvNpnVPU... The four specs::install failures reproduce with the same mismatch, as do lockfile, npm, and run integrity specs.'
+      - check: 'Validate the work tracker'
+        command: 'deno run -A tools/work.ts snapshots --write && deno run -A tools/work.ts validate'
+        expected: 'Snapshots match and WORK.yml is valid'
+        status: passed
+        result: 'Snapshots refreshed with --write; deno run -A tools/work.ts validate printed: WORK.yml is valid (50 tasks, 12 families, 12 research, 26 archive).'
+      - check: 'Run work tool tests'
+        command: 'deno test --config=tools/deno.json --allow-read --allow-write --allow-run tools/work_test.ts'
+        expected: 'All work tool tests pass'
+        status: passed
+        result: '26 passed, 0 failed.'
+    history:
+      - date: '2026-12-26'
+        event: created
+        note: 'Requested full lint, format, and remaining test checks on the PR branch.'
+      - date: '2026-12-26'
+        event: planned
+        note: 'Scoped checks to full ./x lint, whole-repo tools/format.js, changed-area crate tests, and remaining spec suites.'
+      - date: '2026-12-26'
+        event: started
+        note: 'Started the checks; the first lint run found clippy collapsible_match in runtime/worker.rs and the format check found two unformatted files.'
+      - date: '2026-12-26'
+        event: completed
+        note: 'Fixed the clippy and formatting failures, ran the remaining crate, spec, and work tool checks, and confirmed the four specs::install checksum failures are pre-existing.'
 research:
   - id: RS-001
     title: 'Baseline repository review'
@@ -5524,6 +5639,7 @@ discovery:
         - T-0053
         - T-0054
         - T-0055
+        - T-0060
     - id: completed
       name: 'Archive of completed work'
       question: 'Which work is archived as completed, cancelled, or superseded?'
@@ -5607,6 +5723,7 @@ discovery:
         - T-0053
         - T-0054
         - T-0055
+        - T-0060
   entry_points:
     - question: 'What should I work on right now?'
       view: ready_now
@@ -5923,3 +6040,19 @@ work_log:
       - T-0053
       - T-0054
       - T-0055
+  - id: LOG-020
+    date: '2026-12-26'
+    actor: 'coding-agent'
+    action: 'task_completed'
+    summary: >-
+      Completed the full PR verification pass (T-0060). Fixed the runtime/worker.rs
+      clippy collapsible_match error and formatted cli/lib.rs and
+      libs/cli_parser/src/tests_full.rs. Full ./x lint and tools/format.js --check
+      pass. Remaining crate tests, spec suites, and work tool tests pass, except
+      pre-existing failures: four specs::install integrity specs and other
+      lockfile/npm/run integrity specs fail on a test_server tarball checksum
+      mismatch (sha512-KYI8e vs fixture uvNpnVPU), and one test_util doctest
+      fails on the unchanged assertions.rs example.
+    refs:
+      - T-0060
+      - T-0008

@@ -1682,10 +1682,8 @@ mod extension_parity_tests {
           }
           angle += 1;
         }
-        '>' => {
-          if angle > 0 {
-            angle -= 1;
-          }
+        '>' if angle > 0 => {
+          angle -= 1;
         }
         '(' if angle == 0 => {
           if end == item.len() {
