@@ -529,6 +529,11 @@ pub fn print_rules_list(json: bool, maybe_rules_tags: Option<Vec<String>>) {
     None,
   );
   all_rules.sort_by_cached_key(|rule| rule.code().to_string());
+  let enabled_rule_codes: HashSet<&'static str> = configured_rules
+    .rules
+    .iter()
+    .map(|rule| rule.code())
+    .collect();
 
   if json {
     let json_output = serde_json::json!({
@@ -551,8 +556,7 @@ pub fn print_rules_list(json: bool, maybe_rules_tags: Option<Vec<String>>) {
     // so use `drop_println!` here instead of `info!`.
     drop_println!("Available rules:");
     for rule in all_rules.iter() {
-      // TODO(bartlomieju): this is O(n) search, fix before landing
-      let enabled = if configured_rules.rules.contains(rule) {
+      let enabled = if enabled_rule_codes.contains(rule.code()) {
         "✓"
       } else {
         ""

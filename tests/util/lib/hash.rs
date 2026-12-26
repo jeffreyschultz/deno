@@ -1,5 +1,6 @@
 // Copyright 2018-2026 the Deno authors. MIT license.
 
+use std::collections::HashSet;
 use std::hash::Hasher;
 use std::io::Read;
 use std::path::Path;
@@ -30,10 +31,16 @@ impl InputHasher {
 
   /// Recursively hash all file contents in a directory (sorted for
   /// determinism). Skips if directory doesn't exist.
+  ///
+  /// Symlinked directories are followed once, so a checkout that stores a
+  /// submodule (for example `tests/node_compat/runner/suite`) as a symlink
+  /// still hashes the files behind the link. Each canonical directory is
+  /// visited at most once, so link cycles cannot loop forever.
   pub fn hash_dir(&mut self, path: impl AsRef<Path>) -> &mut Self {
     let path = path.as_ref();
     let mut entries = Vec::new();
-    collect_entries_recursive(path, &mut entries);
+    let mut visited = HashSet::new();
+    collect_entries_recursive(path, &mut entries, &mut visited);
     entries.sort();
     for entry_path in &entries {
       if let Ok(rel) = entry_path.strip_prefix(path) {
@@ -61,20 +68,39 @@ impl InputHasher {
   }
 }
 
-fn collect_entries_recursive(dir: &Path, out: &mut Vec<PathBuf>) {
+fn collect_entries_recursive(
+  dir: &Path,
+  out: &mut Vec<PathBuf>,
+  visited: &mut HashSet<PathBuf>,
+) {
+  // Resolve the real directory so a symlinked directory is hashed once.
+  let canonical = match std::fs::canonicalize(dir) {
+    Ok(path) => path,
+    Err(_) => dir.to_path_buf(),
+  };
+  if !visited.insert(canonical) {
+    return;
+  }
   let entries = match std::fs::read_dir(dir) {
     Ok(entries) => entries,
     Err(_) => return,
   };
   for entry in entries.flatten() {
-    let file_type = match entry.file_type() {
-      Ok(ft) => ft,
+    let entry_path = entry.path();
+    // `DirEntry::file_type` does not follow symlinks, so check the target
+    // metadata to find out whether a symlink points at a directory.
+    let is_dir = match entry.file_type() {
+      Ok(ft) if ft.is_dir() => true,
+      Ok(ft) if ft.is_symlink() => std::fs::metadata(&entry_path)
+        .map(|metadata| metadata.is_dir())
+        .unwrap_or(false),
+      Ok(_) => false,
       Err(_) => continue,
     };
-    if file_type.is_dir() {
-      collect_entries_recursive(&entry.path(), out);
+    if is_dir {
+      collect_entries_recursive(&entry_path, out, visited);
     } else {
-      out.push(entry.path());
+      out.push(entry_path);
     }
   }
 }
@@ -191,4 +217,65 @@ fn is_main_or_tag() -> bool {
   std::env::var("GITHUB_REF")
     .map(|r| r == "refs/heads/main" || r.starts_with("refs/tags/"))
     .unwrap_or(false)
+}
+
+#[cfg(test)]
+mod tests {
+  use std::fs;
+
+  use tempfile::tempdir;
+
+  use super::InputHasher;
+
+  fn hash_dir(path: &std::path::Path) -> u64 {
+    InputHasher::new_with_cli_args().hash_dir(path).finish()
+  }
+
+  #[test]
+  fn hash_dir_includes_nested_contents() {
+    let temp = tempdir().unwrap();
+    let suite = temp.path().join("runner/suite/test");
+    fs::create_dir_all(&suite).unwrap();
+    fs::write(suite.join("test-a.js"), "first").unwrap();
+    let before = hash_dir(temp.path());
+
+    fs::write(suite.join("test-a.js"), "second").unwrap();
+    let changed = hash_dir(temp.path());
+    assert_ne!(before, changed);
+
+    fs::write(suite.join("test-b.js"), "third").unwrap();
+    let added = hash_dir(temp.path());
+    assert_ne!(changed, added);
+  }
+
+  #[test]
+  fn hash_dir_skips_missing_directory() {
+    let temp = tempdir().unwrap();
+    assert_eq!(
+      hash_dir(&temp.path().join("missing")),
+      hash_dir(&temp.path().join("missing"))
+    );
+  }
+
+  #[cfg(unix)]
+  #[test]
+  fn hash_dir_follows_symlinked_directory() {
+    let temp = tempdir().unwrap();
+    let real = temp.path().join("real/suite");
+    fs::create_dir_all(&real).unwrap();
+    fs::write(real.join("test-a.js"), "first").unwrap();
+    let link = temp.path().join("linked");
+    std::os::unix::fs::symlink(&real, &link).unwrap();
+
+    let before = hash_dir(&link);
+    fs::write(real.join("test-a.js"), "second").unwrap();
+    let changed = hash_dir(&link);
+    assert_ne!(before, changed);
+
+    // A link cycle must not hang or fail the hash. The cycle adds no new
+    // files, so the hash stays the same.
+    std::os::unix::fs::symlink(temp.path(), real.join("loop")).unwrap();
+    let with_cycle = hash_dir(&link);
+    assert_eq!(changed, with_cycle);
+  }
 }
