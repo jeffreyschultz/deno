@@ -35,10 +35,10 @@ exploration time up front.
   libclang setup, the environment values, the `/tmp` restore steps, and the
   commands that repeat the T-0027 checks.
 - [`package-management.md`](./package-management.md) — how `deno add` /
-  `deno install <pkg>` add dependencies: the two flag parsers, the config
-  writer, the shared install path, and the `--dev` / `--save-optional` /
-  `--no-save` flags (including why `optionalDependencies` need special
-  handling).
+  `deno install <pkg>` add dependencies: the hand-written flag parser in
+  `libs/cli_parser`, the config writer, the shared install path, and the `--dev`
+  / `--save-optional` / `--no-save` flags, including how the installer handles
+  `optionalDependencies`.
 
 ## Editing these docs
 

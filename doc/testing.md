@@ -73,12 +73,16 @@ common ones:
 
 - `./x test-spec <name>` — spec tests.
 - `./x test-unit <name>` — unit tests.
+- `./x test-node <name>` — `node:*` unit tests.
 - `./x test-compat <name>` — node compat tests.
+- `./x test-integration <name>` — CLI integration tests.
+- `./x test-wpt --all` or `./x test-wpt <filter...>` — Web Platform Tests.
 - `./x test-napi` — NAPI tests.
-- `cargo test unit_node::<module>` — `unit_node` tests.
 
-Run `./x --help` to see everything. Before pushing, run `tools/format.js` and
-the appropriate `tools/lint.js` invocation (`--js` when only JS/TS changed).
+Run `./x --help` to see everything, or `./x <command> --help` for details and
+examples. `tests/README.md` has the same suite map with locations. Before
+pushing, run `tools/format.js` and the appropriate `tools/lint.js` invocation
+(`--js` when only JS/TS changed).
 
 ## What CI runs
 
