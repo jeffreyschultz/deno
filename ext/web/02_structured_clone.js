@@ -14,6 +14,8 @@ const {
 const {
   ArrayBuffer,
   ArrayBufferPrototypeGetByteLength,
+  ArrayBufferPrototypeGetMaxByteLength,
+  ArrayBufferPrototypeGetResizable,
   ArrayBufferPrototypeSlice,
   ArrayBufferIsView,
   DataView,
@@ -26,6 +28,7 @@ const {
   TypedArrayPrototypeGetByteOffset,
   TypedArrayPrototypeGetLength,
   TypedArrayPrototypeGetSymbolToStringTag,
+  TypedArrayPrototypeSet,
   TypeErrorPrototype,
   WeakMapPrototypeSet,
   Int8Array,
@@ -51,6 +54,20 @@ function cloneArrayBuffer(
   srcLength,
   _cloneConstructor,
 ) {
+  // `ArrayBuffer.prototype.slice` always returns a fixed-length buffer, so
+  // resizable and growable buffers need a new buffer that keeps the maximum
+  // byte length of the source buffer.
+  if (ArrayBufferPrototypeGetResizable(srcBuffer)) {
+    const cloned = new ArrayBuffer(srcLength, {
+      __proto__: null,
+      maxByteLength: ArrayBufferPrototypeGetMaxByteLength(srcBuffer),
+    });
+    TypedArrayPrototypeSet(
+      new Uint8Array(cloned),
+      new Uint8Array(srcBuffer, srcByteOffset, srcLength),
+    );
+    return cloned;
+  }
   // this function fudges the return type but SharedArrayBuffer is disabled for a while anyway
   return ArrayBufferPrototypeSlice(
     srcBuffer,
@@ -59,7 +76,6 @@ function cloneArrayBuffer(
   );
 }
 
-// TODO(petamoriken): add Resizable ArrayBuffer support
 /** Clone a value in a similar way to structured cloning. It is similar to a
  * StructureDeserialize(StructuredSerialize(...)). */
 function structuredClone(value) {

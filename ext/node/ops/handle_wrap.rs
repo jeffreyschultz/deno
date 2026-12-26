@@ -304,10 +304,11 @@ enum State {
 }
 
 /// A handle to a libuv resource. `New` stores a raw pointer to a `uv_handle_t`
-/// whose lifetime is managed by the owning cppgc object (e.g. `TTY`). The
-/// pointer is valid as long as the handle has not been closed via `uv_close`.
-/// This mirrors Node's approach where `HandleWrap` stores a `uv_handle_t*`
-/// that becomes null after close.
+/// whose lifetime is managed by the owning cppgc object (e.g. `TTY`, `TCPWrap`,
+/// or `PipeWrap`). The pointer is valid only while the handle is initialized:
+/// `close_handle` calls `uv_close` and then drops the pointer, and
+/// `clear_handle` drops it when ownership is transferred (for example to an
+/// `Http2Session`). It is never dereferenced after `uv_close`.
 #[derive(PartialEq, Eq, Copy, Clone)]
 pub enum Handle {
   Old(ResourceId),
@@ -401,6 +402,13 @@ impl HandleWrap {
       unsafe {
         uv_compat::uv_close(handle.cast_mut(), None);
       }
+      // libuv forbids touching a handle after `uv_close`. Drop the raw
+      // pointer now so `ref`, `unref`, and `hasRef` during the closing
+      // window become no-ops instead of dereferencing a closing handle.
+      // The allocation itself is owned by the wrapping cppgc object, which
+      // frees it when it drops (after `uv_close` has already removed the
+      // handle from the loop).
+      self.handle.set(None);
     }
 
     self.state.set(State::Closing);

@@ -53,7 +53,21 @@ pub struct StreamBaseState {
   pub array: v8::Global<v8::Int32Array>,
 }
 
+/// Per-handle state referenced through the raw `uv_stream_t.data` back-pointer.
+///
+/// `LibUvStreamWrap` owns this struct inside a `Box`, so its address never
+/// changes while the wrapper is alive. The wrapper writes
+/// [`LibUvStreamWrap::handle_data_ptr`] into `uv_stream_t.data` at
+/// construction, libuv callbacks (`on_uv_alloc`, `on_uv_read`, `after_uv_write`,
+/// `after_uv_shutdown`, and the pipe/connection callbacks) recover it with
+/// [`LibUvStreamWrap::stable_handle_data`], and `detach_stream` clears the
+/// back-pointer to null before the wrapper (and this box) can be freed.
+/// Callbacks must tolerate a null or missing `data` pointer and return without
+/// touching the stream after detach.
 pub(crate) struct StreamHandleData {
+  /// Strong or weak reference to the JS wrapper object, guarded by
+  /// `UnsafeCell` because callbacks mutate it while the cppgc wrapper is
+  /// borrowed. Only accessed on the owning isolate's thread.
   pub js_handle: UnsafeCell<GlobalHandle<v8::Object>>,
   pub isolate: UnsafeCell<v8::UnsafeRawIsolatePtr>,
   pub bytes_read: Rc<Cell<u64>>,
@@ -228,7 +242,9 @@ pub struct LibUvStreamWrap {
   bytes_read: Rc<Cell<u64>>,
   bytes_written: Rc<Cell<u64>>,
   /// Stable per-handle data referenced from `uv_stream_t.data` for the
-  /// lifetime of the native stream.
+  /// lifetime of the native stream. The `Box` address is handed to libuv as
+  /// a raw `*mut c_void`; `detach_stream` nulls `uv_stream_t.data` before this
+  /// field is dropped so late callbacks cannot reach freed memory.
   handle_data: Box<StreamHandleData>,
   /// Whether readStart has been called and the handle currently has an active
   /// callback state entry.
@@ -794,6 +810,15 @@ unsafe extern "C" fn on_uv_read(
       } else {
         // Full read: transfer slab ownership to the ArrayBuffer.
         // The deleter will free the alloc when the ArrayBuffer is GC'd.
+        // libuv must never report more bytes than the buffer it was given
+        // in `on_uv_alloc`. A larger `nread` would make the backing store
+        // below claim (and later free) more memory than was allocated, so
+        // fail loudly instead of continuing with an invalid length.
+        assert!(
+          nread_usize <= buf_ref.len,
+          "libuv reported nread {nread_usize} larger than buffer length {}",
+          buf_ref.len
+        );
         // SAFETY: buf_ref.base points to memory allocated by on_uv_alloc with size buf_ref.len; ownership transfers to the backing store.
         let backing_store = unsafe {
           v8::ArrayBuffer::new_backing_store_from_ptr(
@@ -1344,14 +1369,19 @@ impl LibUvStreamWrap {
       .js_handle_global(scope)
       .unwrap_or_else(|| v8::Global::new(scope, v8::Object::new(scope)));
     let mut req = Box::new(uv_compat::new_shutdown());
-    req.data = self.handle_data.request_callbacks.borrow_mut().insert(
-      RequestCallbackState::Shutdown(ShutdownRequestCallbackState {
-        // SAFETY: scope is a valid PinScope for the current isolate.
-        isolate: unsafe { scope.as_raw_isolate_ptr() },
-        req_wrap_obj: v8::Global::new(scope, req_wrap_obj),
-        stream_handle,
-      }),
-    );
+    req.data = self
+      .handle_data
+      .request_callbacks
+      .borrow_mut()
+      .insert(RequestCallbackState::Shutdown(
+        ShutdownRequestCallbackState {
+          // SAFETY: scope is a valid PinScope for the current isolate.
+          isolate: unsafe { scope.as_raw_isolate_ptr() },
+          req_wrap_obj: v8::Global::new(scope, req_wrap_obj),
+          stream_handle,
+        },
+      ))
+      .as_uv_data();
     let req_ptr = Box::into_raw(req);
 
     // SAFETY: req_ptr is a valid uv_shutdown_t and stream is a valid non-null uv_stream_t.
@@ -1459,8 +1489,11 @@ impl LibUvStreamWrap {
       .js_handle_global(scope)
       .unwrap_or_else(|| v8::Global::new(scope, v8::Object::new(scope)));
     let mut req = Box::new(uv_compat::new_write());
-    req.data = self.handle_data.request_callbacks.borrow_mut().insert(
-      RequestCallbackState::Write(WriteRequestCallbackState {
+    req.data = self
+      .handle_data
+      .request_callbacks
+      .borrow_mut()
+      .insert(RequestCallbackState::Write(WriteRequestCallbackState {
         // SAFETY: scope is a valid PinScope for the current isolate.
         isolate: unsafe { scope.as_raw_isolate_ptr() },
         req_wrap_obj: v8::Global::new(scope, req_wrap_obj),
@@ -1469,8 +1502,8 @@ impl LibUvStreamWrap {
         bytes: byte_length,
         owned_buffers: smallvec::SmallVec::new(),
         retained_backing_stores,
-      }),
-    );
+      }))
+      .as_uv_data();
     let req_ptr = Box::into_raw(req);
 
     let err = if zero_copy {
@@ -2001,8 +2034,11 @@ impl LibUvStreamWrap {
       .js_handle_global(scope)
       .unwrap_or_else(|| v8::Global::new(scope, v8::Object::new(scope)));
     let mut req = Box::new(uv_compat::new_write());
-    req.data = self.handle_data.request_callbacks.borrow_mut().insert(
-      RequestCallbackState::Write(WriteRequestCallbackState {
+    req.data = self
+      .handle_data
+      .request_callbacks
+      .borrow_mut()
+      .insert(RequestCallbackState::Write(WriteRequestCallbackState {
         // SAFETY: scope is a valid PinScope for the current isolate.
         isolate: unsafe { scope.as_raw_isolate_ptr() },
         req_wrap_obj: v8::Global::new(scope, req_wrap_obj),
@@ -2012,8 +2048,8 @@ impl LibUvStreamWrap {
         owned_buffers: smallvec::SmallVec::new(),
         // The payload is a fully-owned `Vec<u8>`; nothing to pin.
         retained_backing_stores: smallvec::SmallVec::new(),
-      }),
-    );
+      }))
+      .as_uv_data();
     let req_ptr = Box::into_raw(req);
 
     // SAFETY: req_ptr is a valid uv_write_t and stream is a valid
@@ -2086,8 +2122,11 @@ impl LibUvStreamWrap {
       .js_handle_global(scope)
       .unwrap_or_else(|| v8::Global::new(scope, v8::Object::new(scope)));
     let mut req = Box::new(uv_compat::new_write());
-    req.data = self.handle_data.request_callbacks.borrow_mut().insert(
-      RequestCallbackState::Write(WriteRequestCallbackState {
+    req.data = self
+      .handle_data
+      .request_callbacks
+      .borrow_mut()
+      .insert(RequestCallbackState::Write(WriteRequestCallbackState {
         // SAFETY: scope is a valid PinScope for the current isolate.
         isolate: unsafe { scope.as_raw_isolate_ptr() },
         req_wrap_obj: v8::Global::new(scope, req_wrap_obj),
@@ -2096,8 +2135,8 @@ impl LibUvStreamWrap {
         bytes: total_bytes,
         owned_buffers,
         retained_backing_stores,
-      }),
-    );
+      }))
+      .as_uv_data();
     let req_ptr = Box::into_raw(req);
 
     // Narrow iovec SmallVec to the queue's inline capacity (4). Node

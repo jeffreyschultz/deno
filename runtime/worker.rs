@@ -1498,3 +1498,336 @@ impl ModuleLoader for PlaceholderModuleLoader {
       .get_host_defined_options(scope, name)
   }
 }
+
+/// Keeps the four hand-written extension stacks in sync.
+///
+/// `runtime/snapshot.rs`, `runtime/worker.rs`, `runtime/web_worker.rs`, and
+/// `runtime/snapshot_info.rs` each build an extension list in the same order.
+/// This module contains the parity test:
+///
+/// - It reads each source file and extracts the extension stack that follows
+///   the shared sync comment, then compares the four stacks in order.
+/// - It builds the `snapshot_info` and main-worker stacks for real and
+///   compares the extension names and op names, so an `init()` vs
+///   `lazy_init()` mismatch is caught at compile time or test time.
+/// - Intentional differences are listed below with a comment.
+#[cfg(test)]
+mod extension_parity_tests {
+  use deno_resolver::npm::DenoInNpmPackageChecker;
+  use deno_resolver::npm::NpmResolver;
+  use sys_traits::impls::RealSys;
+
+  use super::common_extensions;
+
+  /// The sync comment at the top of each extension stack. Split across two
+  /// literals so the test source cannot accidentally match it first.
+  const SYNC_MARKER: &str = concat!(
+    "// NOTE(bartlomieju): ordering is important here, ",
+    "keep it in sync with"
+  );
+
+  const SOURCES: &[(&str, &str)] = &[
+    ("runtime/snapshot.rs", include_str!("snapshot.rs")),
+    ("runtime/worker.rs", include_str!("worker.rs")),
+    ("runtime/web_worker.rs", include_str!("web_worker.rs")),
+    ("runtime/snapshot_info.rs", include_str!("snapshot_info.rs")),
+  ];
+
+  /// Extensions that are intentionally disabled in one mode.
+  const INTENTIONALLY_DISABLED: &[(&str, &str)] = &[
+    // The main worker includes the web-worker extension only so its ops are
+    // declared for `99_main.js`; the ops are usable in worker scope only.
+    ("runtime/worker.rs", "ops::web_worker::deno_web_worker"),
+    // Web workers do not expose `localStorage` / `sessionStorage`.
+    ("runtime/web_worker.rs", "deno_webstorage::deno_webstorage"),
+  ];
+
+  /// Extensions whose `enabled` flag differs between the eager snapshot_info
+  /// list (used by tsc/lsp) and the main-worker lazy list.
+  const INTENTIONALLY_DISABLED_IN_WORKER: &[&str] = &[
+    // Disabled in `common_extensions` for the same reason as above.
+    "deno_web_worker",
+  ];
+
+  fn strip_comments(source: &str) -> String {
+    let chars: Vec<char> = source.chars().collect();
+    let mut out = String::with_capacity(source.len());
+    let mut i = 0;
+    while i < chars.len() {
+      let c = chars[i];
+      if c == '"' {
+        out.push(c);
+        i += 1;
+        while i < chars.len() {
+          let ch = chars[i];
+          out.push(ch);
+          i += 1;
+          if ch == '\\' {
+            if i < chars.len() {
+              out.push(chars[i]);
+              i += 1;
+            }
+          } else if ch == '"' {
+            break;
+          }
+        }
+      } else if c == '/' && chars.get(i + 1) == Some(&'/') {
+        while i < chars.len() && chars[i] != '\n' {
+          i += 1;
+        }
+      } else if c == '/' && chars.get(i + 1) == Some(&'*') {
+        i += 2;
+        let mut depth = 1usize;
+        while i < chars.len() && depth > 0 {
+          if chars[i] == '/' && chars.get(i + 1) == Some(&'*') {
+            depth += 1;
+            i += 2;
+          } else if chars[i] == '*' && chars.get(i + 1) == Some(&'/') {
+            depth -= 1;
+            i += 2;
+          } else {
+            i += 1;
+          }
+        }
+      } else {
+        out.push(c);
+        i += 1;
+      }
+    }
+    out
+  }
+
+  /// Read the `vec![...]` that follows the sync comment in `source` and
+  /// return each top-level element as trimmed source text.
+  fn extract_extension_items(file: &str, source: &str) -> Vec<String> {
+    let marker_pos = source
+      .find(SYNC_MARKER)
+      .unwrap_or_else(|| panic!("{file}: sync comment not found"));
+    let cleaned = strip_comments(&source[marker_pos..]);
+    let vec_pos = cleaned
+      .find("vec![")
+      .unwrap_or_else(|| panic!("{file}: vec! not found after sync comment"));
+    let body = &cleaned[vec_pos + "vec![".len()..];
+
+    let mut items = Vec::new();
+    let mut current = String::new();
+    let mut depth = 0i32;
+    let mut angle = 0i32;
+    let mut chars = body.chars().peekable();
+    while let Some(c) = chars.next() {
+      if c == '"' {
+        current.push(c);
+        while let Some(ch) = chars.next() {
+          current.push(ch);
+          if ch == '\\' {
+            if let Some(next) = chars.next() {
+              current.push(next);
+            }
+          } else if ch == '"' {
+            break;
+          }
+        }
+        continue;
+      }
+      match c {
+        '(' | '[' | '{' => {
+          depth += 1;
+          current.push(c);
+        }
+        ')' | ']' | '}' => {
+          if depth == 0 && c == ']' {
+            break;
+          }
+          depth -= 1;
+          current.push(c);
+        }
+        '<' => {
+          angle += 1;
+          current.push(c);
+        }
+        '>' => {
+          if angle > 0 {
+            angle -= 1;
+          }
+          current.push(c);
+        }
+        ',' if depth == 0 && angle == 0 => {
+          let item = current.trim();
+          if !item.is_empty() {
+            items.push(item.to_string());
+          }
+          current.clear();
+        }
+        _ => current.push(c),
+      }
+    }
+    let item = current.trim();
+    if !item.is_empty() {
+      items.push(item.to_string());
+    }
+    items
+  }
+
+  /// Turn `deno_web::deno_web::init(...)` into `deno_web::deno_web` and
+  /// `ops::runtime::deno_runtime::lazy_init()` into
+  /// `ops::runtime::deno_runtime`.
+  fn extension_key(item: &str) -> String {
+    let mut end = item.len();
+    let mut angle = 0i32;
+    for (idx, c) in item.char_indices() {
+      match c {
+        '<' => {
+          if angle == 0 && end == item.len() {
+            end = idx;
+          }
+          angle += 1;
+        }
+        '>' => {
+          if angle > 0 {
+            angle -= 1;
+          }
+        }
+        '(' if angle == 0 => {
+          if end == item.len() {
+            end = idx;
+          }
+          break;
+        }
+        _ => {}
+      }
+    }
+    // Turbofish paths end in `::` before `<...>` (for example
+    // `deno_node::deno_node::lazy_init::<...>()`), so drop a trailing `::`.
+    let path = item[..end].trim().trim_end_matches(':');
+    let mut parts: Vec<&str> = path.split("::").collect();
+    if matches!(
+      parts.last(),
+      Some(&"init") | Some(&"lazy_init") | Some(&"args")
+    ) {
+      parts.pop();
+    }
+    parts.join("::")
+  }
+
+  fn extension_name(key: &str) -> &str {
+    key.rsplit("::").next().unwrap()
+  }
+
+  fn op_names(ext: &deno_core::Extension) -> Vec<&'static str> {
+    let mut names: Vec<&'static str> =
+      ext.ops.iter().map(|op| op.name).collect();
+    names.sort_unstable();
+    names
+  }
+
+  #[test]
+  fn extension_lists_match_across_modes() {
+    let parsed: Vec<(&str, Vec<(String, bool)>)> = SOURCES
+      .iter()
+      .map(|(file, source)| {
+        let items = extract_extension_items(file, source);
+        assert!(!items.is_empty(), "{file}: no extensions parsed");
+        let list = items
+          .into_iter()
+          .map(|item| {
+            let key = extension_key(&item);
+            assert!(
+              !key.is_empty(),
+              "{file}: could not parse extension from {item:?}"
+            );
+            let disabled = item.trim_end().ends_with(".disable()");
+            (key, disabled)
+          })
+          .collect();
+        (*file, list)
+      })
+      .collect();
+
+    let (reference_file, reference_list) = &parsed[0];
+    let reference_keys: Vec<&str> =
+      reference_list.iter().map(|(key, _)| key.as_str()).collect();
+    for (file, list) in &parsed[1..] {
+      let keys: Vec<&str> = list.iter().map(|(key, _)| key.as_str()).collect();
+      assert_eq!(
+        keys, reference_keys,
+        "{file}: extension stack differs from {reference_file}\n  {file}: {keys:?}\n  {reference_file}: {reference_keys:?}"
+      );
+    }
+
+    for (file, list) in &parsed {
+      let mut names: Vec<&str> =
+        list.iter().map(|(key, _)| extension_name(key)).collect();
+      names.sort_unstable();
+      let before = names.len();
+      names.dedup();
+      assert_eq!(names.len(), before, "{file}: duplicate extension in stack");
+    }
+
+    let actual_disabled: Vec<(&str, &str)> = parsed
+      .iter()
+      .flat_map(|(file, list)| {
+        list
+          .iter()
+          .filter(|(_, disabled)| *disabled)
+          .map(move |(key, _)| (*file, key.as_str()))
+      })
+      .collect();
+    assert_eq!(
+      actual_disabled, INTENTIONALLY_DISABLED,
+      "disabled extensions changed; update the allowlist with a comment"
+    );
+  }
+
+  #[test]
+  fn extension_names_and_ops_match_between_snapshot_and_worker() {
+    let eager = crate::snapshot_info::get_extensions_in_snapshot();
+    let lazy = common_extensions::<
+      DenoInNpmPackageChecker,
+      NpmResolver<RealSys>,
+      RealSys,
+    >(true, false);
+
+    // The source lists for these two modes describe the extensions that were
+    // just constructed. A mismatch means the parser or a constructor drifted.
+    for (file, source) in SOURCES {
+      let actual = match *file {
+        "runtime/snapshot_info.rs" => &eager,
+        "runtime/worker.rs" => &lazy,
+        _ => continue,
+      };
+      let keys: Vec<String> = extract_extension_items(file, source)
+        .iter()
+        .map(|item| extension_key(item))
+        .collect();
+      let names: Vec<&str> =
+        keys.iter().map(|key| extension_name(key)).collect();
+      let actual_names: Vec<&str> = actual.iter().map(|ext| ext.name).collect();
+      assert_eq!(
+        actual_names, names,
+        "{file}: constructed extension stack differs from its source list"
+      );
+    }
+
+    assert_eq!(eager.len(), lazy.len());
+    for (eager_ext, lazy_ext) in eager.iter().zip(lazy.iter()) {
+      assert_eq!(
+        eager_ext.name, lazy_ext.name,
+        "extension stacks differ at {} vs {}",
+        eager_ext.name, lazy_ext.name
+      );
+      assert_eq!(
+        op_names(eager_ext),
+        op_names(lazy_ext),
+        "op names differ for extension {}",
+        eager_ext.name
+      );
+      if eager_ext.enabled != lazy_ext.enabled {
+        assert!(
+          INTENTIONALLY_DISABLED_IN_WORKER.contains(&eager_ext.name),
+          "unexpected enabled difference for extension {}",
+          eager_ext.name
+        );
+      }
+    }
+  }
+}

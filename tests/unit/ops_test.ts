@@ -1,9 +1,45 @@
 // Copyright 2018-2026 the Deno authors. MIT license.
 
-const EXPECTED_OP_COUNT = 44;
+// The user-visible op allowlist (`USER_VISIBLE_OPS` in `runtime/js/99_main.js`)
+// exposes only the desktop ops plus the two permission-pledge ops that the
+// recursive-permissions regression specs call from test code.
+const EXPECTED_OP_COUNT = 21;
 // Two fewer than the main scope: the clipboard ops are stripped from workers
-// (see WORKER_EXCLUDED_OPS in 99_main.js).
-const EXPECTED_WORKER_OP_COUNT = 20;
+// (see WORKER_EXCLUDED_OPS in 99_main.js), and the testing extension is not
+// loaded in workers.
+const EXPECTED_WORKER_OP_COUNT = 17;
+
+// Ops that survive bootstrap on the internal `core.ops` object (for built-in
+// modules) but must never appear in user-visible `Deno[Deno.internal].core.ops`.
+const HIDDEN_OPS = [
+  "op_base64_encode_from_buffer",
+  "op_is_cancelled",
+  "op_napi_open",
+  "op_set_exit_code",
+  "op_bench_now",
+  "op_register_bench",
+  "op_dispatch_bench_event",
+  "op_bench_get_origin",
+  "op_lint_report",
+  "op_lint_get_source",
+  "op_lint_create_serialized_ast",
+  "op_jupyter_broadcast",
+  "op_jupyter_input",
+  "op_register_test",
+  "op_register_test_step",
+  "op_register_test_hook",
+  "op_test_event_step_result_ok",
+  "op_test_event_step_result_ignored",
+  "op_test_event_step_result_failed",
+  "op_test_event_step_wait",
+  "op_test_get_origin",
+  "op_test_event_exit",
+  "op_test_isolate_exit",
+  "op_test_snapshot_in_update_mode",
+  "op_test_snapshot_read",
+  "op_test_snapshot_write",
+  "op_test_event_snapshot_summary",
+];
 
 function getExposedOpNames(): string[] {
   // @ts-ignore TS doesn't allow to index with symbol
@@ -24,6 +60,18 @@ Deno.test(function checkExposedOps() {
 
   if (!opNames.includes("op_desktop_verify_ed25519")) {
     throw new Error("Desktop update signature verification op is not exposed");
+  }
+
+  for (const hidden of HIDDEN_OPS) {
+    if (opNames.includes(hidden)) {
+      throw new Error(`${hidden} must not be user-visible`);
+    }
+  }
+
+  // @ts-ignore TS doesn't allow to index with symbol
+  const core = Deno[Deno.internal].core;
+  if (!Object.isFrozen(core.ops)) {
+    throw new Error("User-visible ops object must be frozen");
   }
 });
 Deno.test(function internalCoreOnlyHidesExtensionLoaders() {
@@ -71,5 +119,104 @@ Deno.test(async function workerDoesNotExposeImportedOps() {
     throw new Error(
       `Unexpected worker ops:\n${actualOpNames.join("\n")}`,
     );
+  }
+  for (const hidden of HIDDEN_OPS) {
+    if (actualOpNames.includes(hidden)) {
+      throw new Error(`${hidden} must not be visible in workers`);
+    }
+  }
+});
+
+function stringListFromSource(
+  source: string,
+  name: string,
+): string[] {
+  const pattern = new RegExp(
+    `const ${name} = \\[(.*?)\\n\\];`,
+    "s",
+  );
+  const match = source.match(pattern);
+  if (!match) {
+    throw new Error(`Could not find ${name} in runtime/js/99_main.js`);
+  }
+  const entries: string[] = [];
+  for (const entry of match[1].matchAll(/"([^"]+)"/g)) {
+    entries.push(entry[1]);
+  }
+  return entries;
+}
+
+Deno.test(async function opAllowlistMatchesDeclaredOps() {
+  const repoRoot = new URL("../../", import.meta.url);
+  const mainJs = await Deno.readTextFile(
+    new URL("runtime/js/99_main.js", repoRoot),
+  );
+  const internalOnly = stringListFromSource(mainJs, "INTERNAL_ONLY_OPS");
+  const userVisible = stringListFromSource(mainJs, "USER_VISIBLE_OPS");
+
+  if (internalOnly.length === 0 || userVisible.length === 0) {
+    throw new Error("Op allowlists must not be empty");
+  }
+
+  // Collect declared `#[op2]` functions and extension object types from the
+  // Rust sources so a renamed, removed, or misspelled allowlist entry fails.
+  const declaredOps = new Set<string>();
+  const declaredObjects = new Set<string>();
+  const op2Re =
+    /#\[op2[^\]]*\]\s*(?:#\[[^\]]*\]\s*)*(?:pub(?:\([^)]*\))?\s+)?(?:(?:async|unsafe)\s+)*fn\s+(op_[A-Za-z0-9_]+)/g;
+  const objectsRe = /objects\s*=\s*\[([^\]]*)\]/g;
+  const identRe = /[A-Za-z_][A-Za-z0-9_]*/g;
+
+  async function scanRustFiles(dir: URL) {
+    for await (const entry of Deno.readDir(dir)) {
+      if (entry.name === "target" || entry.name === ".git") continue;
+      const child = new URL(entry.name + (entry.isDirectory ? "/" : ""), dir);
+      if (entry.isDirectory) {
+        await scanRustFiles(child);
+      } else if (entry.name.endsWith(".rs")) {
+        const source = await Deno.readTextFile(child);
+        for (const match of source.matchAll(op2Re)) {
+          declaredOps.add(match[1]);
+        }
+        for (const match of source.matchAll(objectsRe)) {
+          for (const ident of match[1].matchAll(identRe)) {
+            declaredObjects.add(ident[0]);
+          }
+        }
+      }
+    }
+  }
+
+  for (const dir of ["cli", "ext", "libs", "runtime", "tests"]) {
+    await scanRustFiles(new URL(dir + "/", repoRoot));
+  }
+
+  const seen = new Set<string>();
+  const missing: string[] = [];
+  for (const name of [...internalOnly, ...userVisible]) {
+    if (seen.has(name)) {
+      missing.push(`${name} (duplicate)`);
+      continue;
+    }
+    seen.add(name);
+    if (name.startsWith("op_")) {
+      if (!declaredOps.has(name)) missing.push(name);
+    } else if (!declaredObjects.has(name)) {
+      missing.push(name);
+    }
+  }
+
+  if (missing.length > 0) {
+    throw new Error(
+      `Allowlist entries have no declared op or object in Rust sources:\n${
+        missing.join("\n")
+      }`,
+    );
+  }
+
+  for (const name of internalOnly) {
+    if (userVisible.includes(name)) {
+      throw new Error(`${name} is in both op allowlists`);
+    }
   }
 });
