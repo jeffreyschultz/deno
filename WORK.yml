@@ -470,11 +470,12 @@ families:
       - T-0042
       - T-0043
       - T-0044
+      - T-0061
     current_focus: 'Restore trustworthy failure signals and add missing developer commands.'
     risks:
       - 'Every Node compat test is treated as flaky on CI.'
       - 'Test hashing does not cover runner submodule contents.'
-    updated: '2026-12-22'
+    updated: '2026-12-26'
   - id: FAM-011
     name: 'Architecture and code health'
     summary: 'Crate layering, dependency boundaries, factory structure, and giant-file splits.'
@@ -730,6 +731,7 @@ plans:
         task_ids:
           - T-0041
           - T-0042
+          - T-0061
       - id: M-2
         title: 'CI selection and coverage'
         status: pending
@@ -741,6 +743,7 @@ plans:
       - T-0042
       - T-0043
       - T-0044
+      - T-0061
     exit_criteria:
       - 'Node compat tests are not all marked flaky by default.'
       - 'Developer commands exist for integration and WPT runs and are documented.'
@@ -749,7 +752,7 @@ plans:
       - 'CI changes affect every contributor and can slow feedback if done poorly.'
     research_ids:
       - RS-007
-    updated: '2026-12-22'
+    updated: '2026-12-26'
   - id: PLAN-007
     title: 'Architecture and tooling cleanup'
     objective: 'Remove dead flags and tool noise, decouple the parser crate, and break up giant files.'
@@ -4154,6 +4157,76 @@ tasks:
       - date: '2026-12-26'
         event: completed
         note: 'Fixed the clippy and formatting failures, ran the remaining crate, spec, and work tool checks, and confirmed the four specs::install checksum failures are pre-existing.'
+  - id: T-0061
+    title: 'Fix test_util doctest import and test_server feature drift behind checksum spec failures'
+    family: FAM-010
+    plan_ids:
+      - PLAN-006
+    status: done
+    priority: P2
+    size: S
+    difficulty: simple
+    horizon: next
+    owner: 'coding-agent'
+    created: '2026-12-26'
+    updated: '2026-12-26'
+    profile: process
+    summary: 'Fix the test_util assertions doctest import and align test_server feature flags with the workspace build so standalone test_server builds match the npm tarball checksums and JSR manifest hashes expected by spec fixtures.'
+    scope:
+      - tests/util/lib/assertions.rs
+      - tests/util/server/Cargo.toml
+      - WORK.yml
+    deliverables:
+      - 'The test_util doctest imports assert_json_subset from test_util and passes'
+      - 'Standalone test_server builds enable flate2/zlib-ng-compat and serde_json/preserve_order so checksum and manifest hashes match the fixtures'
+      - 'Affected integrity and related spec suites pass'
+    acceptance_criteria:
+      - id: AC-1
+        criterion: 'The test_util doctest imports the helper from the correct crate and passes.'
+        status: met
+        evidence: 'Changed tests/util/lib/assertions.rs to use test_util::assertions::assert_json_subset; cargo test -p test_util passed 25 unit tests and the doctest.'
+      - id: AC-2
+        criterion: 'The test_server checksum failures are fixed at their cause without changing valid fixtures.'
+        status: met
+        evidence: 'Verified the combined deno and test_server build used by ./x setup and CI produces the existing fixture values (add@1.0.0 sha512-uvNpnVPU... and multiple-exports 0.7.0 manifest hash efe9748a...). A standalone test_server build lacked the workspace-unified features and produced different gzip bytes and JSON key order. Pinned flate2/zlib-ng-compat and serde_json/preserve_order in tests/util/server/Cargo.toml; standalone and combined builds now emit the fixture-matching values.'
+      - id: AC-3
+        criterion: 'Spec suites affected by the checksum fixtures pass.'
+        status: met
+        evidence: 'specs::install 134 passed; specs::lockfile 51 passed; specs::outdated 48 passed; specs::pm 23 passed; specs::npm 321 passed with only playwright_compat failing because the host lacks libglib-2.0.so.0; targeted run, bundle, and compile specs passed.'
+    verification:
+      - check: 'Run test_util unit tests and doctests'
+        command: 'cargo test -p test_util -j 1'
+        expected: 'All unit tests and doctests pass'
+        status: passed
+        result: '25 unit tests passed; doctests 1 passed, 0 failed, 1 ignored (tests/util/lib/assertions.rs line 120 passed).'
+      - check: 'Check test_server feature alignment'
+        command: 'cargo tree -e features -p test_server -i flate2 && cargo tree -e features -p test_server -i serde_json && cargo check -p test_server'
+        expected: 'zlib-ng-compat and preserve_order are active and test_server checks cleanly'
+        status: passed
+        result: 'cargo tree shows flate2 feature zlib-ng-compat and serde_json feature preserve_order for test_server alone; cargo check -p test_server finished exit 0. Querying the standalone-built test_server returned add@1.0.0 integrity sha512-uvNpnVPU/CC2Do/LNF3TkhoLGLLKC6jFDPiSnojuZCEwmoXJjS2+Sn+LYk7eUix4vsMKA9ctxaMhcfb6pdHQTQ== and multiple-exports 0.7.0 manifest hash efe9748a0c0939c7ac245fee04acc0c42bd7a61874ff71a360c4543e4f5f6b36, matching the existing fixtures.'
+      - check: 'Run affected spec suites'
+        command: './target/debug/deps/specs-024098d4f377965b <filters for install, lockfile, outdated, pm, npm, and targeted run/bundle/compile specs>'
+        expected: 'All checksum-related specs pass'
+        status: passed
+        result: 'specs::install 134 passed; specs::lockfile 51 passed; specs::outdated 48 passed; specs::pm 23 passed; specs::npm 321 passed, 1 failed of 322 (playwright_compat fails to launch Chromium because libglib-2.0.so.0 is missing on the host); run dynamic_import_dep_written_runtime_with_npm 1, lazy_dynamic_imports 4, package_json::with_deno_json 1; bundle workspace_registry 1; compile npmrc_byonm 1; compile npmrc_auto_install 1; npm::min_dep_age_full_packument_not_found 1 all passed.'
+      - check: 'Check formatting and validate the work tracker'
+        command: 'deno run -A tools/format.js --check && deno run -A tools/work.ts snapshots --write && deno run -A tools/work.ts validate'
+        expected: 'Formatting check and validation pass'
+        status: passed
+        result: 'tools/format.js --check exited 0; snapshots refreshed with --write; deno run -A tools/work.ts validate printed WORK.yml is valid.'
+    history:
+      - date: '2026-12-26'
+        event: created
+        note: 'Requested fixes for the test_util doctest import and the npm integrity fixtures reported as stale.'
+      - date: '2026-12-26'
+        event: planned
+        note: 'Audited npm and JSR checksum fixtures against test_server metadata and traced the mismatch to standalone test_server builds missing workspace-unified features.'
+      - date: '2026-12-26'
+        event: started
+        note: 'Fixed the doctest import, pinned test_server features, and began the affected spec suites.'
+      - date: '2026-12-26'
+        event: completed
+        note: 'Doctest passes; standalone and combined test_server builds match the existing fixture checksums and JSR manifest hashes; affected integrity and related specs pass except environment-limited playwright_compat.'
 research:
   - id: RS-001
     title: 'Baseline repository review'
@@ -5640,6 +5713,7 @@ discovery:
         - T-0054
         - T-0055
         - T-0060
+        - T-0061
     - id: completed
       name: 'Archive of completed work'
       question: 'Which work is archived as completed, cancelled, or superseded?'
@@ -6056,3 +6130,19 @@ work_log:
     refs:
       - T-0060
       - T-0008
+  - id: LOG-021
+    date: '2026-12-26'
+    actor: 'coding-agent'
+    action: 'task_completed'
+    summary: >-
+      Completed T-0061. Fixed the test_util assertions doctest import and traced
+      the npm and JSR checksum spec failures to standalone test_server builds
+      missing the workspace-unified flate2/zlib-ng-compat and
+      serde_json/preserve_order features. Pinned both features in
+      tests/util/server/Cargo.toml so standalone and combined builds match the
+      existing fixture checksums. test_util tests and doctests and the affected
+      install, lockfile, outdated, pm, npm, run, bundle, and compile specs pass,
+      except npm::playwright_compat which needs libglib-2.0.so.0 on the host.
+    refs:
+      - T-0061
+      - T-0060
