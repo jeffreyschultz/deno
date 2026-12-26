@@ -832,6 +832,94 @@ mod tests {
     assert!(result.is_none());
   }
 
+  // --- pure helpers ---
+
+  #[test]
+  fn strip_comments_removes_line_and_block_comments() {
+    assert_eq!(
+      strip_comments("// ssr: false\nconst ssr = true;"),
+      "\nconst ssr = true;"
+    );
+    assert_eq!(strip_comments("a // tail\nb"), "a \nb");
+    assert_eq!(
+      strip_comments("a /* ssr: false */ b"),
+      "a  b",
+      "block comments must not leave ssr: false behind"
+    );
+    // A block comment spanning lines keeps no content either.
+    assert_eq!(strip_comments("a /* x\ny */ b"), "a  b");
+    // Plain code is untouched.
+    assert_eq!(strip_comments("const x = 1;"), "const x = 1;");
+  }
+
+  #[test]
+  fn task_commands_use_current_deno_executable() {
+    let build = deno_task_build();
+    assert_eq!(build[1..], ["task", "build"]);
+    assert_eq!(build.len(), 3);
+    let dev = deno_task_dev();
+    assert_eq!(dev[1..], ["task", "dev"]);
+    assert_eq!(dev.len(), 3);
+  }
+
+  #[test]
+  fn read_package_deps_splits_dependencies() {
+    let dir = setup_dir();
+    fs::write(
+      dir.path().join("package.json"),
+      r#"{
+        "dependencies": { "react": "^19.0.0" },
+        "devDependencies": { "vite": "^6.0.0" }
+      }"#,
+    )
+    .unwrap();
+    let deps = read_package_deps(dir.path()).unwrap();
+    assert!(deps.has("react"));
+    assert!(!deps.has("vite"));
+    assert!(deps.has_dev("vite"));
+    assert!(!deps.has_dev("react"));
+
+    // Missing or unparseable package.json means no dependency evidence.
+    let empty = setup_dir();
+    assert!(read_package_deps(empty.path()).is_none());
+    let bad = setup_dir();
+    fs::write(bad.path().join("package.json"), "not json").unwrap();
+    assert!(read_package_deps(bad.path()).is_none());
+  }
+
+  #[test]
+  fn detect_package_version_reads_major_number() {
+    let dir = setup_dir();
+    fs::write(
+      dir.path().join("package.json"),
+      r#"{
+        "dependencies": { "next": "^16.1.6" },
+        "devDependencies": { "vite": "~6.0.0" }
+      }"#,
+    )
+    .unwrap();
+    assert_eq!(detect_package_version(dir.path(), "next"), Some(16));
+    assert_eq!(detect_package_version(dir.path(), "vite"), Some(6));
+    assert_eq!(detect_package_version(dir.path(), "missing"), None);
+  }
+
+  #[test]
+  fn read_config_text_uses_first_supported_extension() {
+    let dir = setup_dir();
+    assert!(!has_config_file(dir.path(), "vite.config"));
+    assert_eq!(read_config_text(dir.path(), "vite.config"), "");
+    fs::write(
+      dir.path().join("vite.config.mts"),
+      "export default { define: { ssr: false } };",
+    )
+    .unwrap();
+    assert!(has_config_file(dir.path(), "vite.config"));
+    assert_eq!(
+      read_config_text(dir.path(), "vite.config"),
+      "export default { define: { ssr: false } };"
+    );
+  }
+
   // --- Config-file based detection ---
 
   #[test]

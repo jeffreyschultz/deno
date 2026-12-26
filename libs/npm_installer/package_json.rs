@@ -248,18 +248,31 @@ impl NpmInstallDepsProvider {
 
       if let Some(pkg_json) = &folder.pkg_json {
         let deps = pkg_json.resolve_local_package_json_deps();
-        let mut pkg_pkgs = Vec::with_capacity(
-          deps.dependencies.len() + deps.dev_dependencies.len(),
-        );
         let empty = Default::default();
         let dev_deps = if production {
           &empty
         } else {
           &deps.dev_dependencies
         };
-        let mut workspace_pkg_deps =
-          Vec::with_capacity(deps.dependencies.len() + dev_deps.len());
-        for (alias, dep) in deps.dependencies.iter().chain(dev_deps.iter()) {
+        let mut pkg_pkgs = Vec::with_capacity(
+          deps.dependencies.len()
+            + deps.optional_dependencies.len()
+            + dev_deps.len(),
+        );
+        let mut workspace_pkg_deps = Vec::with_capacity(
+          deps.dependencies.len()
+            + deps.optional_dependencies.len()
+            + dev_deps.len(),
+        );
+        // `optionalDependencies` are installed like regular dependencies (npm
+        // still installs them in production mode); only `devDependencies` are
+        // skipped when `production` is set.
+        for (alias, dep) in deps
+          .dependencies
+          .iter()
+          .chain(deps.optional_dependencies.iter())
+          .chain(dev_deps.iter())
+        {
           let dep = match dep {
             Ok(dep) => dep,
             Err(err) => {
