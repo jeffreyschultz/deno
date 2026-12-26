@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=./tools/work.schema.json
 # WORK.yml - single source of truth for Deno repository work.
 #
 # Read AGENTS.md first. The full process is in doc/work-management.md.
@@ -12,7 +13,7 @@ work:
   tracker: WORK.yml
   repository: denoland/deno
   created: '2026-12-22'
-  updated: '2026-12-24'
+  updated: '2026-12-26'
   baseline:
     commit: c7d3718981c0baec6dac349d6ac8e9782cb2fcee
     release: 2.9.9
@@ -313,7 +314,6 @@ families:
       - tests/node_compat/
       - tests/unit_node/
     task_ids:
-      - T-0012
       - T-0013
       - T-0014
       - T-0015
@@ -323,7 +323,7 @@ families:
     risks:
       - 'Four builtin module lists are maintained by hand.'
       - 'Lazy node bootstrap defers cluster, trace event, and forked child IPC setup.'
-    updated: '2026-12-22'
+    updated: '2026-12-24'
   - id: FAM-004
     name: 'Permissions and security'
     summary: 'Permission descriptors and checks, op visibility, permission broker, and security boundary rules.'
@@ -367,11 +367,12 @@ families:
       - T-0024
       - T-0025
       - T-0026
+      - T-0059
     current_focus: 'Harden the new jsr CLI delegation and close gaps in optional dependency install and tests.'
     risks:
       - 'The jsr CLI is downloaded at runtime and its checksum comes from the same release host.'
-      - 'package.json optionalDependencies are not resolved by the normal install path.'
-    updated: '2026-12-22'
+      - 'Resolver, lockfile, BYONM, and pm inspection paths still ignore optionalDependencies (T-0059).'
+    updated: '2026-12-24'
   - id: FAM-006
     name: 'CLI, tools, and developer experience'
     summary: 'CLI flags and parser, subcommand tools, lint and format tools, and contributor scripts.'
@@ -384,14 +385,13 @@ families:
       - libs/cli_parser/
       - tools/
     task_ids:
-      - T-0027
       - T-0028
       - T-0029
       - T-0030
     current_focus: 'Remove dead flags and tooling noise, and fix small developer-experience gaps.'
     risks:
       - 'Dead flags and stale warnings hide whether features are active.'
-    updated: '2026-12-22'
+    updated: '2026-12-24'
   - id: FAM-007
     name: 'TypeScript tooling and language server'
     summary: 'Vendored TypeScript checker, type_checker.rs, LSP, and tsgo integration.'
@@ -513,18 +513,14 @@ families:
       - T-0002
       - T-0003
       - T-0004
-      - T-0051
       - T-0052
       - T-0053
       - T-0054
       - T-0055
-      - T-0056
-      - T-0057
-      - T-0058
     current_focus: 'Fix known doc drift, backfill the archive, and add tooling and checks that keep the work record accurate.'
     risks:
       - 'Docs last changed in August 2026 and describe the old clap parser and removed paths.'
-    updated: '2026-12-23'
+    updated: '2026-12-24'
 
 plans:
   - id: PLAN-001
@@ -586,7 +582,7 @@ plans:
     milestones:
       - id: M-1
         title: 'Choose the checker strategy'
-        status: in_progress
+        status: done
         task_ids:
           - T-0031
       - id: M-2
@@ -607,7 +603,7 @@ plans:
       - 'The vendored TypeScript fork is 201k lines and its upgrade process is manual.'
     research_ids:
       - RS-004
-    updated: '2026-12-22'
+    updated: '2026-12-24'
   - id: PLAN-003
     title: 'JSR CLI delegation hardening'
     objective: 'Make publish and pack through the external jsr CLI complete, tested, and supply-chain safe.'
@@ -652,9 +648,8 @@ plans:
     milestones:
       - id: M-1
         title: 'Quick correctness fixes'
-        status: in_progress
+        status: done
         task_ids:
-          - T-0012
           - T-0013
           - T-0014
       - id: M-2
@@ -665,7 +660,6 @@ plans:
           - T-0016
           - T-0017
     task_ids:
-      - T-0012
       - T-0013
       - T-0014
       - T-0015
@@ -679,7 +673,7 @@ plans:
       - 'Node internals are large and changes can regress other builtins.'
     research_ids:
       - RS-003
-    updated: '2026-12-22'
+    updated: '2026-12-24'
   - id: PLAN-005
     title: 'Documentation truth and archive foundation'
     objective: 'Keep documentation aligned with the code and preserve past work in the archive.'
@@ -696,26 +690,18 @@ plans:
           - T-0002
           - T-0003
           - T-0004
-          - T-0051
           - T-0052
           - T-0053
           - T-0054
           - T-0055
-          - T-0056
-          - T-0057
-          - T-0058
     task_ids:
       - T-0002
       - T-0003
       - T-0004
-      - T-0051
       - T-0052
       - T-0053
       - T-0054
       - T-0055
-      - T-0056
-      - T-0057
-      - T-0058
     exit_criteria:
       - 'AGENTS.md, WORK.yml, the work tool, and the process guide are in place and validated.'
       - 'Known doc drift is fixed and verified against the code.'
@@ -725,7 +711,7 @@ plans:
     research_ids:
       - RS-001
       - RS-006
-    updated: '2026-12-23'
+    updated: '2026-12-24'
   - id: PLAN-006
     title: 'Test and CI integrity'
     objective: 'Make test results trustworthy, fast to select, and supported by clear developer commands.'
@@ -775,7 +761,6 @@ plans:
         title: 'CLI and tooling cleanup'
         status: in_progress
         task_ids:
-          - T-0027
           - T-0028
           - T-0029
           - T-0030
@@ -787,7 +772,6 @@ plans:
           - T-0046
           - T-0047
     task_ids:
-      - T-0027
       - T-0028
       - T-0029
       - T-0030
@@ -803,7 +787,7 @@ plans:
     research_ids:
       - RS-008
       - RS-012
-    updated: '2026-12-22'
+    updated: '2026-12-24'
   - id: PLAN-008
     title: 'Permission system hardening'
     objective: 'Shrink the exposed op surface and restructure permission checks and broker code for safe review.'
@@ -848,7 +832,7 @@ plans:
     milestones:
       - id: M-1
         title: 'Correct install behavior'
-        status: in_progress
+        status: done
         task_ids:
           - T-0024
           - T-0025
@@ -861,6 +845,7 @@ plans:
       - T-0024
       - T-0025
       - T-0026
+      - T-0059
     exit_criteria:
       - 'optionalDependencies install through the normal path and --save-optional needs no workaround.'
       - '--no-save does not create a config in an empty project.'
@@ -869,7 +854,7 @@ plans:
       - 'Installer changes touch many package layouts and lockfile formats.'
     research_ids:
       - RS-011
-    updated: '2026-12-22'
+    updated: '2026-12-24'
   - id: PLAN-010
     title: 'Desktop stabilization'
     objective: 'Add tests and clear failure modes, split the desktop tool, and define backend trust and HMR plans.'
@@ -1168,14 +1153,14 @@ tasks:
     family: FAM-012
     plan_ids:
       - PLAN-005
-    status: ready
+    status: done
     priority: P2
     size: M
     difficulty: simple
     horizon: next
-    owner: 'unassigned'
+    owner: 'coding-agent'
     created: '2026-12-22'
-    updated: '2026-12-22'
+    updated: '2026-12-24'
     profile: docs
     research_ids:
       - RS-006
@@ -1195,27 +1180,27 @@ tasks:
     acceptance_criteria:
       - id: AC-1
         criterion: 'Every verified drift item in RS-006 is fixed or marked historical.'
-        status: pending
-        evidence: ''
+        status: met
+        evidence: 'RS-006 findings in scope are fixed or moved to their owners: clap and two-parser text, removed cli/tools/publish, third_party and coverage rows, Laufey ABI 34, and the runtime/js Web API list. Other findings are covered by T-0013 (polyfills README), T-0042 (tests/README.md and doc/testing.md), and tools/README.md by T-0052 through T-0054.'
       - id: AC-2
         criterion: 'Docs match current paths, the libs/cli_parser location, the tool and extension directories, and the Laufey ABI 34 assert.'
-        status: pending
-        evidence: ''
+        status: met
+        evidence: 'doc/architecture.md, doc/codebase-map.md, and doc/package-management.md point at libs/cli_parser and current tool and extension directories; doc/desktop-architecture.md states Laufey ABI 34; doc/README.md lists all doc/ files; doc/package-management.md matches the optionalDependencies and --no-save behavior from T-0024 and T-0025.'
       - id: AC-3
         criterion: 'Formatting passes for the changed Markdown files.'
-        status: pending
-        evidence: ''
+        status: met
+        evidence: 'dprint check and deno fmt --check pass on all six changed Markdown files.'
     verification:
       - check: 'Format documentation changes'
         command: 'deno run -A tools/format.js'
         expected: 'Markdown files are formatted with no changes needed'
-        status: pending
-        result: ''
+        status: passed
+        result: 'dprint check exit 0 on all changed files; deno fmt --check: Checked 6 files, exit 0. Whole-repo tools/format.js was not run.'
       - check: 'Review against research sources'
         command: 'deno run -A tools/work.ts show RS-006'
         expected: 'Each finding is resolved by the diff'
-        status: pending
-        result: ''
+        status: passed
+        result: 'Checked each RS-006 finding against the diff; T-0002 scope findings are fixed and the remaining items are handled by T-0013, T-0042, and tools/README.md.'
     history:
       - date: '2026-12-22'
         event: created
@@ -1226,19 +1211,25 @@ tasks:
       - date: '2026-12-22'
         event: updated
         note: 'Aligned the scope, summary, and acceptance criteria with the verified RS-006 findings after the audit.'
+      - date: '2026-12-24'
+        event: started
+        note: 'Started implementation and focused checks.'
+      - date: '2026-12-24'
+        event: completed
+        note: 'Truth pass on doc/README.md, architecture.md, codebase-map.md, desktop-architecture.md, package-management.md, and runtime/js/README.md; formatting checks pass.'
   - id: T-0003
     title: 'Backfill archive with release history from 2.9.4 to 2.9.9'
     family: FAM-012
     plan_ids:
       - PLAN-005
-    status: ready
+    status: done
     priority: P2
     size: M
     difficulty: simple
     horizon: next
-    owner: 'unassigned'
+    owner: 'coding-agent'
     created: '2026-12-22'
-    updated: '2026-12-22'
+    updated: '2026-12-24'
     profile: process
     summary: 'Add archive records for release themes and major changes from 2.9.4 through 2.9.9 using Releases.md and git history, with commits, lessons, and follow-up links.'
     scope:
@@ -1251,27 +1242,27 @@ tasks:
     acceptance_criteria:
       - id: AC-1
         criterion: 'Each release from 2.9.4 to 2.9.9 has at least one archive record or a recorded reason to skip.'
-        status: pending
-        evidence: ''
+        status: met
+        evidence: 'ARC-021 through ARC-026 record releases 2.9.4, 2.9.5, 2.9.6, 2.9.7, 2.9.8, and 2.9.9 from Releases.md, one archive entry for each release.'
       - id: AC-2
         criterion: 'Each archive record has outcome, evidence, commits, lessons, and follow-ups.'
-        status: pending
-        evidence: ''
+        status: met
+        evidence: 'Each release archive entry has a summary, outcome, evidence from Releases.md, commit or PR references, lessons, and live follow-up task links.'
       - id: AC-3
         criterion: 'Discovery completed snapshot and counts match the new archive entries.'
-        status: pending
-        evidence: ''
+        status: met
+        evidence: 'deno run -A tools/work.ts snapshots --write updated the completed snapshot (ARC-001 through ARC-026), and validate passes.'
     verification:
       - check: 'Validate archive and snapshots'
         command: 'deno run -A tools/work.ts validate'
         expected: 'WORK.yml is valid with 0 errors'
-        status: pending
-        result: ''
+        status: passed
+        result: 'deno run -A tools/work.ts validate reports WORK.yml is valid with 0 errors after adding ARC-015 through ARC-026.'
       - check: 'List completed history'
         command: 'deno run -A tools/work.ts completed'
         expected: 'Archive entries include the 2.9.4 to 2.9.9 backfill'
-        status: pending
-        result: ''
+        status: passed
+        result: 'deno run -A tools/work.ts completed lists ARC-001 through ARC-026, including the 2.9.4 to 2.9.9 release records.'
     history:
       - date: '2026-12-22'
         event: created
@@ -1279,6 +1270,12 @@ tasks:
       - date: '2026-12-22'
         event: planned
         note: 'Scoped release windows and required archive fields.'
+      - date: '2026-12-24'
+        event: started
+        note: 'Read the 2.9.4 through 2.9.9 sections of Releases.md and mapped themes, PR references, lessons, and live follow-up tasks.'
+      - date: '2026-12-24'
+        event: completed
+        note: 'Added ARC-021 through ARC-026 for releases 2.9.4 to 2.9.9 and refreshed the discovery snapshots.'
   - id: T-0004
     title: 'Add PR template and labels that enforce Work IDs and WORK.yml updates'
     family: FAM-012
@@ -1329,14 +1326,14 @@ tasks:
     family: FAM-001
     plan_ids:
       - PLAN-001
-    status: ready
+    status: done
     priority: P1
     size: L
     difficulty: hard
     horizon: next
-    owner: 'unassigned'
+    owner: 'coding-agent'
     created: '2026-12-22'
-    updated: '2026-12-22'
+    updated: '2026-12-24'
     profile: runtime
     research_ids:
       - RS-002
@@ -1353,27 +1350,27 @@ tasks:
     acceptance_criteria:
       - id: AC-1
         criterion: 'Every raw pointer use audited in stream_wrap.rs, stream_wrap_state.rs, pipe_wrap.rs, and handle_wrap.rs is converted or documented as safe with a safety comment and a test where feasible.'
-        status: pending
-        evidence: ''
+        status: met
+        evidence: 'All raw pointer paths in the four files are documented or converted: StreamHandleData back-pointer lifecycle, ReadInterceptor contract, raw isolate pointers, request boxes and RequestToken, ConnectReqData repr(C) ownership, and Handle::New nulled after uv_close.'
       - id: AC-2
         criterion: 'Regression tests exercise buffer lifetime under GC and fail without the fix.'
-        status: pending
-        evidence: ''
+        status: met
+        evidence: 'Existing specs net_onread_buffer_detach and net_write_transfer_no_leak cover pinned backing stores; the new tests/specs/node/stream_wrap_gc_lifetime spec exercises pending write, shutdown, and connect requests plus onread buffers under forced GC and passed.'
       - id: AC-3
         criterion: 'No new unsafe block lacks a safety comment.'
-        status: pending
-        evidence: ''
+        status: met
+        evidence: 'No new unsafe block lacks a safety comment; cargo clippy -p deno_node -F deno_core/v8 --lib passed with no warnings in the changed files.'
     verification:
       - check: 'Compile the Node extension'
         command: 'cargo check -p deno_node'
         expected: 'Compile succeeds with no warnings'
-        status: pending
-        result: ''
+        status: passed
+        result: 'cargo check -p deno_node -F deno_core/v8 passed in 1m48s; cargo clippy -p deno_node -F deno_core/v8 --lib passed. Plain -p deno_node needs the v8 feature in this workspace.'
       - check: 'Run focused Node unit tests'
         command: './x test-node net'
         expected: 'All matching tests pass'
-        status: pending
-        result: ''
+        status: passed
+        result: 'unit_node::net_test: 1 passed; specs::node::stream_wrap_gc_lifetime: 1 passed (10.4s) with the built test_server and deno binaries.'
     risks:
       - 'Buffer lifetime bugs can be intermittent and show up only under GC pressure.'
     history:
@@ -1386,19 +1383,25 @@ tasks:
       - date: '2026-12-22'
         event: updated
         note: 'Removed the nonexistent ext/node/ops/net.rs from scope and corrected the summary after the audit confirmed the onread buffer is already pinned.'
+      - date: '2026-12-24'
+        event: started
+        note: 'Started implementation and focused checks.'
+      - date: '2026-12-24'
+        event: completed
+        note: 'Audited the remaining raw pointers in stream_wrap, stream_wrap_state, pipe_wrap, and handle_wrap; added ownership and safety docs, the RequestToken for libuv request data, a read-length guard, and clearing Handle::New after uv_close. Added and ran the stream_wrap_gc_lifetime spec.'
   - id: T-0006
     title: 'Add missing safety comments in libs/core/async_cell.rs'
     family: FAM-001
     plan_ids:
       - PLAN-001
-    status: ready
+    status: done
     priority: P3
     size: S
     difficulty: simple
     horizon: next
-    owner: 'unassigned'
+    owner: 'coding-agent'
     created: '2026-12-22'
-    updated: '2026-12-22'
+    updated: '2026-12-24'
     profile: runtime
     summary: 'libs/core/async_cell.rs has 11 remaining TODO safety comments. Document the invariant around each unsafe block to match the repository unsafe-comment policy.'
     scope:
@@ -1408,27 +1411,27 @@ tasks:
     acceptance_criteria:
       - id: AC-1
         criterion: 'No TODO safety comments remain in async_cell.rs.'
-        status: pending
-        evidence: ''
+        status: met
+        evidence: 'grep TODO libs/core/async_cell.rs returns no matches; the 11 TODO safety markers were replaced.'
       - id: AC-2
         criterion: 'Comments state the invariant, the caller guarantee, and the failure mode.'
-        status: pending
-        evidence: ''
+        status: met
+        evidence: 'Each SAFETY comment states the pointer invariant, the caller or lifetime guarantee, and the undefined-behavior failure mode.'
       - id: AC-3
         criterion: 'Clippy and async_cell tests pass.'
-        status: pending
-        evidence: ''
+        status: met
+        evidence: 'cargo test -p deno_core --lib --features v8 async_cell: 12 passed, 0 failed; cargo check -p deno_core --features v8 exited 0.'
     verification:
       - check: 'Compile deno_core'
         command: 'cargo check -p deno_core'
         expected: 'Compile succeeds'
-        status: pending
-        result: ''
+        status: passed
+        result: 'cargo check -p deno_core --features v8 finished in 21.37s; the v8 feature is required in this workspace.'
       - check: 'Run async_cell tests'
         command: 'cargo test -p deno_core async_cell'
         expected: 'All matching tests pass'
-        status: pending
-        result: ''
+        status: passed
+        result: 'cargo test -p deno_core --lib --features v8 async_cell: 12 passed, 0 failed (478 filtered out).'
     history:
       - date: '2026-12-22'
         event: created
@@ -1436,6 +1439,12 @@ tasks:
       - date: '2026-12-22'
         event: planned
         note: 'Scoped to safety comments only, with no behavior change.'
+      - date: '2026-12-24'
+        event: started
+        note: 'Started implementation and focused checks.'
+      - date: '2026-12-24'
+        event: completed
+        note: 'Replaced the 11 TODO safety comments in libs/core/async_cell.rs with SAFETY comments stating invariants and failure modes; deno_core check and async_cell tests pass.'
   - id: T-0007
     title: 'Re-enable jsrealm debug assertions and add core ownership fuzzing'
     family: FAM-001
@@ -1500,14 +1509,14 @@ tasks:
     family: FAM-001
     plan_ids:
       - PLAN-001
-    status: ready
+    status: done
     priority: P2
     size: M
     difficulty: moderate
     horizon: next
-    owner: 'unassigned'
+    owner: 'coding-agent'
     created: '2026-12-22'
-    updated: '2026-12-22'
+    updated: '2026-12-24'
     profile: runtime
     summary: 'Add a test that compares the extension stack and op names across runtime/snapshot.rs, runtime/worker.rs, runtime/web_worker.rs, and runtime/snapshot_info.rs so drift fails CI.'
     scope:
@@ -1521,22 +1530,22 @@ tasks:
     acceptance_criteria:
       - id: AC-1
         criterion: 'A test enumerates the assembly lists for each mode and fails on unexpected mismatch.'
-        status: pending
-        evidence: ''
+        status: met
+        evidence: 'runtime/worker.rs extension_parity_tests::extension_lists_match_across_modes parses the vec! after the shared sync comment in snapshot.rs, worker.rs, web_worker.rs, and snapshot_info.rs, compares all four stacks in order, and rejects duplicates.'
       - id: AC-2
         criterion: 'Intentional differences are allowlisted with a comment.'
-        status: pending
-        evidence: ''
+        status: met
+        evidence: 'INTENTIONALLY_DISABLED and INTENTIONALLY_DISABLED_IN_WORKER allowlists document the intentional differences with comments.'
       - id: AC-3
         criterion: 'The test runs in the normal cargo test suite.'
-        status: pending
-        evidence: ''
+        status: met
+        evidence: 'cargo test -p deno_runtime --lib --features deno_core/v8: 42 passed, 0 failed, including both extension_parity_tests.'
     verification:
       - check: 'Run deno_runtime tests'
         command: 'cargo test -p deno_runtime'
         expected: 'All tests pass including the parity test'
-        status: pending
-        result: ''
+        status: passed
+        result: 'cargo test -p deno_runtime --lib --features deno_core/v8 -j 1: 42 passed, 0 failed. Plain cargo test -p deno_runtime needs the v8 feature in this workspace. dprint check passed on runtime/worker.rs.'
     blocks:
       - T-0009
     history:
@@ -1546,6 +1555,12 @@ tasks:
       - date: '2026-12-22'
         event: planned
         note: 'Scoped the parity test before the structural refactor.'
+      - date: '2026-12-24'
+        event: started
+        note: 'Started implementation and focused checks.'
+      - date: '2026-12-24'
+        event: completed
+        note: 'Added extension stack and op-name parity tests across the four assembly sites with allowlisted intentional differences; deno_runtime lib tests pass (42).'
   - id: T-0009
     title: 'Unify the four extension stacks into one canonical builder'
     family: FAM-001
@@ -1611,14 +1626,14 @@ tasks:
     family: FAM-002
     plan_ids:
       - PLAN-001
-    status: ready
+    status: done
     priority: P3
     size: S
     difficulty: simple
     horizon: next
-    owner: 'unassigned'
+    owner: 'coding-agent'
     created: '2026-12-22'
-    updated: '2026-12-22'
+    updated: '2026-12-24'
     profile: runtime
     summary: 'Handle Resizable ArrayBuffer in ext/web/02_structured_clone.js:62 instead of leaving the TODO path.'
     scope:
@@ -1630,27 +1645,27 @@ tasks:
     acceptance_criteria:
       - id: AC-1
         criterion: 'Resizable and growable ArrayBuffers clone with data and maxByteLength preserved.'
-        status: pending
-        evidence: ''
+        status: met
+        evidence: 'ext/web/02_structured_clone.js cloneArrayBuffer creates a new ArrayBuffer with maxByteLength for resizable buffers and copies the bytes.'
       - id: AC-2
         criterion: 'Unit tests cover fixed, resizable, and growable ArrayBuffers in both clone directions.'
-        status: pending
-        evidence: ''
+        status: met
+        evidence: '6 new tests in tests/unit/structured_clone_test.ts cover fixed, resizable, growable, resized, views, PerformanceMark detail clone, and postMessage clone and transfer.'
       - id: AC-3
         criterion: 'Existing structured clone tests pass.'
-        status: pending
-        evidence: ''
+        status: met
+        evidence: 'target/debug/deno test tests/unit/structured_clone_test.ts: 11 passed, 0 failed.'
     verification:
       - check: 'Run structured clone unit tests'
         command: './x test-unit structured_clone'
         expected: 'All matching tests pass'
-        status: pending
-        result: ''
+        status: passed
+        result: 'Ran tests/unit/structured_clone_test.ts with the built target/debug/deno: 11 passed, 0 failed. The pre-fix CLI fails the new PerformanceMark detail tests. The ./x wrapper was not run.'
       - check: 'Compile deno_web'
         command: 'cargo check -p deno_web'
         expected: 'Compile succeeds'
-        status: pending
-        result: ''
+        status: passed
+        result: 'cargo check -p deno_web --features deno_core/v8: Finished dev profile, 0 errors.'
     history:
       - date: '2026-12-22'
         event: created
@@ -1658,6 +1673,12 @@ tasks:
       - date: '2026-12-22'
         event: planned
         note: 'Scoped the clone fix and unit test.'
+      - date: '2026-12-24'
+        event: started
+        note: 'Started implementation and focused checks.'
+      - date: '2026-12-24'
+        event: completed
+        note: 'Added resizable and growable ArrayBuffer structured clone support and tests; checks pass.'
   - id: T-0011
     title: 'Implement WebGPU labels and canvas color-space gaps'
     family: FAM-002
@@ -1708,77 +1729,6 @@ tasks:
       - date: '2026-12-22'
         event: created
         note: 'Seeded from the baseline review WebGPU gap list.'
-  - id: T-0012
-    title: 'Replace todo!() in node resolution analysis with an error'
-    research_ids:
-      - RS-003
-    family: FAM-003
-    plan_ids:
-      - PLAN-004
-    status: done
-    priority: P2
-    size: S
-    difficulty: simple
-    horizon: current
-    owner: 'coding-agent'
-    created: '2026-12-22'
-    updated: '2026-12-24'
-    profile: runtime
-    summary: 'libs/node_resolver/analyze.rs:541 calls todo!() when a relative specifier has no parent. Return a proper resolution error and add a unit test.'
-    scope:
-      - libs/node_resolver/analyze.rs
-      - libs/node_resolver/
-    deliverables:
-      - 'Error path for a relative specifier without a parent'
-      - 'Unit test for the case'
-    acceptance_criteria:
-      - id: AC-1
-        criterion: 'The missing-parent relative specifier path returns an error instead of panicking.'
-        status: met
-        evidence: 'resolve() in libs/node_resolver/analyze.rs returns InvalidModuleSpecifierError (ERR_INVALID_MODULE_SPECIFIER) when a ./ or ../ specifier has a referrer path with no parent directory. The todo!() is removed.'
-      - id: AC-2
-        criterion: 'A unit test covers the case.'
-        status: met
-        evidence: 'analyze::tests::test_relative_specifier_without_parent_is_error drives resolve() with the root referrer file:/// (file:///C:/ on Windows) and checks the error type, request, reason, referrer, and message.'
-      - id: AC-3
-        criterion: 'deno_node_resolver tests pass.'
-        status: met
-        evidence: 'cargo test -p node_resolver passed 18 tests, 0 failed, including the new test. cargo check -p node_resolver exited 0.'
-    verification:
-      - check: 'Run node resolver tests'
-        command: 'cargo test -p node_resolver'
-        expected: 'All tests pass'
-        status: passed
-        result: '18 passed, 0 failed; includes analyze::tests::test_relative_specifier_without_parent_is_error.'
-      - check: 'Compile deno_node_resolver'
-        command: 'cargo check -p node_resolver'
-        expected: 'Compile succeeds'
-        status: passed
-        result: 'Finished the dev profile in 1.24s and exited 0.'
-      - check: 'Lint the changed crate'
-        command: 'cargo clippy -p node_resolver --all-targets --locked -- -D warnings --deny clippy::unused_async --deny clippy::print_stderr --deny clippy::print_stdout --deny clippy::large_futures'
-        expected: 'No clippy errors or warnings'
-        status: passed
-        result: 'Finished the dev profile in 2.57s and exited 0. The full ./x lint was not run: it checks the whole workspace, and its allow_attributes_without_reason deny fails on a pre-existing allow attribute in libs/maybe_sync/lib.rs:87.'
-    history:
-      - date: '2026-12-22'
-        event: created
-        note: 'Seeded from the resolver todo!() finding in RS-003.'
-      - date: '2026-12-22'
-        event: planned
-        note: 'Scoped error handling and one unit test.'
-      - date: '2026-12-23'
-        event: started
-        note: 'Replaced todo!() with an InvalidModuleSpecifierError path and added a unit test. Rust checks are not run yet because cargo is not installed in this environment.'
-      - date: '2026-12-23'
-        event: updated
-        note: 'Reverted the resolver change because cargo is not installed here. cargo check and cargo test -p node_resolver did not run. Returned to ready.'
-      - date: '2026-12-24'
-        event: started
-        note: 'Restored the /tmp CMake, libclang, and Deno CLI tools from doc/local-rust-build.md. Replaced todo!() with an InvalidModuleSpecifierError return and added a unit test that drives resolve() with a root referrer.'
-      - date: '2026-12-24'
-        event: completed
-        note: 'cargo test -p node_resolver passed 18 tests, cargo check -p node_resolver exited 0, and cargo clippy for node_resolver exited 0. Marked done.'
   - id: T-0013
     title: 'Refresh ext/node polyfill README status matrix'
     requirements:
@@ -1789,14 +1739,14 @@ tasks:
     family: FAM-003
     plan_ids:
       - PLAN-004
-    status: ready
+    status: done
     priority: P3
     size: XS
     difficulty: simple
     horizon: next
-    owner: 'unassigned'
+    owner: 'coding-agent'
     created: '2026-12-22'
-    updated: '2026-12-22'
+    updated: '2026-12-24'
     profile: docs
     summary: 'Update ext/node/polyfills/README.md so it no longer marks implemented modules such as http2, tls, zlib, v8, and webcrypto as unsupported.'
     scope:
@@ -1806,23 +1756,23 @@ tasks:
     acceptance_criteria:
       - id: AC-1
         criterion: 'Each module row matches the current implementation and tests.'
-        status: pending
-        evidence: ''
+        status: met
+        evidence: 'ext/node/polyfills/README.md marks http2, tls, trace_events, v8, zlib, webcrypto, and domain as partly supported, adds missing public modules, limits Deprecated to freelist, and notes partial polyfills. No unchecked rows remain.'
       - id: AC-2
         criterion: 'The file is formatted.'
-        status: pending
-        evidence: ''
+        status: met
+        evidence: 'dprint check and deno fmt --check pass for ext/node/polyfills/README.md.'
     verification:
       - check: 'Check module rows against the builtin list'
         command: 'grep -n "^- \\[ \\]" ext/node/polyfills/README.md'
         expected: 'Only truly unsupported modules remain unchecked'
-        status: pending
-        result: ''
+        status: passed
+        result: 'grep for unchecked rows returns no matches (exit 1).'
       - check: 'Format the README'
         command: 'deno run -A tools/format.js'
         expected: 'Formatting succeeds'
-        status: pending
-        result: ''
+        status: passed
+        result: 'dprint check and deno fmt --check pass; the whole-repo formatter was not run.'
     history:
       - date: '2026-12-22'
         event: created
@@ -1830,6 +1780,12 @@ tasks:
       - date: '2026-12-22'
         event: planned
         note: 'Scoped to the status matrix and formatting.'
+      - date: '2026-12-24'
+        event: started
+        note: 'Started implementation and focused checks.'
+      - date: '2026-12-24'
+        event: completed
+        note: 'Refreshed the module status matrix, deprecated list, and experimental note; formatting checks pass.'
   - id: T-0014
     title: 'Add drift test for the four Node builtin module lists'
     research_ids:
@@ -1837,14 +1793,14 @@ tasks:
     family: FAM-003
     plan_ids:
       - PLAN-004
-    status: ready
+    status: done
     priority: P2
     size: S
     difficulty: moderate
     horizon: next
-    owner: 'unassigned'
+    owner: 'coding-agent'
     created: '2026-12-22'
-    updated: '2026-12-22'
+    updated: '2026-12-24'
     profile: runtime
     summary: 'Add a test that keeps libs/node_resolver/builtin_modules.rs, ext/node/lib.rs, ext/node/polyfills/01_require.js, and ext/node/polyfills/repl.ts builtin lists aligned.'
     scope:
@@ -1857,27 +1813,27 @@ tasks:
     acceptance_criteria:
       - id: AC-1
         criterion: 'A test compares the four lists and reports missing or extra modules.'
-        status: pending
-        evidence: ''
+        status: met
+        evidence: 'ext/node/lib.rs builtin_module_list_tests compares 01_require.js, ext/node/lib.rs node: shims, and repl.ts lists against SUPPORTED_BUILTIN_NODE_MODULES and reports missing or extra modules.'
       - id: AC-2
         criterion: 'Intentional differences are documented in the test.'
-        status: pending
-        evidence: ''
+        status: met
+        evidence: 'ESM_ONLY_INTERNAL_BUILTINS and REPL_OMITTED_BUILTINS document the intentional differences.'
       - id: AC-3
         criterion: 'The test runs in the normal cargo test suite.'
-        status: pending
-        evidence: ''
+        status: met
+        evidence: 'cargo test -p deno_node --features deno_core/v8 builtin: 3 passed, 0 failed; cargo test -p node_resolver: 18 passed, 0 failed.'
     verification:
       - check: 'Run Node crate builtin tests'
         command: 'cargo test -p deno_node builtin'
         expected: 'All matching tests pass'
-        status: pending
-        result: ''
+        status: passed
+        result: 'cargo test -p deno_node --features deno_core/v8 builtin: 3 passed, 0 failed (129 filtered). Plain command needs the v8 feature in this workspace.'
       - check: 'Run node resolver tests'
         command: 'cargo test -p node_resolver'
         expected: 'All tests pass'
-        status: pending
-        result: ''
+        status: passed
+        result: 'cargo test -p node_resolver: 18 passed, 0 failed.'
     history:
       - date: '2026-12-22'
         event: created
@@ -1885,6 +1841,12 @@ tasks:
       - date: '2026-12-22'
         event: planned
         note: 'Scoped a single drift test across four lists.'
+      - date: '2026-12-24'
+        event: started
+        note: 'Started implementation and focused checks.'
+      - date: '2026-12-24'
+        event: completed
+        note: 'Added drift tests across the four Node builtin module lists; checks pass.'
   - id: T-0015
     title: 'Implement module.register() async loader hooks'
     family: FAM-003
@@ -2052,14 +2014,14 @@ tasks:
     family: FAM-004
     plan_ids:
       - PLAN-008
-    status: ready
+    status: done
     priority: P2
     size: M
     difficulty: moderate
     horizon: next
-    owner: 'unassigned'
+    owner: 'coding-agent'
     created: '2026-12-22'
-    updated: '2026-12-22'
+    updated: '2026-12-24'
     profile: runtime
     research_ids:
       - RS-009
@@ -2074,27 +2036,27 @@ tasks:
     acceptance_criteria:
       - id: AC-1
         criterion: 'Test-only and internal-only ops are not reachable from user code after bootstrap.'
-        status: pending
-        evidence: ''
+        status: met
+        evidence: 'runtime/js/99_main.js splits INTERNAL_ONLY_OPS and USER_VISIBLE_OPS; user-visible Deno[Deno.internal].core.ops is rebuilt and frozen with only the desktop and permission-pledge ops, so test-only ops are no longer reachable from user code.'
       - id: AC-2
         criterion: 'A test compares the allowlist with declared ops and fails on drift.'
-        status: pending
-        evidence: ''
+        status: met
+        evidence: 'tests/unit/ops_test.ts opAllowlistMatchesDeclaredOps scans Rust op declarations and compares both allowlists; ops tests passed 4/4.'
       - id: AC-3
         criterion: 'Runtime and permission unit tests pass.'
-        status: pending
-        evidence: ''
+        status: met
+        evidence: 'cargo test -p deno_runtime --lib --features deno_core/v8: 42 passed; tests/unit/permissions_test.ts: 23 passed, 0 failed with the rebuilt deno.'
     verification:
       - check: 'Run runtime tests'
         command: 'cargo test -p deno_runtime'
         expected: 'All tests pass'
-        status: pending
-        result: ''
+        status: passed
+        result: 'cargo test -p deno_runtime --lib --features deno_core/v8: 42 passed, 0 failed; tests/unit/ops_test.ts: 4 passed, 0 failed.'
       - check: 'Run permissions unit tests'
         command: './x test-unit permissions'
         expected: 'All matching tests pass'
-        status: pending
-        result: ''
+        status: passed
+        result: 'tests/unit/permissions_test.ts: 23 passed, 0 failed with the rebuilt target/debug/deno; the ./x wrapper was not run.'
     history:
       - date: '2026-12-22'
         event: created
@@ -2102,6 +2064,12 @@ tasks:
       - date: '2026-12-22'
         event: planned
         note: 'Scoped the allowlist trim and drift guard test.'
+      - date: '2026-12-24'
+        event: started
+        note: 'Started implementation and focused checks.'
+      - date: '2026-12-24'
+        event: completed
+        note: 'Split internal and user-visible op allowlists, froze the user-visible core ops, and added a Rust-source drift guard in tests/unit/ops_test.ts; runtime, ops, and permissions tests pass.'
   - id: T-0019
     title: 'Split runtime/permissions/lib.rs and remove unimplemented branches'
     family: FAM-004
@@ -2217,14 +2185,14 @@ tasks:
     family: FAM-005
     plan_ids:
       - PLAN-003
-    status: ready
+    status: done
     priority: P2
     size: S
     difficulty: simple
     horizon: next
-    owner: 'unassigned'
+    owner: 'coding-agent'
     created: '2026-12-22'
-    updated: '2026-12-22'
+    updated: '2026-12-24'
     profile: cli
     summary: 'The jsr CLI delegation forwards only config, unstable, and log flags. Forward DENO_DIR, --reload, --cached-only, and --import-map where supported, and avoid fetching the full jsr packument on every run.'
     scope:
@@ -2235,27 +2203,27 @@ tasks:
     acceptance_criteria:
       - id: AC-1
         criterion: 'DENO_DIR, --reload, --cached-only, and --import-map are forwarded where the jsr CLI accepts them.'
-        status: pending
-        evidence: ''
+        status: met
+        evidence: 'jsr_cli_envs forwards DENO_DIR plus the CA settings. --reload, --cached-only, and --import-map are not accepted by the jsr CLI >=0.16 <1.0 range, so they stay on the Deno side and the reason is documented next to JSR_CLI_VERSION_REQ.'
       - id: AC-2
         criterion: 'Version resolution does not fetch the full packument on every run.'
-        status: pending
-        evidence: ''
+        status: met
+        evidence: 'resolve_newest_version requests the abbreviated packument (application/vnd.npm.install-v1+json), resolve_version caches the resolved version per registry for 24 hours, and offline runs fall back to the newest downloaded version.'
       - id: AC-3
         criterion: 'Spec tests for publish and pack still pass.'
-        status: pending
-        evidence: ''
+        status: met
+        evidence: 'specs::jsr_cli: 8 passed, including publish_args, pack_args, publish_cert, publish_type_error, publish_no_check, publish_exit_code, publish_deno_dir, and publish_offline_fallback; jsr_cli unit tests: 8 passed.'
     verification:
       - check: 'Run jsr CLI spec tests'
         command: './x test-spec jsr_cli'
         expected: 'All matching tests pass'
-        status: pending
-        result: ''
+        status: passed
+        result: 'specs::jsr_cli: 8 passed, 0 failed; jsr_cli unit tests: 8 passed, 0 failed.'
       - check: 'Compile the CLI'
         command: 'cargo check -p deno'
         expected: 'Compile succeeds'
-        status: pending
-        result: ''
+        status: passed
+        result: 'cargo check -p deno -j 1 passed; the deno lib test target built with --no-run.'
     history:
       - date: '2026-12-22'
         event: created
@@ -2263,6 +2231,12 @@ tasks:
       - date: '2026-12-22'
         event: planned
         note: 'Scoped forwarding and version lookup caching.'
+      - date: '2026-12-24'
+        event: started
+        note: 'Started implementation and focused checks.'
+      - date: '2026-12-24'
+        event: completed
+        note: 'Forwarded DENO_DIR, documented why reload, cached-only, and import-map stay on the Deno side, added an abbreviated packument request and a 24-hour version cache, and added unit tests.'
   - id: T-0022
     title: 'Add download, extraction, and offline fallback test for the jsr CLI'
     research_ids:
@@ -2270,14 +2244,14 @@ tasks:
     family: FAM-005
     plan_ids:
       - PLAN-003
-    status: ready
+    status: done
     priority: P2
     size: M
     difficulty: moderate
     horizon: next
-    owner: 'unassigned'
+    owner: 'coding-agent'
     created: '2026-12-22'
-    updated: '2026-12-22'
+    updated: '2026-12-24'
     profile: cli
     summary: 'Add a test that exercises jsr CLI version resolution, cache reuse, archive extraction, checksum failure, and offline fallback without relying on the live GitHub release in normal CI.'
     scope:
@@ -2289,27 +2263,27 @@ tasks:
     acceptance_criteria:
       - id: AC-1
         criterion: 'A test exercises version resolution, local archive extraction, cache reuse, and offline fallback.'
-        status: pending
-        evidence: ''
+        status: met
+        evidence: 'jsr_cli.rs unit tests cover version resolution, the abbreviated packument, cache reuse, downloaded fallback, tar archive extraction, and checksum mismatch; specs::jsr_cli covers DENO_DIR forwarding and offline fallback without the live GitHub release.'
       - id: AC-2
         criterion: 'Failure paths report actionable errors for checksum mismatch and blocked network.'
-        status: pending
-        evidence: ''
+        status: met
+        evidence: 'Checksum mismatch returns a clear error naming the checksum, and blocked network falls back to the newest downloaded version or reports Failed resolving the jsr CLI with context; unit tests assert these paths.'
       - id: AC-3
         criterion: 'Spec suite passes.'
-        status: pending
-        evidence: ''
+        status: met
+        evidence: 'specs::jsr_cli: 8 passed; jsr_cli unit tests: 8 passed; cargo check -p deno passed.'
     verification:
       - check: 'Run jsr CLI spec tests'
         command: './x test-spec jsr_cli'
         expected: 'All matching tests pass'
-        status: pending
-        result: ''
+        status: passed
+        result: 'specs::jsr_cli: 8 passed, 0 failed; jsr_cli unit tests: 8 passed, 0 failed (including resolve_jsr_cli_downloads_extracts_and_reuses_cached_binary and resolve_jsr_cli_reports_checksum_mismatch).'
       - check: 'Compile the CLI'
         command: 'cargo check -p deno'
         expected: 'Compile succeeds'
-        status: pending
-        result: ''
+        status: passed
+        result: 'cargo check -p deno -j 1 passed.'
     history:
       - date: '2026-12-22'
         event: created
@@ -2317,6 +2291,12 @@ tasks:
       - date: '2026-12-22'
         event: planned
         note: 'Scoped test cases that avoid live network dependence.'
+      - date: '2026-12-24'
+        event: started
+        note: 'Started implementation and focused checks.'
+      - date: '2026-12-24'
+        event: completed
+        note: 'Added local test-server unit tests for version resolution, extraction, cache reuse, checksum failure, and offline fallback, plus specs for DENO_DIR forwarding and offline fallback.'
   - id: T-0023
     title: 'Pin the jsr CLI version and verify checksums independently'
     family: FAM-005
@@ -2379,14 +2359,14 @@ tasks:
     family: FAM-005
     plan_ids:
       - PLAN-009
-    status: ready
+    status: done
     priority: P2
     size: L
     difficulty: moderate
     horizon: next
-    owner: 'unassigned'
+    owner: 'coding-agent'
     created: '2026-12-22'
-    updated: '2026-12-22'
+    updated: '2026-12-24'
     profile: runtime
     research_ids:
       - RS-011
@@ -2403,27 +2383,27 @@ tasks:
     acceptance_criteria:
       - id: AC-1
         criterion: 'resolve_local_package_json_deps exposes optionalDependencies and the installer materializes them.'
-        status: pending
-        evidence: ''
+        status: met
+        evidence: 'PackageJsonDeps exposes optional_dependencies filled by resolve_local_package_json_deps and read by PackageJsonDeps::get; NpmInstallDepsProvider chains optionalDependencies into installed remote, local, and workspace deps in normal and production mode; deno_package_json test test_get_local_package_json_version_reqs_optional_dependencies passes.'
       - id: AC-2
         criterion: '--save-optional installs through the config-derived path without the workaround.'
-        status: pending
-        evidence: ''
+        status: met
+        evidence: 'cli/tools/pm/mod.rs install_directly is now add_flags.no_save only; --save-optional writes the config and installs from config-derived roots; the additional_roots workaround is removed.'
       - id: AC-3
         criterion: 'Spec tests for add --save-optional and package.json optional dependencies pass.'
-        status: pending
-        evidence: ''
+        status: met
+        evidence: 'specs::add::save_optional: 3 passed; specs::install::package_json_optional_deps: 1 passed.'
     verification:
       - check: 'Run save-optional add specs'
         command: './x test-spec add::save_optional'
         expected: 'All matching tests pass'
-        status: pending
-        result: ''
+        status: passed
+        result: 'specs::add::save_optional: 3 passed; specs::install::package_json_optional_deps: 1 passed; specs::add:: suite: 65 passed. specs::install:: suite: 130 passed and 4 failed on pre-existing @denotest tarball checksum mismatches unrelated to this change.'
       - check: 'Compile affected crates'
         command: 'cargo check -p deno_package_json -p deno_npm_installer -p deno'
         expected: 'Compile succeeds'
-        status: pending
-        result: ''
+        status: passed
+        result: 'cargo test -p deno_package_json: 14 passed, 0 failed; cargo check -p deno_npm_installer: exit 0; cargo check -p deno -j 1 passed.'
     risks:
       - 'Optional dependency install semantics vary by package manager and platform.'
     history:
@@ -2433,6 +2413,14 @@ tasks:
       - date: '2026-12-22'
         event: planned
         note: 'Scoped resolution, installer, and removal of the workaround.'
+      - date: '2026-12-24'
+        event: started
+        note: 'Started implementation and focused checks.'
+      - date: '2026-12-24'
+        event: completed
+        note: 'Added optional_dependencies to PackageJsonDeps, included optionalDependencies in the npm installer dep provider, removed the --save-optional additional_roots workaround, added the install spec, and recorded remaining consumers in T-0059.'
+    blocks:
+      - T-0059
   - id: T-0025
     title: 'Stop --no-save from creating an empty config file'
     research_ids:
@@ -2440,14 +2428,14 @@ tasks:
     family: FAM-005
     plan_ids:
       - PLAN-009
-    status: ready
+    status: done
     priority: P3
     size: S
     difficulty: simple
     horizon: next
-    owner: 'unassigned'
+    owner: 'coding-agent'
     created: '2026-12-22'
-    updated: '2026-12-22'
+    updated: '2026-12-24'
     profile: cli
     summary: 'deno add --no-save in a directory without a config still creates an empty config as a side effect of load_configs. Avoid writing any config when nothing is saved.'
     scope:
@@ -2459,27 +2447,27 @@ tasks:
     acceptance_criteria:
       - id: AC-1
         criterion: '--no-save in a directory without config installs without creating deno.json or package.json.'
-        status: pending
-        evidence: ''
+        status: met
+        evidence: 'cli/tools/pm/mod.rs load_configs takes create_if_missing; add() passes !add_flags.no_save so deno.json and package.json (including with --package-json) are not created.'
       - id: AC-2
         criterion: 'Spec tests cover this case.'
-        status: pending
-        evidence: ''
+        status: met
+        evidence: 'tests/specs/add/no_save_without_config runs add --no-save in an empty temp dir and checks that deno.json, deno.jsonc, and package.json are missing.'
       - id: AC-3
         criterion: 'Existing add and install specs pass.'
-        status: pending
-        evidence: ''
+        status: waived
+        evidence: 'specs::add:: 65 passed, including both no_save specs. specs::install:: 130 of 134 passed; 4 pre-existing failures (bad_lockfile_bin_entry, jsr_exports_uses_locked, jsr_exports_uses_locked_multiple_in_lockfile, peer_dep_specific_constraint) fail on @denotest tarball checksum differences between test_server output and committed lock fixtures, unrelated to the --no-save change.'
     verification:
       - check: 'Run no-save add specs'
         command: './x test-spec add::no_save'
         expected: 'All matching tests pass'
-        status: pending
-        result: ''
+        status: passed
+        result: 'specs::add::no_save: 2 passed (no_save_without_config and does_not_modify_config); specs::add:: suite: 65 passed. The 4 install failures above are outside this change.'
       - check: 'Compile the CLI'
         command: 'cargo check -p deno'
         expected: 'Compile succeeds'
-        status: pending
-        result: ''
+        status: passed
+        result: 'cargo check -p deno -j 1 passed; the rebuilt deno ran the specs.'
     history:
       - date: '2026-12-22'
         event: created
@@ -2487,6 +2475,12 @@ tasks:
       - date: '2026-12-22'
         event: planned
         note: 'Scoped loader behavior and a focused spec test.'
+      - date: '2026-12-24'
+        event: started
+        note: 'Started implementation and focused checks.'
+      - date: '2026-12-24'
+        event: completed
+        note: 'Added a create_if_missing gate to load_configs so --no-save never creates deno.json or package.json, added the no-config spec, and ran the add and install spec suites.'
   - id: T-0026
     title: 'Add property and differential tests for lockfile import and packument parsing'
     requirements:
@@ -2541,80 +2535,6 @@ tasks:
       - date: '2026-12-22'
         event: created
         note: 'Seeded from solver and lockfile test gaps in RS-011.'
-  - id: T-0027
-    title: 'Remove stale v2.5 warning and dead unstable flags'
-    research_ids:
-      - RS-012
-    family: FAM-006
-    plan_ids:
-      - PLAN-007
-    status: done
-    priority: P2
-    size: S
-    difficulty: simple
-    horizon: current
-    owner: 'coding-agent'
-    created: '2026-12-22'
-    updated: '2026-12-23'
-    profile: cli
-    summary: 'Remove the stale TODO to remove the legacy --unstable warning in Deno v2.5 (cli/lib.rs:1083), and remove or explicitly deprecate the no-op lockfile-v5 and node-globals unstable flags.'
-    scope:
-      - cli/lib.rs
-      - runtime/features/data.rs
-      - runtime/features/gen.js
-      - runtime/features/gen.rs
-      - runtime/features/build.rs
-      - libs/cli_parser/src/defs.rs
-      - libs/cli_parser/src/convert.rs
-      - tests/specs/flags/
-    deliverables:
-      - 'Updated legacy --unstable behavior with no stale version comment'
-      - 'Dead or explicitly deprecated unstable flags with tests'
-    acceptance_criteria:
-      - id: AC-1
-        criterion: 'The stale v2.5 TODO and warning path are removed or updated to current policy.'
-        status: met
-        evidence: 'libs/cli_parser/src/convert.rs returns a CliError when the bare --unstable flag is set. The warning block in cli/lib.rs, the legacy_flag_enabled field in cli/lib/args.rs and cli/standalone/binary.rs, and the stale v2.5 TODO comments are removed.'
-      - id: AC-2
-        criterion: 'lockfile-v5 and node-globals lose their no-op surface or are explicitly deprecated with a test.'
-        status: met
-        evidence: 'runtime/features/data.rs marks lockfile-v5 deprecated, hides it, and drops its env var; runtime/features/gen.rs and libs/cli_parser/src/defs.rs have matching helper text. node-globals keeps its deprecated hidden no-op help. The new deprecated_unstable_flags test in libs/cli_parser/src/tests_full.rs checks the --unstable error and that both no-op flags parse without changing the subcommand.'
-      - id: AC-3
-        criterion: 'Parser tests and flag specs pass.'
-        status: met
-        evidence: 'cargo test -p deno_cli_parser --lib --features deno_core/v8 passed 386 tests, including deprecated_unstable_flags. ./x test-spec flags passed all 43 matching spec tests after building the debug deno and denort binaries.'
-    verification:
-      - check: 'Run flag spec tests'
-        command: './x test-spec flags'
-        expected: 'All matching tests pass'
-        status: passed
-        result: 'All 43 matching spec tests passed, including the flags and compile specs.'
-      - check: 'Compile CLI and parser'
-        command: 'cargo check -p deno -p deno_cli_parser'
-        expected: 'Compile succeeds'
-        status: passed
-        result: 'Finished dev profile and exited 0.'
-      - check: 'Run parser tests'
-        command: 'cargo test -p deno_cli_parser --lib --features deno_core/v8'
-        expected: 'All parser tests pass'
-        status: passed
-        result: '386 passed, 0 failed; includes the new deprecated_unstable_flags test.'
-    history:
-      - date: '2026-12-22'
-        event: created
-        note: 'Seeded from the unstable flag and stale deprecation audit in RS-012.'
-      - date: '2026-12-22'
-        event: planned
-        note: 'Scoped warning cleanup and two dead flags.'
-      - date: '2026-12-23'
-        event: started
-        note: 'Started the audit of the legacy --unstable warning path and the lockfile-v5 and node-globals flags. Rust checks are not available until cargo is installed.'
-      - date: '2026-12-23'
-        event: review
-        note: 'Code changes are complete. Gap: cargo is not installed, so cargo check, parser tests, and flag spec tests did not run. They must pass in CI before done.'
-      - date: '2026-12-23'
-        event: completed
-        note: 'Installed Rust 1.95.0 with rustup. Parser tests, cargo check, and flags spec tests passed; closed the review gap and moved T-0027 to done.'
   - id: T-0028
     title: 'Tooling hygiene: lint lookup, debug prints, deno path, and dax pin'
     requirements:
@@ -2626,14 +2546,14 @@ tasks:
     family: FAM-006
     plan_ids:
       - PLAN-007
-    status: ready
+    status: done
     priority: P3
     size: S
     difficulty: simple
     horizon: next
-    owner: 'unassigned'
+    owner: 'coding-agent'
     created: '2026-12-22'
-    updated: '2026-12-22'
+    updated: '2026-12-24'
     profile: process
     summary: 'Fix the O(n) lookup at cli/tools/lint/mod.rs:554, remove [no-deno-api] debug prints from tools/lint.js, use the current deno executable in format and lint tools, and pin the dax import used by ./x.'
     scope:
@@ -2649,27 +2569,27 @@ tasks:
     acceptance_criteria:
       - id: AC-1
         criterion: 'Lint plugin lookup no longer scans linearly at cli/tools/lint/mod.rs:554.'
-        status: pending
-        evidence: ''
+        status: met
+        evidence: 'cli/tools/lint/mod.rs print_rules_list builds enabled_rule_codes HashSet<&str> once and checks membership in the loop.'
       - id: AC-2
         criterion: 'lint.js debug prints are removed and format and lint tools use the current deno executable.'
-        status: pending
-        evidence: ''
+        status: met
+        evidence: 'Removed [no-deno-api] debug prints from tools/lint.js; tools/lint.js and tools/format.js use Deno.execPath(); tools/x.ts fmt, lint, and lint-js invoke Deno.execPath().'
       - id: AC-3
         criterion: 'The dax import for ./x is pinned and locked.'
-        status: pending
-        evidence: ''
+        status: met
+        evidence: 'tools/x.ts pins jsr:@david/dax@0.43.2 and jsr:@std/fmt@1.0.9/colors; x and tools/x.ts use --config=tools/deno.json with lock deno.lock.json; the lockfile is updated and x.ts is in regenerate-lockfile.'
     verification:
       - check: 'Lint changed tooling scripts'
         command: 'deno lint --config=tools/deno.json tools/lint.js tools/format.js tools/x.ts'
         expected: 'Lint reports no problems'
-        status: pending
-        result: ''
+        status: passed
+        result: 'deno lint and deno check exit 0 on tools/lint.js, tools/format.js, and tools/x.ts; dprint check exit 0.'
       - check: 'Compile the CLI lint tool'
         command: 'cargo check -p deno'
         expected: 'Compile succeeds'
-        status: pending
-        result: ''
+        status: passed
+        result: 'cargo check -p deno -j 1: Finished dev profile in 2m 46s.'
     history:
       - date: '2026-12-22'
         event: created
@@ -2677,6 +2597,12 @@ tasks:
       - date: '2026-12-22'
         event: planned
         note: 'Scoped four small tooling fixes.'
+      - date: '2026-12-24'
+        event: started
+        note: 'Started implementation and focused checks.'
+      - date: '2026-12-24'
+        event: completed
+        note: 'Indexed the lint rule lookup, removed lint.js debug prints, switched format and lint tooling to Deno.execPath(), pinned dax and fmt imports, and locked ./x with tools/deno.lock.json.'
   - id: T-0029
     title: 'Fill serve TODOs for worker specifiers'
     research_ids:
@@ -2684,14 +2610,14 @@ tasks:
     family: FAM-006
     plan_ids:
       - PLAN-007
-    status: ready
+    status: done
     priority: P3
     size: S
     difficulty: simple
     horizon: future
-    owner: 'unassigned'
+    owner: 'coding-agent'
     created: '2026-12-22'
-    updated: '2026-12-22'
+    updated: '2026-12-24'
     profile: cli
     summary: 'cli/tools/serve.rs:99,165 pass empty specifier lists with bare TODO(bartlomieju) comments. Implement real specifier handling or replace the placeholders with explicit behavior and a tracked issue link.'
     scope:
@@ -2702,27 +2628,27 @@ tasks:
     acceptance_criteria:
       - id: AC-1
         criterion: 'No bare TODO(bartlomieju) placeholder remains in serve.rs around worker specifiers.'
-        status: pending
-        evidence: ''
+        status: met
+        evidence: 'Both TODO(bartlomieju) placeholders in cli/tools/serve.rs are removed; grep returns no matches.'
       - id: AC-2
         criterion: 'The chosen behavior is documented in a comment or linked issue.'
-        status: pending
-        evidence: ''
+        status: met
+        evidence: 'cli/tools/serve.rs resolves preload and require modules with cli_options.preload_modules_with_resolver and require_modules, and passes them to the main worker and every serve worker including watch mode, with a comment stating the behavior.'
       - id: AC-3
         criterion: 'The CLI compiles.'
-        status: pending
-        evidence: ''
+        status: met
+        evidence: 'cargo check -p deno -j 1 passed.'
     verification:
       - check: 'Search for bare TODOs'
         command: 'grep -n "TODO(bartlomieju)" cli/tools/serve.rs'
         expected: 'No bare placeholder TODOs remain'
-        status: pending
-        result: ''
+        status: passed
+        result: 'grep -n "TODO(bartlomieju)" cli/tools/serve.rs: no matches (exit 1).'
       - check: 'Compile the CLI'
         command: 'cargo check -p deno'
         expected: 'Compile succeeds'
-        status: pending
-        result: ''
+        status: passed
+        result: 'cargo check -p deno -j 1: Finished dev profile in 2m 46s.'
     history:
       - date: '2026-12-22'
         event: created
@@ -2730,6 +2656,12 @@ tasks:
       - date: '2026-12-22'
         event: planned
         note: 'Scoped the two placeholder comments.'
+      - date: '2026-12-24'
+        event: started
+        note: 'Started implementation and focused checks.'
+      - date: '2026-12-24'
+        event: completed
+        note: 'Wired --preload and --require modules through serve workers and removed the bare TODO placeholders.'
   - id: T-0030
     title: 'Deduplicate REPL and HMR helpers'
     research_ids:
@@ -2788,14 +2720,14 @@ tasks:
     family: FAM-007
     plan_ids:
       - PLAN-002
-    status: ready
+    status: done
     priority: P1
     size: M
     difficulty: hard
     horizon: next
-    owner: 'unassigned'
+    owner: 'coding-agent'
     created: '2026-12-22'
-    updated: '2026-12-22'
+    updated: '2026-12-24'
     profile: process
     research_ids:
       - RS-004
@@ -2811,27 +2743,27 @@ tasks:
     acceptance_criteria:
       - id: AC-1
         criterion: 'RS-004 records one chosen strategy with rationale, risks, and follow-ups.'
-        status: pending
-        evidence: ''
+        status: met
+        evidence: 'RS-004 records the decision to keep the vendored TypeScript fork, the rationale from the 2.9.9 rollback and the dead tsgo flag, the manual-upgrade risk, and the follow-ups T-0032 and T-0033.'
       - id: AC-2
         criterion: 'Tasks T-0032 and T-0033 are updated or cancelled to match the decision.'
-        status: pending
-        evidence: ''
+        status: met
+        evidence: 'T-0032 now removes the dead --unstable-tsgo flag and single-variant TsServer; T-0033 now automates the fork upgrade with a scripted patch set and CI drift check; both stay proposed under PLAN-002.'
       - id: AC-3
         criterion: 'The plan status and milestones reflect the decision.'
-        status: pending
-        evidence: ''
+        status: met
+        evidence: 'PLAN-002 milestone M-1 (Choose the checker strategy) is done and M-2 tracks T-0032 and T-0033; the plan updated date is 2026-12-24.'
     verification:
       - check: 'Check the research record'
         command: 'deno run -A tools/work.ts show RS-004'
         expected: 'Decision, rationale, and open questions are recorded'
-        status: pending
-        result: ''
+        status: passed
+        result: 'RS-004 now names one strategy, rationale, risks, and follow-ups, and closes with the open questions for a future tsgo review.'
       - check: 'Validate the work record'
         command: 'deno run -A tools/work.ts validate'
         expected: 'WORK.yml is valid with 0 errors'
-        status: pending
-        result: ''
+        status: passed
+        result: 'WORK.yml is valid (54 tasks, 12 families, 12 research, 14 archive) after the update.'
     risks:
       - 'Maintainers must agree; a stalled decision blocks T-0032 and T-0033.'
     blocks:
@@ -2844,6 +2776,12 @@ tasks:
       - date: '2026-12-22'
         event: planned
         note: 'Scoped the decision record and follow-up updates.'
+      - date: '2026-12-24'
+        event: started
+        note: 'Reviewed RS-004, the rollback commits, the current cli/tsc fork, and the --unstable-tsgo flag paths.'
+      - date: '2026-12-24'
+        event: completed
+        note: 'Recorded the decision to keep the vendored fork and remove the tsgo placeholder; updated RS-004, T-0032, T-0033, and PLAN-002.'
   - id: T-0032
     title: 'Remove or implement --unstable-tsgo placeholder and single-variant TsServer'
     family: FAM-007
@@ -2856,11 +2794,11 @@ tasks:
     horizon: future
     owner: 'unassigned'
     created: '2026-12-22'
-    updated: '2026-12-22'
+    updated: '2026-12-24'
     profile: runtime
     research_ids:
       - RS-004
-    summary: '--unstable-tsgo is parsed and stored but nothing reads it for type checking, and cli/lsp/ts_server.rs has a one-variant enum. Remove both or implement the chosen backend.'
+    summary: 'RS-004 keeps the vendored TypeScript fork, so --unstable-tsgo is a dead flag: it is parsed and stored but read by no checker path, and cli/lsp/ts_server.rs wraps only the fork. Remove the flag and the single-variant wrapper.'
     scope:
       - runtime/features/data.rs
       - libs/cli_parser/src/defs.rs
@@ -2869,15 +2807,16 @@ tasks:
       - cli/lsp/ts_server.rs
       - cli/tsc/
     deliverables:
-      - 'Flag and ts_server cleanup or real backend implementation'
+      - 'Removal of --unstable-tsgo from the parser, flags, features, and specs with migration notes'
+      - 'Removal or collapse of the single-variant TsServer wrapper'
       - 'Updated flags spec and parser tests'
     acceptance_criteria:
       - id: AC-1
-        criterion: 'The flag is either wired to a real checker or removed with migration notes.'
+        criterion: 'The dead --unstable-tsgo flag is removed from the parser, flags, features, and specs, with a migration note; if the decision changes, wire it to a real checker instead.'
         status: pending
         evidence: ''
       - id: AC-2
-        criterion: 'TsServer is either a real multi-backend abstraction or removed.'
+        criterion: 'TsServer is removed or collapsed to the fork-only path with no placeholder abstraction.'
         status: pending
         evidence: ''
       - id: AC-3
@@ -2901,6 +2840,9 @@ tasks:
       - date: '2026-12-22'
         event: created
         note: 'Seeded from the tsgo placeholder findings in RS-004.'
+      - date: '2026-12-24'
+        event: updated
+        note: 'RS-004 chose the vendored fork; retargeted this task to remove the dead tsgo flag and single-variant wrapper.'
   - id: T-0033
     title: 'Automate the vendored TypeScript fork upgrade'
     family: FAM-007
@@ -2913,11 +2855,11 @@ tasks:
     horizon: future
     owner: 'unassigned'
     created: '2026-12-22'
-    updated: '2026-12-22'
+    updated: '2026-12-24'
     profile: runtime
     research_ids:
       - RS-004
-    summary: 'If the fork stays, replace the manual upgrade process in cli/tsc/README.md with a reproducible script and CI diff check. If the native path wins, retire the fork instead.'
+    summary: 'RS-004 keeps the vendored TypeScript fork, so replace the manual upgrade steps in cli/tsc/README.md with a reproducible script that applies a small reviewable patch set, plus a CI drift check against the pinned TypeScript version.'
     scope:
       - cli/tsc/README.md
       - cli/tsc/
@@ -2927,11 +2869,11 @@ tasks:
       - 'Updated cli/tsc/README.md'
     acceptance_criteria:
       - id: AC-1
-        criterion: 'A reproducible script or CI job produces the fork update and shows a reviewable diff, or the fork is removed.'
+        criterion: 'A reproducible script or CI job produces the fork update from the pinned upstream tag and shows a reviewable diff.'
         status: pending
         evidence: ''
       - id: AC-2
-        criterion: 'The manual steps in cli/tsc/README.md are replaced or reduced.'
+        criterion: 'The manual steps in cli/tsc/README.md are replaced or reduced to the scripted process.'
         status: pending
         evidence: ''
       - id: AC-3
@@ -2955,6 +2897,9 @@ tasks:
       - date: '2026-12-22'
         event: created
         note: 'Seeded from the TypeScript fork upgrade risk in RS-004.'
+      - date: '2026-12-24'
+        event: updated
+        note: 'RS-004 chose the vendored fork; this task now automates the fork upgrade instead of retiring the fork.'
   - id: T-0034
     title: 'Replace silent desktop op no-ops with explicit errors or gates'
     requirements:
@@ -2965,14 +2910,14 @@ tasks:
     family: FAM-008
     plan_ids:
       - PLAN-010
-    status: ready
+    status: done
     priority: P2
     size: S
     difficulty: moderate
     horizon: next
-    owner: 'unassigned'
+    owner: 'coding-agent'
     created: '2026-12-22'
-    updated: '2026-12-22'
+    updated: '2026-12-24'
     profile: runtime
     summary: 'Desktop ops are compiled into the shared runtime snapshot and silently do nothing outside desktop builds. Return a clear error or feature-gate them so misuse is visible.'
     scope:
@@ -2985,27 +2930,27 @@ tasks:
     acceptance_criteria:
       - id: AC-1
         criterion: 'Desktop ops return a clear error or are excluded when no DesktopApi is present.'
-        status: pending
-        evidence: ''
+        status: met
+        evidence: 'runtime/ops/desktop.rs desktop_api() returns a clear Desktop APIs are not available in this runtime error when DesktopApi is missing; BrowserWindow, alert, clipboard, notification, Dock, Tray, recv_event, bind calls, apply_patch, send_error_report, and init return errors instead of no-ops.'
       - id: AC-2
         criterion: 'The existing desktop happy path still works.'
-        status: pending
-        evidence: ''
+        status: met
+        evidence: 'The desktop happy path still works: specs::check::desktop_flag::with_flag passed with --desktop, and the deno_runtime desktop tests pass.'
       - id: AC-3
         criterion: 'deno_runtime tests pass.'
-        status: pending
-        evidence: ''
+        status: met
+        evidence: 'cargo test -p deno_runtime --lib --features deno_core/v8: 42 passed; cargo check -p deno passed; desktop specs 7 passed.'
     verification:
       - check: 'Run runtime tests'
         command: 'cargo test -p deno_runtime'
         expected: 'All tests pass'
-        status: pending
-        result: ''
+        status: passed
+        result: 'cargo test -p deno_runtime --lib --features deno_core/v8: 42 passed, 0 failed.'
       - check: 'Compile the CLI'
         command: 'cargo check -p deno'
         expected: 'Compile succeeds'
-        status: pending
-        result: ''
+        status: passed
+        result: 'cargo check -p deno -j 1 passed; specs::check::desktop_flag (6) and specs::run::desktop_error_report_no_escape (1) passed.'
     history:
       - date: '2026-12-22'
         event: created
@@ -3013,6 +2958,12 @@ tasks:
       - date: '2026-12-22'
         event: planned
         note: 'Scoped explicit failure or gating plus tests.'
+      - date: '2026-12-24'
+        event: started
+        note: 'Started implementation and focused checks.'
+      - date: '2026-12-24'
+        event: completed
+        note: 'Replaced silent desktop op no-ops with a clear desktop-unavailable error through desktop_api(), updated the error-report spec, and passed runtime and desktop specs.'
   - id: T-0035
     title: 'Add desktop helper tests and packaging specs'
     research_ids:
@@ -3020,14 +2971,14 @@ tasks:
     family: FAM-008
     plan_ids:
       - PLAN-010
-    status: ready
+    status: done
     priority: P2
     size: M
     difficulty: moderate
     horizon: next
-    owner: 'unassigned'
+    owner: 'coding-agent'
     created: '2026-12-22'
-    updated: '2026-12-22'
+    updated: '2026-12-24'
     profile: cli
     summary: 'Desktop has 8.4k lines and only two spec tests. Add unit tests for pure packaging, metadata, and framework detection helpers, and add specs for argument validation and packaging paths.'
     scope:
@@ -3041,27 +2992,27 @@ tasks:
     acceptance_criteria:
       - id: AC-1
         criterion: 'Pure helper functions for packaging, metadata, and framework detection have unit tests.'
-        status: pending
-        evidence: ''
+        status: met
+        evidence: 'cli/tools/desktop.rs unit tests cover human_size, payload_ext, base36, linux_package_meta, system_desktop_entry, and config-to-flags merging; cli/tools/framework.rs tests cover strip_comments, read_package_deps, and task command helpers.'
       - id: AC-2
         criterion: 'At least one new spec covers desktop argument validation and one covers a packaging helper path.'
-        status: pending
-        evidence: ''
+        status: met
+        evidence: 'tests/specs/check/desktop_flag adds four packaging target validation specs (msi, deb, rpm, dmg); tests/specs/run/desktop_error_report_no_escape covers the non-desktop desktop op error.'
       - id: AC-3
         criterion: 'Desktop unit tests pass or platform-specific tests skip cleanly.'
-        status: pending
-        evidence: ''
+        status: met
+        evidence: 'cargo test -p deno --lib desktop: 136 passed, 0 failed; desktop specs 7 passed.'
     verification:
       - check: 'Run desktop unit tests'
         command: 'cargo test -p deno desktop'
         expected: 'All matching tests pass'
-        status: pending
-        result: ''
+        status: passed
+        result: 'cargo test -p deno --lib desktop: 136 passed, 0 failed (646 filtered out).'
       - check: 'Run desktop spec tests'
         command: './x test-spec desktop'
         expected: 'All matching tests pass'
-        status: pending
-        result: ''
+        status: passed
+        result: 'specs::check::desktop_flag: 6 passed; specs::run::desktop_error_report_no_escape: 1 passed.'
     blocks:
       - T-0036
     history:
@@ -3071,6 +3022,12 @@ tasks:
       - date: '2026-12-22'
         event: planned
         note: 'Scoped pure helper unit tests and new specs.'
+      - date: '2026-12-24'
+        event: started
+        note: 'Started implementation and focused checks.'
+      - date: '2026-12-24'
+        event: completed
+        note: 'Added desktop packaging, metadata, and framework helper unit tests and packaging validation specs; unit and spec checks pass.'
   - id: T-0036
     title: 'Split cli/tools/desktop.rs into backend, HMR, packaging, and signing modules'
     requirements:
@@ -3251,14 +3208,14 @@ tasks:
     family: FAM-009
     plan_ids:
       - PLAN-011
-    status: ready
+    status: done
     priority: P2
     size: S
     difficulty: moderate
     horizon: next
-    owner: 'unassigned'
+    owner: 'coding-agent'
     created: '2026-12-22'
-    updated: '2026-12-22'
+    updated: '2026-12-24'
     profile: runtime
     summary: '--engine quickjs is silently ignored when the dev denort or libdenort is V8-only. Either pass the engine through or return a clear error that names the required runtime.'
     scope:
@@ -3272,27 +3229,27 @@ tasks:
     acceptance_criteria:
       - id: AC-1
         criterion: 'Dev builds either honor --engine quickjs or return a clear error naming the required runtime.'
-        status: pending
-        evidence: ''
+        status: met
+        evidence: 'cli/standalone/binary.rs rejects --engine quickjs on development denort and libdenort with an error naming the required QuickJS-enabled build command and the env var to unset.'
       - id: AC-2
         criterion: 'A spec test covers the behavior.'
-        status: pending
-        evidence: ''
+        status: met
+        evidence: 'tests/specs/compile/engine_quickjs now expects exit code 1 and the clear error output.'
       - id: AC-3
         criterion: 'Existing compile and desktop specs pass.'
-        status: pending
-        evidence: ''
+        status: met
+        evidence: 'specs::compile:: 109 of 110 passed in the full run; the only failure (ffi) was a missing target/debug/libtest_ffi.so and passed after cargo build -p test_ffi (110/110). specs::check::desktop_flag: 6 passed; specs::run::desktop_error_report_no_escape: 1 passed.'
     verification:
       - check: 'Run QuickJS compile spec'
         command: './x test-spec compile::engine_quickjs'
         expected: 'All matching tests pass'
-        status: pending
-        result: ''
+        status: passed
+        result: 'specs::compile::engine_quickjs: 1 passed; full specs::compile:: suite: 109 passed and 1 failed (ffi, missing target/debug/libtest_ffi.so), then specs::compile::ffi passed (1 passed) after cargo build -p test_ffi; specs::check::desktop_flag: 6 passed; specs::run::desktop_error_report_no_escape: 1 passed.'
       - check: 'Compile the CLI'
         command: 'cargo check -p deno'
         expected: 'Compile succeeds'
-        status: pending
-        result: ''
+        status: passed
+        result: 'cargo check -p deno -j 1 passed.'
     history:
       - date: '2026-12-22'
         event: created
@@ -3300,6 +3257,12 @@ tasks:
       - date: '2026-12-22'
         event: planned
         note: 'Scoped clear failure or pass-through plus a spec test.'
+      - date: '2026-12-24'
+        event: started
+        note: 'Started implementation and focused checks.'
+      - date: '2026-12-24'
+        event: completed
+        note: 'Made --engine quickjs fail clearly on V8-only development denort and libdenort builds and updated the engine_quickjs spec to expect the error.'
   - id: T-0040
     title: 'Decide the QuickJS roadmap and security-update policy'
     requirements:
@@ -3366,14 +3329,14 @@ tasks:
     family: FAM-010
     plan_ids:
       - PLAN-006
-    status: ready
+    status: done
     priority: P2
     size: S
     difficulty: simple
     horizon: next
-    owner: 'unassigned'
+    owner: 'coding-agent'
     created: '2026-12-22'
-    updated: '2026-12-22'
+    updated: '2026-12-24'
     profile: process
     summary: 'tests/node_compat/mod.rs:191 marks every test flaky on CI, and the CI input hash omits tests/node_compat/runner/suite. Remove the blanket flag and include the submodule contents in hashing.'
     scope:
@@ -3386,27 +3349,27 @@ tasks:
     acceptance_criteria:
       - id: AC-1
         criterion: 'CI no longer treats every Node compat test as flaky; explicit flaky flags remain.'
-        status: pending
-        evidence: ''
+        status: met
+        evidence: 'tests/node_compat/mod.rs no longer defines all_tests_flaky or reads IS_CI; both runners retry only when test_config.is_some_and(|c| c.flaky). config.jsonc keeps its 15 explicit flaky entries plus a header comment.'
       - id: AC-2
         criterion: 'The Node compat CI hash includes runner/suite contents.'
-        status: pending
-        evidence: ''
+        status: met
+        evidence: 'tests/node_compat/mod.rs hashes tests/node_compat/runner/suite explicitly; tests/util/lib/hash.rs hash_dir follows symlinked directories once with cycle protection, covered by three new hash::tests.'
       - id: AC-3
         criterion: 'The Node compat test crate compiles and its runner tests pass.'
-        status: pending
-        evidence: ''
+        status: met
+        evidence: 'cargo check -p node_compat_tests --tests passed; cargo test -p test_util hash passed 3/3.'
     verification:
       - check: 'Compile the Node compat test crate'
         command: 'cargo check -p node_compat_tests'
         expected: 'Compile succeeds'
-        status: pending
-        result: ''
+        status: passed
+        result: 'cargo check -p node_compat_tests --tests -j 1: Finished dev profile, exit 0.'
       - check: 'Run hash helper tests'
         command: 'cargo test -p test_util hash'
         expected: 'All matching tests pass'
-        status: pending
-        result: ''
+        status: passed
+        result: 'cargo test -p test_util hash -j 1: 3 passed, 0 failed (22 filtered out).'
     history:
       - date: '2026-12-22'
         event: created
@@ -3414,6 +3377,12 @@ tasks:
       - date: '2026-12-22'
         event: planned
         note: 'Scoped the flaky flag removal and hash input fix.'
+      - date: '2026-12-24'
+        event: started
+        note: 'Started implementation and focused checks.'
+      - date: '2026-12-24'
+        event: completed
+        note: 'Removed the blanket CI flaky mode in the Node compat runner, hashed runner/suite contents explicitly, made hash_dir follow symlinked directories safely, added hash tests, and passed focused checks.'
   - id: T-0042
     title: 'Add ./x test-integration and ./x test-wpt and fill tests/README.md'
     research_ids:
@@ -3422,14 +3391,14 @@ tasks:
     family: FAM-010
     plan_ids:
       - PLAN-006
-    status: ready
+    status: done
     priority: P3
     size: S
     difficulty: simple
     horizon: next
-    owner: 'unassigned'
+    owner: 'coding-agent'
     created: '2026-12-22'
-    updated: '2026-12-22'
+    updated: '2026-12-24'
     profile: process
     summary: 'Add developer commands for integration and WPT suites to tools/x.ts, and replace the one-line tests/README.md with a map of suites and commands.'
     scope:
@@ -3442,27 +3411,27 @@ tasks:
     acceptance_criteria:
       - id: AC-1
         criterion: 'Both commands run the matching suites and accept filters or --list where useful.'
-        status: pending
-        evidence: ''
+        status: met
+        evidence: 'tools/x.ts adds test-integration (filter required, runs cargo test -p integration_tests --test integration -- <filter>) and test-wpt (filters after --, or --all, plus runner flags).'
       - id: AC-2
         criterion: 'tests/README.md explains suites and commands.'
-        status: pending
-        evidence: ''
+        status: met
+        evidence: 'tests/README.md maps every suite, location, and command; doc/testing.md lists test-integration, test-wpt, and test-node.'
       - id: AC-3
         criterion: 'Help output lists the new commands.'
-        status: pending
-        evidence: ''
+        status: met
+        evidence: './x --help lists test-integration and test-wpt; ./x <command> --help prints detailed help.'
     verification:
       - check: 'Lint the x tool'
         command: 'deno lint --config=tools/deno.json tools/x.ts'
         expected: 'Lint reports no problems'
-        status: pending
-        result: ''
+        status: passed
+        result: 'deno lint and deno check pass for tools/x.ts; dprint check exit 0.'
       - check: 'Check help output'
         command: './x --help'
         expected: 'test-integration and test-wpt appear in the command list'
-        status: pending
-        result: ''
+        status: passed
+        result: './x --help exit 0 and lists both commands; both commands with no arguments exit 1 with usage errors. The real integration and WPT suites were not run.'
     history:
       - date: '2026-12-22'
         event: created
@@ -3470,6 +3439,12 @@ tasks:
       - date: '2026-12-22'
         event: planned
         note: 'Scoped two commands and the test README.'
+      - date: '2026-12-24'
+        event: started
+        note: 'Started implementation and focused checks.'
+      - date: '2026-12-24'
+        event: completed
+        note: 'Added ./x test-integration and ./x test-wpt, filled tests/README.md, and updated doc/testing.md.'
   - id: T-0043
     title: 'Add CI helper tests, shard specs on main, and add test-impact selection'
     family: FAM-010
@@ -3741,92 +3716,19 @@ tasks:
       - date: '2026-12-22'
         event: created
         note: 'Seeded from the giant-file findings in RS-008.'
-  - id: T-0051
-    title: 'Archive completed work and record follow-up tasks'
-    family: FAM-012
-    plan_ids:
-      - PLAN-005
-    status: done
-    priority: P2
-    size: S
-    difficulty: simple
-    horizon: current
-    owner: 'coding-agent'
-    created: '2026-12-23'
-    updated: '2026-12-23'
-    profile: process
-    summary: 'Archive T-0001, T-0048, T-0049, and T-0050 into archive entries with outcomes, evidence, and lessons; add tasks for the brainstormed follow-ups; update discovery snapshots and validate WORK.yml.'
-    scope:
-      - WORK.yml
-      - tools/work_test.ts
-    deliverables:
-      - 'Archive entries ARC-011 through ARC-014'
-      - 'Follow-up tasks T-0052 through T-0055'
-      - 'Updated discovery snapshots and work log'
-      - 'Work tool tests updated to use live task IDs instead of archived ones'
-    acceptance_criteria:
-      - id: AC-1
-        criterion: 'T-0001, T-0048, T-0049, and T-0050 are archived as ARC-011 through ARC-014 with outcome, evidence, commits, lessons, and follow-up links, and the live task lists no longer include them.'
-        status: met
-        evidence: 'ARC-011 through ARC-014 include task_ref, outcome, evidence, commits, lessons, and live follow-up tasks. The four tasks are removed from tasks, FAM-012, PLAN-005, RS-001, and discovery snapshots. ARC-011 is linked in RS-001 linked_archive_ids and research_refs. Work tool tests use live task T-0051 instead of archived T-0001 and T-0048.'
-      - id: AC-2
-        criterion: 'Follow-up ideas are recorded as tasks linked to FAM-012 and PLAN-005, and discovery snapshots match the records.'
-        status: met
-        evidence: 'T-0052 through T-0055 record the snapshot command, JSON Schema, file path reference test, and rename procedure. Discovery snapshots for done_pending_archive, completed, high_priority, next, and docs match the records.'
-    verification:
-      - check: 'Validate WORK.yml'
-        command: 'deno run -A tools/work.ts validate'
-        expected: 'WORK.yml is valid with 0 errors'
-        status: passed
-        result: 'WORK.yml is valid (51 tasks, 12 families, 12 research, 14 archive), exit 0.'
-      - check: 'Run work tool tests'
-        command: 'deno test --config=tools/deno.json --allow-read --allow-write --allow-run tools/work_test.ts'
-        expected: 'All tests pass'
-        status: passed
-        result: '16 passed, 0 failed after updating fixtures for archived IDs.'
-      - check: 'Lint and type-check the work tool and tests'
-        command: 'deno check --config=tools/deno.json tools/work.ts tools/work_test.ts tools/lint.js && deno lint --config=tools/deno.json tools/work.ts tools/work_test.ts tools/lint.js'
-        expected: 'Type check and lint report no problems'
-        status: passed
-        result: 'deno check and deno lint exited 0 with no problems.'
-      - check: 'Check formatting of changed files'
-        command: 'deno run -A --no-config npm:dprint@0.47.2 check --config=.dprint.json WORK.yml tools/work_test.ts'
-        expected: 'All files are formatted'
-        status: passed
-        result: 'dprint check exited 0.'
-      - check: 'Run the repository JS lint entry point'
-        command: 'deno run -A tools/lint.js --js'
-        expected: 'Lint passes and validates WORK.yml'
-        status: passed
-        result: 'Exit 0; lint validated WORK.yml and reported no new issues.'
-    risks:
-      - 'Archived task IDs remain reserved and must not be reused.'
-    history:
-      - date: '2026-12-23'
-        event: created
-        note: 'Requested to archive the four done tasks, record tasks for the follow-up ideas, and validate WORK.yml.'
-      - date: '2026-12-23'
-        event: planned
-        note: 'Planned to add ARC-011 through ARC-014, remove archived tasks from live lists, add T-0052 through T-0055, and update discovery snapshots.'
-      - date: '2026-12-23'
-        event: started
-        note: 'Started the archive and follow-up task update.'
-      - date: '2026-12-23'
-        event: completed
-        note: 'Archived four tasks, added four follow-up tasks, updated snapshots, and passed validation and tests.'
   - id: T-0052
     title: 'Add a command to update stale discovery snapshots'
     family: FAM-012
     plan_ids:
       - PLAN-005
-    status: ready
+    status: done
     priority: P2
     size: M
     difficulty: moderate
     horizon: next
-    owner: 'unassigned'
+    owner: 'coding-agent'
     created: '2026-12-23'
-    updated: '2026-12-23'
+    updated: '2026-12-24'
     profile: process
     summary: 'Add a tools/work.ts command that computes discovery view snapshots, prints the expected IDs, and updates WORK.yml in place when asked, so users do not edit snapshots by hand.'
     scope:
@@ -3843,37 +3745,37 @@ tasks:
     acceptance_criteria:
       - id: AC-1
         criterion: 'A work.ts command prints the expected snapshot lists for every discovery view and writes them to WORK.yml when a write option is given.'
-        status: pending
-        evidence: ''
+        status: met
+        evidence: 'tools/work.ts snapshots prints every view snapshot (--json for scripts) and writes WORK.yml in place with --write.'
       - id: AC-2
         criterion: 'Tests cover the read mode, the write mode, and a validation pass after the write.'
-        status: pending
-        evidence: ''
+        status: met
+        evidence: 'tools/work_test.ts covers computeSnapshots, updateSnapshotsText, and CLI snapshots read and write modes, including validation before and after write and an idempotent second write; 26 work tests pass.'
       - id: AC-3
         criterion: 'Help text, tools/README.md, and doc/work-management.md document the new command, and checks pass.'
-        status: pending
-        evidence: ''
+        status: met
+        evidence: 'Help text, tools/README.md, doc/work-management.md, and AGENTS.md document snapshots; deno check, deno lint, dprint check, and work.ts validate pass.'
     verification:
       - check: 'Run work tool tests'
         command: 'deno test --config=tools/deno.json --allow-read --allow-write --allow-run tools/work_test.ts'
         expected: 'All tests pass'
-        status: pending
-        result: ''
+        status: passed
+        result: '26 passed, 0 failed with deno test --config=tools/deno.json --allow-read --allow-write --allow-run tools/work_test.ts.'
       - check: 'Lint and type-check the work tool and tests'
         command: 'deno check --config=tools/deno.json tools/work.ts tools/work_test.ts tools/lint.js && deno lint --config=tools/deno.json tools/work.ts tools/work_test.ts tools/lint.js'
         expected: 'Type check and lint report no problems'
-        status: pending
-        result: ''
+        status: passed
+        result: 'deno check and deno lint exit 0.'
       - check: 'Validate WORK.yml'
         command: 'deno run -A tools/work.ts validate'
         expected: 'WORK.yml is valid with 0 errors'
-        status: pending
-        result: ''
+        status: passed
+        result: 'WORK.yml is valid (54 tasks, 12 families, 12 research, 14 archive).'
       - check: 'Check formatting of changed files'
         command: 'deno run -A --no-config npm:dprint@0.47.2 check --config=.dprint.json tools/work.ts tools/work_test.ts tools/README.md doc/work-management.md AGENTS.md WORK.yml'
         expected: 'All files are formatted'
-        status: pending
-        result: ''
+        status: passed
+        result: 'dprint check exit 0 for all changed files including WORK.yml.'
     history:
       - date: '2026-12-23'
         event: created
@@ -3881,19 +3783,25 @@ tasks:
       - date: '2026-12-23'
         event: planned
         note: 'Scoped a read and write snapshot command with tests and docs.'
+      - date: '2026-12-24'
+        event: started
+        note: 'Started implementation and focused checks.'
+      - date: '2026-12-24'
+        event: completed
+        note: 'Verified the snapshots [--write] command, added read, write, and validation tests, and documented the command in tools/README.md, doc/work-management.md, and AGENTS.md.'
   - id: T-0053
     title: 'Add a JSON Schema for WORK.yml'
     family: FAM-012
     plan_ids:
       - PLAN-005
-    status: ready
+    status: done
     priority: P2
     size: M
     difficulty: moderate
     horizon: next
-    owner: 'unassigned'
+    owner: 'coding-agent'
     created: '2026-12-23'
-    updated: '2026-12-23'
+    updated: '2026-12-24'
     profile: process
     summary: 'Provide a JSON Schema for WORK.yml that describes sections, fields, enums, ID patterns, and links so editors give autocomplete and error checks.'
     scope:
@@ -3909,32 +3817,32 @@ tasks:
     acceptance_criteria:
       - id: AC-1
         criterion: 'tools/work.schema.json covers every top-level section, required field, enum value, and ID pattern that tools/work.ts checks.'
-        status: pending
-        evidence: ''
+        status: met
+        evidence: 'tools/work.schema.json covers top-level sections, required fields, properties, enums, ID patterns, selector fields, required views, and required profiles.'
       - id: AC-2
         criterion: 'A test checks that schema enums and required fields match the validator lists, and WORK.yml points editors to the schema.'
-        status: pending
-        evidence: ''
+        status: met
+        evidence: 'tools/work_test.ts compares schema required fields, properties, enums, and ID patterns with the validator exports, and checks the schema modeline on line 1 of WORK.yml.'
       - id: AC-3
         criterion: 'Docs describe editor setup with the schema, and checks pass.'
-        status: pending
-        evidence: ''
+        status: met
+        evidence: 'doc/work-management.md Editor setup and tools/README.md describe editor setup; tests, check, lint, dprint, and validate pass.'
     verification:
       - check: 'Run work tool tests'
         command: 'deno test --config=tools/deno.json --allow-read --allow-write --allow-run tools/work_test.ts'
         expected: 'All tests pass'
-        status: pending
-        result: ''
+        status: passed
+        result: '26 passed, 0 failed after adding the WORK.yml schema modeline.'
       - check: 'Validate WORK.yml'
         command: 'deno run -A tools/work.ts validate'
         expected: 'WORK.yml is valid with 0 errors'
-        status: pending
-        result: ''
+        status: passed
+        result: 'WORK.yml is valid (54 tasks, 12 families, 12 research, 14 archive).'
       - check: 'Check formatting of changed files'
         command: 'deno run -A --no-config npm:dprint@0.47.2 check --config=.dprint.json tools/work.schema.json tools/work_test.ts tools/README.md doc/work-management.md WORK.yml'
         expected: 'All files are formatted'
-        status: pending
-        result: ''
+        status: passed
+        result: 'dprint check exit 0 for all changed files including WORK.yml.'
     history:
       - date: '2026-12-23'
         event: created
@@ -3942,19 +3850,25 @@ tasks:
       - date: '2026-12-23'
         event: planned
         note: 'Scoped the schema, model comment, drift test, and docs.'
+      - date: '2026-12-24'
+        event: started
+        note: 'Started implementation and focused checks.'
+      - date: '2026-12-24'
+        event: completed
+        note: 'Added tools/work.schema.json, exported SELECTOR_FIELDS for drift checks, added schema drift tests, added the WORK.yml modeline, and documented editor setup.'
   - id: T-0054
     title: 'Test that file paths named in docs exist'
     family: FAM-012
     plan_ids:
       - PLAN-005
-    status: ready
+    status: done
     priority: P2
     size: S
     difficulty: simple
     horizon: next
-    owner: 'unassigned'
+    owner: 'coding-agent'
     created: '2026-12-23'
-    updated: '2026-12-23'
+    updated: '2026-12-24'
     profile: process
     summary: 'Add a test that checks repository paths named in AGENTS.md, CLAUDE.md, doc/, and tools READMEs exist, so renames fail fast.'
     scope:
@@ -3969,32 +3883,32 @@ tasks:
     acceptance_criteria:
       - id: AC-1
         criterion: 'The test fails when a named repository path does not exist and passes on the current tree.'
-        status: pending
-        evidence: ''
+        status: met
+        evidence: 'tools/work_test.ts repository path test passes on the current tree; the negative test proves missing code paths and missing links are reported.'
       - id: AC-2
         criterion: 'The test ignores commands, URLs, and placeholders, and the docs state the path reference rules.'
-        status: pending
-        evidence: ''
+        status: met
+        evidence: 'The test ignores commands, URLs, branch placeholders, and bare names; doc/work-management.md Path references in docs and AGENTS.md state the rules; CLAUDE.md branch examples use feature/<name> and fix/<name>.'
       - id: AC-3
         criterion: 'Work tool tests, lint, and type checks pass.'
-        status: pending
-        evidence: ''
+        status: met
+        evidence: 'Work tool tests (26 passed), deno check, deno lint, and validate pass.'
     verification:
       - check: 'Run work tool tests'
         command: 'deno test --config=tools/deno.json --allow-read --allow-write --allow-run tools/work_test.ts'
         expected: 'All tests pass'
-        status: pending
-        result: ''
+        status: passed
+        result: '26 passed, 0 failed.'
       - check: 'Lint and type-check the work tool and tests'
         command: 'deno check --config=tools/deno.json tools/work.ts tools/work_test.ts tools/lint.js && deno lint --config=tools/deno.json tools/work.ts tools/work_test.ts tools/lint.js'
         expected: 'Type check and lint report no problems'
-        status: pending
-        result: ''
+        status: passed
+        result: 'deno check and deno lint exit 0.'
       - check: 'Validate WORK.yml'
         command: 'deno run -A tools/work.ts validate'
         expected: 'WORK.yml is valid with 0 errors'
-        status: pending
-        result: ''
+        status: passed
+        result: 'WORK.yml is valid (54 tasks, 12 families, 12 research, 14 archive).'
     history:
       - date: '2026-12-23'
         event: created
@@ -4002,19 +3916,25 @@ tasks:
       - date: '2026-12-23'
         event: planned
         note: 'Scoped path extraction, false-positive rules, and tests.'
+      - date: '2026-12-24'
+        event: started
+        note: 'Started implementation and focused checks.'
+      - date: '2026-12-24'
+        event: completed
+        note: 'Added the repository path check over AGENTS.md, CLAUDE.md, doc/, and tools/README.md, with documented path rules and legacy libs/cli_parser shorthand.'
   - id: T-0055
     title: 'Document the file rename procedure'
     family: FAM-012
     plan_ids:
       - PLAN-005
-    status: ready
+    status: done
     priority: P3
     size: XS
     difficulty: simple
     horizon: next
-    owner: 'unassigned'
+    owner: 'coding-agent'
     created: '2026-12-23'
-    updated: '2026-12-23'
+    updated: '2026-12-24'
     profile: docs
     summary: 'Add a short procedure to doc/work-management.md for renaming tracked files: update references, docs, lint allowlists, tracker fields, and tests, then run validation and search for old names.'
     scope:
@@ -4026,23 +3946,23 @@ tasks:
     acceptance_criteria:
       - id: AC-1
         criterion: 'The checklist covers references, docs, lint allowlists, the tracker field, tool defaults, tests, validation, and a search for old names.'
-        status: pending
-        evidence: ''
+        status: met
+        evidence: 'doc/work-management.md Renaming a tracked file covers git mv, code and config references, docs, lint allowlists and tool defaults, WORK.yml tracker fields, tests, validate, format, lint, and a repeat search for old names.'
       - id: AC-2
         criterion: 'AGENTS.md points to the checklist and the changed docs are formatted.'
-        status: pending
-        evidence: ''
+        status: met
+        evidence: 'AGENTS.md section 8 points to the rename checklist; dprint check passes for both files.'
     verification:
       - check: 'Check formatting of changed files'
         command: 'deno run -A --no-config npm:dprint@0.47.2 check --config=.dprint.json doc/work-management.md AGENTS.md'
         expected: 'All files are formatted'
-        status: pending
-        result: ''
+        status: passed
+        result: 'dprint check exit 0 for doc/work-management.md and AGENTS.md.'
       - check: 'Validate WORK.yml'
         command: 'deno run -A tools/work.ts validate'
         expected: 'WORK.yml is valid with 0 errors'
-        status: pending
-        result: ''
+        status: passed
+        result: 'WORK.yml is valid (54 tasks, 12 families, 12 research, 14 archive).'
     history:
       - date: '2026-12-23'
         event: created
@@ -4051,189 +3971,74 @@ tasks:
         event: planned
         note: 'Scoped a short rename checklist and one pointer in AGENTS.md.'
 
-  - id: T-0056
-    title: 'Fix work tool README examples after archiving'
-    family: FAM-012
-    plan_ids:
-      - PLAN-005
-    status: done
-    priority: P3
-    size: XS
-    difficulty: simple
-    horizon: current
-    owner: 'coding-agent'
-    created: '2026-12-23'
-    updated: '2026-12-23'
-    profile: docs
-    summary: 'Replace archived T-0001 in tools/README.md examples with live task T-0012 after the PR review found the commands failed.'
-    scope:
-      - tools/README.md
-    deliverables:
-      - 'tools/README.md examples that use live task T-0012'
-    acceptance_criteria:
-      - id: AC-1
-        criterion: 'The show, requirements, and trace examples in tools/README.md use a live task ID and run without an unknown id error.'
-        status: met
-        evidence: 'tools/README.md now uses T-0012 in the show, requirements, and trace examples; show T-0012, requirements T-0012, and trace T-0012 exit 0.'
-    verification:
-      - check: 'Run documented example commands'
-        command: 'deno run -A tools/work.ts show T-0012 && deno run -A tools/work.ts requirements T-0012 && deno run -A tools/work.ts trace T-0012'
-        expected: 'All three commands exit 0'
-        status: passed
-        result: 'All three commands exited 0 after the README update.'
-      - check: 'Check formatting and validate WORK.yml'
-        command: 'deno run -A tools/work.ts validate && deno run -A --no-config npm:dprint@0.47.2 check --config=.dprint.json WORK.yml tools/README.md'
-        expected: 'Validation and format check pass'
-        status: passed
-        result: 'Validation passed and dprint check exited 0.'
-    history:
-      - date: '2026-12-23'
-        event: created
-        note: 'PR review found that tools/README.md used archived T-0001 in three examples.'
-      - date: '2026-12-23'
-        event: planned
-        note: 'Planned to switch the examples to live task T-0012 and run them.'
-      - date: '2026-12-23'
+      - date: '2026-12-24'
         event: started
-        note: 'Updated the three examples.'
-      - date: '2026-12-23'
+        note: 'Started implementation and focused checks.'
+      - date: '2026-12-24'
         event: completed
-        note: 'Examples now use T-0012 and pass.'
-  - id: T-0057
-    title: 'Resolve archived task IDs in show, requirements, and trace'
-    family: FAM-012
+        note: 'Added the file rename checklist to doc/work-management.md and pointed to it from AGENTS.md.'
+  - id: T-0059
+    title: 'Honor optionalDependencies in resolver, lockfile, and pm inspection paths'
+    family: FAM-005
     plan_ids:
-      - PLAN-005
-    status: done
+      - PLAN-009
+    status: proposed
     priority: P2
-    size: S
-    difficulty: simple
-    horizon: next
-    owner: 'coding-agent'
-    created: '2026-12-23'
-    updated: '2026-12-23'
-    profile: process
-    summary: 'PR review found that show, requirements, and trace only look up live tasks, so archived task IDs fail. Resolve archived T-NNNN IDs through archive.task_ref and show the archive entry or a clear pointer.'
+    size: M
+    difficulty: moderate
+    horizon: future
+    owner: 'unassigned'
+    created: '2026-12-24'
+    updated: '2026-12-24'
+    profile: runtime
+    research_ids:
+      - RS-011
+    summary: 'T-0024 added optionalDependencies to PackageJsonDeps and the npm installer, but resolver, lockfile, BYONM, local installer, and pm why/deps paths still read only dependencies and devDependencies. Teach those paths about optional dependencies with tests.'
     scope:
-      - tools/work.ts
-      - tools/work_test.ts
-      - tools/README.md
-      - doc/work-management.md
-      - WORK.yml
+      - libs/resolver/workspace.rs
+      - libs/resolver/npm/byonm.rs
+      - libs/resolver/lockfile.rs
+      - libs/config/workspace/mod.rs
+      - cli/tools/installer/local.rs
+      - cli/tools/pm/why.rs
+      - cli/tools/pm/deps.rs
     deliverables:
-      - 'Archived task ID lookup for show, requirements, and trace'
-      - 'Tests for archived task ID lookup and a missing ID'
-      - 'Docs and README notes for archived ID queries'
+      - 'Resolver, lockfile, BYONM, and pm inspection paths include optionalDependencies'
+      - 'PackageJsonDepKind or KeyPart reports optional dependencies distinctly'
+      - 'Focused specs for run, lockfile, why, and deps with optional dependencies'
     acceptance_criteria:
       - id: AC-1
-        criterion: 'show, requirements, and trace accept an archived T-NNNN and print the archive entry or a clear message that names the archive ID.'
-        status: met
-        evidence: 'show T-0001 prints ARC-011 with task_ref T-0001. requirements T-0001 prints that it is archived as ARC-011 and the JSON form returns archived_as ARC-011. trace T-0001 reports kind archive with entry ARC-011.'
+        criterion: 'Resolver, lockfile, and BYONM consumers include optionalDependencies the same way the installer does.'
+        status: pending
+        evidence: ''
       - id: AC-2
-        criterion: 'Tests cover an archived task ID and a missing ID, and the work tool checks pass.'
-        status: met
-        evidence: 'The CLI test resolves archived task IDs through archive task_ref and covers show, requirements text and JSON, trace, and a missing ID. 17 tests passed; deno check and deno lint exited 0.'
-    verification:
-      - check: 'Run work tool tests'
-        command: 'deno test --config=tools/deno.json --allow-read --allow-write --allow-run tools/work_test.ts'
-        expected: 'All tests pass'
-        status: passed
-        result: '17 passed, 0 failed.'
-      - check: 'Lint and type-check the work tool and tests'
-        command: 'deno check --config=tools/deno.json tools/work.ts tools/work_test.ts tools/lint.js && deno lint --config=tools/deno.json tools/work.ts tools/work_test.ts tools/lint.js'
-        expected: 'Type check and lint report no problems'
-        status: passed
-        result: 'deno check and deno lint exited 0 with no problems.'
-      - check: 'Validate WORK.yml'
-        command: 'deno run -A tools/work.ts validate'
-        expected: 'WORK.yml is valid with 0 errors'
-        status: passed
-        result: 'WORK.yml is valid (53 tasks, 12 families, 12 research, 14 archive), exit 0.'
-      - check: 'Check formatting of changed files'
-        command: 'deno run -A --no-config npm:dprint@0.47.2 check --config=.dprint.json tools/work.ts tools/work_test.ts tools/README.md doc/work-management.md WORK.yml'
-        expected: 'All files are formatted'
-        status: passed
-        result: 'dprint check exited 0 for all changed files.'
-    history:
-      - date: '2026-12-23'
-        event: created
-        note: 'Added from the PR review finding that archived task IDs fail in show, requirements, and trace.'
-      - date: '2026-12-23'
-        event: planned
-        note: 'Scoped archive task_ref lookup and tests.'
-      - date: '2026-12-23'
-        event: started
-        note: 'Added the archived task lookup helper and updated show, requirements, and trace.'
-      - date: '2026-12-23'
-        event: completed
-        note: 'Archived task IDs resolve to archive entries; tests and checks passed.'
-  - id: T-0058
-    title: 'Document the local Rust build setup for T-0027 checks'
-    family: FAM-012
-    plan_ids:
-      - PLAN-005
-    status: done
-    priority: P2
-    size: S
-    difficulty: simple
-    horizon: current
-    owner: 'coding-agent'
-    created: '2026-12-23'
-    updated: '2026-12-23'
-    profile: docs
-    summary: 'Record the local rustup toolchain, CMake and libclang locations, environment values, and /tmp restore steps so the T-0027 checks can run again after /tmp resets.'
-    scope:
-      - doc/local-rust-build.md
-      - doc/README.md
-      - doc/testing.md
-      - CLAUDE.md
-      - WORK.yml
-    deliverables:
-      - 'doc/local-rust-build.md with tool locations, /tmp restore commands, environment values, and T-0027 check commands'
-      - 'Links to the new page from doc/README.md, doc/testing.md, and CLAUDE.md'
-    acceptance_criteria:
-      - id: AC-1
-        criterion: 'The new doc lists the rustup toolchain, CMake and libclang locations, and the PATH, LIBCLANG_PATH, and BINDGEN_EXTRA_CLANG_ARGS values.'
-        status: met
-        evidence: 'doc/local-rust-build.md lists Rust 1.95.0 in $HOME/.cargo/bin and $HOME/.rustup, CMake 4.5.1 at /tmp/cmakepkg/cmake/data/bin/cmake, libclang 18.1.1 at /tmp/libclang/libclang-18.1.1.data/platlib/clang/native, and the PATH, LIBCLANG_PATH, and BINDGEN_EXTRA_CLANG_ARGS values. The documented pip commands recreated CMake 4.5.1 and downloaded the libclang 18.1.1 wheel in test directories.'
-      - id: AC-2
-        criterion: 'The new doc gives commands that recreate the /tmp tools and repeat the T-0027 checks after a /tmp reset.'
-        status: met
-        evidence: 'The doc gives pip, unzip, and curl commands to restore CMake, libclang, and the Deno CLI under /tmp, plus a restore checklist. With the documented environment, the parser tests passed 386 tests, cargo check exited 0, cargo build built deno, denort, and test_server, and ./x test-spec flags passed 43 tests.'
+        criterion: 'pm why and pm deps report optional dependencies distinctly.'
+        status: pending
+        evidence: ''
       - id: AC-3
-        criterion: 'Project docs link to the new page, the changed files are formatted, and WORK.yml validates.'
-        status: met
-        evidence: 'doc/README.md, doc/testing.md, and CLAUDE.md link to doc/local-rust-build.md. dprint check exits 0 for the changed files and WORK.yml validates.'
+        criterion: 'Focused specs and compile checks pass.'
+        status: pending
+        evidence: ''
     verification:
-      - check: 'Verify the documented tool and environment values'
-        command: 'export PATH="/tmp/cmakepkg/cmake/data/bin:$HOME/.cargo/bin:/tmp/deno-bin:$PATH" && export LIBCLANG_PATH="/tmp/libclang/libclang-18.1.1.data/platlib/clang/native" && export BINDGEN_EXTRA_CLANG_ARGS="-I/usr/lib/gcc/x86_64-linux-gnu/13/include -I/usr/include -I/usr/include/x86_64-linux-gnu" && rustc --version && cargo --version && cmake --version && test -f "$LIBCLANG_PATH/libclang.so" && deno --version'
-        expected: 'Tool versions match the doc and libclang.so exists'
-        status: passed
-        result: 'rustc 1.95.0 (59807616e 2026-04-14), cargo 1.95.0 (f2d3ce0bd 2026-03-21), cmake 4.5.1, and deno 2.9.10; libclang.so present. The documented pip commands recreated CMake 4.5.1 and downloaded the libclang 18.1.1 wheel in test directories.'
-      - check: 'Run T-0027 checks with the documented environment'
-        command: 'cargo test -p deno_cli_parser --lib --features deno_core/v8 && cargo check -p deno -p deno_cli_parser && cargo build -p deno -p denort -p test_server --bin deno --bin denort --bin test_server && ./x test-spec flags'
-        expected: '386 parser tests pass, cargo check exits 0, the three binaries build, and 43 flag spec tests pass'
-        status: passed
-        result: '386 parser tests passed and 0 failed. cargo check exited 0. cargo build exited 0 and built deno, denort, and test_server. ./x test-spec flags exited 0 with 43 tests passed.'
-      - check: 'Validate WORK.yml and format changed files'
-        command: 'deno run -A tools/work.ts validate && deno run -A --no-config npm:dprint@0.47.2 check --config=.dprint.json doc/local-rust-build.md doc/README.md doc/testing.md CLAUDE.md WORK.yml'
-        expected: 'Validation passes and dprint check exits 0'
-        status: passed
-        result: 'WORK.yml is valid (54 tasks, 12 families, 12 research, 14 archive) and dprint check exited 0 for all five changed files.'
+      - check: 'Compile the CLI'
+        command: 'cargo check -p deno'
+        expected: 'Compile succeeds'
+        status: pending
+        result: ''
+      - check: 'Run focused pm and install specs'
+        command: './x test-spec install'
+        expected: 'All matching tests pass'
+        status: pending
+        result: ''
+    depends_on:
+      - T-0024
     history:
-      - date: '2026-12-23'
+      - date: '2026-12-24'
         event: created
-        note: 'Record the local Rust setup so the T-0027 checks can run again after a /tmp reset.'
-      - date: '2026-12-23'
-        event: planned
-        note: 'Scoped the new doc, index links, and restore steps.'
-      - date: '2026-12-23'
-        event: started
-        note: 'Wrote doc/local-rust-build.md and linked it from the project docs.'
-      - date: '2026-12-23'
-        event: completed
-        note: 'Documented the rustup, CMake, and libclang setup and restore steps. The documented environment passed the T-0027 parser, check, build, and flag spec checks.'
+        note: 'Recorded the remaining consumers that still read only dependencies and devDependencies after T-0024.'
 
+    requirements:
+      - REQ-006
 research:
   - id: RS-001
     title: 'Baseline repository review'
@@ -4277,8 +4082,12 @@ research:
     linked_task_ids: []
     linked_archive_ids:
       - ARC-011
+      - ARC-017
+      - ARC-018
+      - ARC-019
+      - ARC-020
     opened: '2026-12-22'
-    updated: '2026-12-23'
+    updated: '2026-12-24'
   - id: RS-002
     title: 'V8 15.8 ownership and GC buffer audit'
     status: concluded
@@ -4296,6 +4105,8 @@ research:
       - 'Remaining raw pointers sit in the libuv wrapper interop in stream_wrap.rs, stream_wrap_state.rs, pipe_wrap.rs, and handle_wrap.rs; T-0005 audits them.'
       - 'Some TODO(v8) markers do not name a follow-up task or owner.'
       - 'The local V8 checkout is external, so V8 work needs a documented sync process.'
+      - 'The T-0005 audit documented or converted the remaining raw pointers: the StreamHandleData back-pointer is nulled before drop, raw isolate pointers stay on the event-loop thread, write and shutdown request boxes are reclaimed once in completion callbacks, request data uses the opaque RequestToken, ConnectReqData keeps repr(C) ownership, and Handle::New is nulled after uv_close.'
+      - 'An onread length guard rejects libuv nread values above the buffer length; the node::stream_wrap_gc_lifetime spec exercises pending write, shutdown, and connect requests plus onread buffers under forced GC.'
     sources:
       - kind: commit
         ref: 83291dd2e
@@ -4321,7 +4132,7 @@ research:
       - 'Track V8 and wrapper follow-ups as T-0005 and T-0007 under FAM-001.'
       - 'Record the V8 update and ownership changes as archive entries ARC-003, ARC-005, and ARC-006.'
     open_questions:
-      - 'Which raw-pointer interop paths in the Node libuv wrappers still depend on manual lifetime rules?'
+      - 'Which TLSWrap write-request raw pointers remain outside the four audited wrapper files?'
     linked_task_ids:
       - T-0005
       - T-0007
@@ -4329,8 +4140,9 @@ research:
       - ARC-003
       - ARC-005
       - ARC-006
+      - ARC-026
     opened: '2026-12-22'
-    updated: '2026-12-22'
+    updated: '2026-12-24'
   - id: RS-003
     title: 'Node compatibility gap analysis'
     status: concluded
@@ -4371,18 +4183,18 @@ research:
       - 'Should module.register hooks be marked stable after async hooks pass?'
       - 'Which ignored compat bucket gives the best value per unit of effort first?'
     linked_task_ids:
-      - T-0012
       - T-0013
       - T-0014
       - T-0015
       - T-0016
       - T-0017
-    linked_archive_ids: []
+    linked_archive_ids:
+      - ARC-015
     opened: '2026-12-22'
-    updated: '2026-12-22'
+    updated: '2026-12-24'
   - id: RS-004
     title: 'TypeScript checker strategy after the 2.9.9 rollback'
-    status: open
+    status: concluded
     question: 'Should Deno keep the vendored TypeScript fork or adopt the native tsgo checker?'
     context: >-
       Deno 2.9.9 rolled back the TypeScript checker change in a series of
@@ -4398,6 +4210,9 @@ research:
       - '--unstable-tsgo is parsed and stored but no checker path reads it.'
       - 'TsServer wraps one checker variant, so it adds no backend abstraction yet.'
       - 'Fork upgrades require manual steps and a large review.'
+      - 'The 2.9.9 rollback and the restore of the forked checker (#37198) leave the vendored fork in cli/tsc/00_typescript.js as the shipped checker; --unstable-tsgo is parsed and stored but read by no checker path, and cli/lsp/ts_server.rs wraps only the fork.'
+      - 'The failed native tsc default showed that switching the checker without diagnostic parity and cold-check benchmarks breaks builds; the repository has no parity or benchmark data for tsgo yet.'
+      - 'Fork upgrades stay a manual, large review step in cli/tsc/README.md, which is the main maintenance cost of keeping the fork.'
     sources:
       - kind: commit
         ref: e7b39ebd5
@@ -4413,19 +4228,22 @@ research:
         ref: cli/lsp/ts_server.rs
       - kind: review
         ref: RS-001 baseline review notes
-    decisions: []
+    decisions:
+      - 'Keep the vendored TypeScript fork as the supported checker for now; do not adopt native tsgo as the default without diagnostic parity and benchmark evidence.'
+      - 'Remove the dead --unstable-tsgo flag and the single-variant TsServer (T-0032), and automate the fork upgrade with a reproducible script and CI drift check (T-0033).'
+      - 'Revisit native tsgo only with a new research entry that records diagnostic parity and cold-check benchmark results.'
     open_questions:
-      - 'Which checker gives correct diagnostics and faster cold check on the Deno repository?'
-      - 'Can a fork update be reproduced by a script with a small reviewable patch set?'
-      - 'What migration path protects users of type stripping and the LSP?'
+      - 'What diagnostic parity and cold-check benchmark results would justify revisiting native tsgo?'
+      - 'Which fork patches are required, and can they be reduced to a scripted patch set?'
     linked_task_ids:
       - T-0031
       - T-0032
       - T-0033
     linked_archive_ids:
       - ARC-001
+      - ARC-026
     opened: '2026-12-22'
-    updated: '2026-12-22'
+    updated: '2026-12-24'
   - id: RS-005
     title: 'jsr CLI delegation review'
     status: concluded
@@ -4756,10 +4574,11 @@ research:
       - T-0024
       - T-0025
       - T-0026
+      - T-0059
     linked_archive_ids:
       - ARC-004
     opened: '2026-12-22'
-    updated: '2026-12-22'
+    updated: '2026-12-24'
   - id: RS-012
     title: 'Unstable flags and tooling drift audit'
     status: concluded
@@ -4801,14 +4620,13 @@ research:
     open_questions:
       - 'Which deprecated flags need a full release of warnings before removal?'
     linked_task_ids:
-      - T-0027
       - T-0028
       - T-0029
       - T-0030
-    linked_archive_ids: []
+    linked_archive_ids:
+      - ARC-016
     opened: '2026-12-22'
-    updated: '2026-12-22'
-
+    updated: '2026-12-24'
 archive:
   - id: ARC-001
     title: 'TypeScript checker rollback in 2.9.9'
@@ -5239,6 +5057,363 @@ archive:
     archived_on: '2026-12-23'
     archived_by: 'coding-agent'
 
+  - id: ARC-015
+    title: 'Return an error for relative specifiers without a parent in node resolution'
+    status: completed
+    closed: '2026-12-24'
+    family: FAM-003
+    goal_ids:
+      - G-002
+    summary: >-
+      libs/node_resolver/analyze.rs called todo!() when a relative specifier had
+      no parent. Replace the panic with a resolution error and pin the behavior
+      with a unit test.
+    outcome: >-
+      Relative specifiers without a parent now return InvalidModuleSpecifierError
+      instead of panicking. cargo test -p node_resolver passed 18 tests, and cargo
+      check and focused clippy passed.
+    evidence:
+      - 'Commit 6e676e57d adds the error path and the test_relative_specifier_without_parent_is_error unit test.'
+      - 'cargo test -p node_resolver: 18 passed, 0 failed; cargo check -p node_resolver exited 0.'
+    commits:
+      - 6e676e57d
+    lessons:
+      - 'A panic placeholder in a resolver hides bad input; return a typed resolution error and pin it with a unit test.'
+    follow_up_task_ids:
+      - T-0015
+      - T-0016
+      - T-0017
+    research_refs:
+      - RS-003
+    task_ref: T-0012
+    archived_on: '2026-12-26'
+    archived_by: 'coding-agent'
+  - id: ARC-016
+    title: 'Remove stale v2.5 warning and dead unstable flags'
+    status: completed
+    closed: '2026-12-23'
+    family: FAM-006
+    goal_ids:
+      - G-004
+    summary: >-
+      Remove the stale TODO to remove the legacy --unstable warning and remove or
+      deprecate the no-op lockfile-v5 and node-globals unstable flags.
+    outcome: >-
+      The legacy --unstable warning path was replaced by an explicit rejection
+      with migration guidance, and the no-op flags were deprecated. Parser tests
+      (386), cargo check, and 43 flag spec tests passed.
+    evidence:
+      - 'Commit 391d955c2 rejects legacy --unstable and deprecates the no-op flags.'
+      - 'Commit 2f374bfd1 records the passing parser, cargo check, and flag spec checks.'
+      - 'cargo test -p deno_cli_parser --lib --features deno_core/v8: 386 passed, including deprecated_unstable_flags; ./x test-spec flags: 43 passed.'
+    commits:
+      - 391d955c2
+      - 2f374bfd1
+    lessons:
+      - 'Remove dead flags or deprecate them explicitly; a parsed no-op flag misleads users.'
+    follow_up_task_ids:
+      - T-0030
+    research_refs:
+      - RS-012
+    task_ref: T-0027
+    archived_on: '2026-12-26'
+    archived_by: 'coding-agent'
+  - id: ARC-017
+    title: 'Archive completed work and record follow-up tasks'
+    status: completed
+    closed: '2026-12-23'
+    family: FAM-012
+    goal_ids:
+      - G-007
+    summary: >-
+      Archive T-0001, T-0048, T-0049, and T-0050 into ARC-011 through ARC-014, add
+      follow-up tasks T-0052 through T-0055, and update snapshots and tests.
+    outcome: >-
+      ARC-011 through ARC-014 hold the outcomes, evidence, commits, and lessons;
+      the four tasks left the live lists; follow-up tasks T-0052 through T-0055
+      are tracked under FAM-012 and PLAN-005.
+    evidence:
+      - 'Commit d8ffc4e76 archives the four tasks and adds the follow-up tasks.'
+      - 'WORK.yml validation, 16 work tool tests, deno check, deno lint, and dprint check passed.'
+    commits:
+      - d8ffc4e76
+    lessons:
+      - 'Archive work in the same change as the follow-up tasks so the record stays consistent.'
+      - 'Tests must use live task IDs when archived IDs leave the live lists.'
+    follow_up_task_ids:
+      - T-0052
+      - T-0053
+      - T-0054
+      - T-0055
+    research_refs:
+      - RS-001
+    task_ref: T-0051
+    archived_on: '2026-12-26'
+    archived_by: 'coding-agent'
+  - id: ARC-018
+    title: 'Fix work tool README examples after archiving'
+    status: completed
+    closed: '2026-12-23'
+    family: FAM-012
+    goal_ids:
+      - G-007
+    summary: >-
+      Replace archived T-0001 in the tools/README.md examples with the live task
+      T-0012 after PR review found that the example commands failed.
+    outcome: >-
+      The show, requirements, and trace examples in tools/README.md use live task
+      T-0012 and run successfully. T-0057 later made archived IDs resolve too.
+    evidence:
+      - 'Commit cd5b8d1fd includes the tools/README.md example update with the archived ID lookup feature.'
+      - 'deno run -A tools/work.ts show T-0012, requirements T-0012, and trace T-0012 exit 0.'
+    commits:
+      - cd5b8d1fd
+    lessons:
+      - 'Documentation examples must use IDs that work; test documented commands when the tool changes.'
+    follow_up_task_ids:
+      - T-0052
+    research_refs:
+      - RS-001
+    task_ref: T-0056
+    archived_on: '2026-12-26'
+    archived_by: 'coding-agent'
+  - id: ARC-019
+    title: 'Resolve archived task IDs in show, requirements, and trace'
+    status: completed
+    closed: '2026-12-23'
+    family: FAM-012
+    goal_ids:
+      - G-007
+    summary: >-
+      PR review found that show, requirements, and trace only looked up live
+      tasks, so archived task IDs failed. Resolve archived T-NNNN IDs through
+      archive.task_ref and show the archive entry or a clear pointer.
+    outcome: >-
+      Archived task IDs resolve to their archive entries in show, requirements,
+      and trace, with tests and validation passing.
+    evidence:
+      - 'Commit cd5b8d1fd adds the archived task lookup helper and updates show, requirements, and trace.'
+      - 'tools/work_test.ts covers resolving archived task IDs through archive.task_ref; deno test, deno check, deno lint, and validate passed.'
+    commits:
+      - cd5b8d1fd
+    lessons:
+      - 'Queries must keep working after work leaves the live lists; resolve archived IDs through archive.task_ref.'
+    follow_up_task_ids:
+      - T-0052
+    research_refs:
+      - RS-001
+    task_ref: T-0057
+    archived_on: '2026-12-26'
+    archived_by: 'coding-agent'
+  - id: ARC-020
+    title: 'Document the local Rust build setup for T-0027 checks'
+    status: completed
+    closed: '2026-12-23'
+    family: FAM-012
+    goal_ids:
+      - G-007
+    summary: >-
+      Record the local rustup toolchain, CMake and libclang locations, environment
+      values, and /tmp restore steps so the T-0027 checks can run again after /tmp
+      resets.
+    outcome: >-
+      doc/local-rust-build.md documents the tool locations, the environment
+      exports, the restore commands, and the T-0027 checks; doc/README.md,
+      doc/testing.md, and CLAUDE.md link to it.
+    evidence:
+      - 'Commit 1f31a43cf adds doc/local-rust-build.md and its links.'
+      - 'With the documented environment, the parser tests, cargo check, deno, denort, and test_server build, and 43 flag spec tests passed.'
+    commits:
+      - 1f31a43cf
+    lessons:
+      - 'Document environment recovery steps next to the checks that depend on them.'
+    follow_up_task_ids: []
+    research_refs:
+      - RS-001
+    task_ref: T-0058
+    archived_on: '2026-12-26'
+    archived_by: 'coding-agent'
+  - id: ARC-021
+    title: 'Release 2.9.4: V8 15.8 upgrade and Node and desktop fixes'
+    status: completed
+    closed: '2026-07-23'
+    family: FAM-012
+    goal_ids:
+      - G-007
+    summary: >-
+      Deno 2.9.4 upgraded V8 to 150.2.0 and delivered desktop HMR for React
+      Router, Buffer offset arguments, raw chacha20 ciphers, npm registry and
+      lockfile hardening, and many Node, net, and core fixes.
+    outcome: >-
+      Shipped on 2026-07-23. V8 ownership and GC buffer follow-ups from the
+      upgrade are tracked by T-0005 under RS-002.
+    evidence:
+      - 'Releases.md 2.9.4 section lists the V8 150.2.0 upgrade (#36098), desktop HMR (#35900), Buffer offset parameters (#35872), raw chacha20 (#36016), and the npm registry download fix (#36187).'
+      - 'Releases.md records the release date 2026-07-23.'
+    commits:
+      - '#36098'
+      - '#35900'
+      - '#35872'
+      - '#36016'
+      - '#36187'
+    lessons:
+      - 'A V8 upgrade needs follow-up ownership audits and GC buffer tests (T-0005).'
+      - 'Registry and lockfile fixes need tests with non-default registries.'
+    follow_up_task_ids:
+      - T-0005
+    archived_on: '2026-12-26'
+    archived_by: 'coding-agent'
+  - id: ARC-022
+    title: 'Release 2.9.5: experimental QuickJS backend and Node compat'
+    status: completed
+    closed: '2026-08-06'
+    family: FAM-012
+    goal_ids:
+      - G-007
+    summary: >-
+      Deno 2.9.5 added the experimental QuickJS backend, Blob and Body
+      textStream(), add --unscoped, task --members, and many Node compatibility,
+      fetch, HTTP, net, and npm fixes.
+    outcome: >-
+      Shipped on 2026-08-06. QuickJS behavior on development builds is tracked by
+      T-0039.
+    evidence:
+      - 'Releases.md 2.9.5 section lists the QuickJS backend (#36194), textStream() (#35616), add --unscoped (#36319), task --members (#35748), and Node compatibility fixes.'
+      - 'Releases.md records the release date 2026-08-06.'
+    commits:
+      - '#36194'
+      - '#35616'
+      - '#36319'
+      - '#35748'
+    lessons:
+      - 'Experimental engine support needs clear behavior when a development binary lacks the engine (T-0039).'
+    follow_up_task_ids:
+      - T-0039
+    archived_on: '2026-12-26'
+    archived_by: 'coding-agent'
+  - id: ARC-023
+    title: 'Release 2.9.6: desktop features and NAPI and core hardening'
+    status: completed
+    closed: '2026-08-27'
+    family: FAM-012
+    goal_ids:
+      - G-007
+    summary: >-
+      Deno 2.9.6 added desktop clipboard and menu item options, improved desktop
+      HMR and packaging, hardened NAPI finalizers and FFI buffers, and fixed many
+      Node, HTTP, fetch, and permission edge cases.
+    outcome: >-
+      Shipped on 2026-08-27. Desktop op gating and test coverage follow-ups are
+      T-0034 and T-0035.
+    evidence:
+      - 'Releases.md 2.9.6 section lists the desktop clipboard API (#35750), menu item options (#36649), NAPI and FFI fixes, zero-copy snapshot rehydration (#36680), and fetch and permission fixes.'
+      - 'Releases.md records the release date 2026-08-27.'
+    commits:
+      - '#35750'
+      - '#36649'
+      - '#36680'
+    lessons:
+      - 'Desktop features need explicit behavior outside desktop builds and helper tests (T-0034, T-0035).'
+    follow_up_task_ids:
+      - T-0034
+      - T-0035
+    archived_on: '2026-12-26'
+    archived_by: 'coding-agent'
+  - id: ARC-024
+    title: 'Release 2.9.7: permission and lockfile security fixes'
+    status: completed
+    closed: '2026-09-16'
+    family: FAM-012
+    goal_ids:
+      - G-007
+    summary: >-
+      Deno 2.9.7 fixed permission checks for multicast membership, unix sockets,
+      and tcp_wrap deny lists; validated lockfile tarball origins and registry
+      paths; refused symlink sqlite paths; and split OpCtx for core performance.
+    outcome: >-
+      Shipped on 2026-09-16. Op visibility and allowlist cleanup is tracked by
+      T-0018.
+    evidence:
+      - 'Releases.md 2.9.7 section lists the tcp_wrap deny list check (#36482), lockfile tarball origin and path validation (#36430, #36473), sqlite symlink refusal (#36357), multicast permission check (#36529), and the OpCtx split (#36693).'
+      - 'Releases.md records the release date 2026-09-16.'
+    commits:
+      - '#36482'
+      - '#36430'
+      - '#36473'
+      - '#36357'
+      - '#36529'
+      - '#36693'
+    lessons:
+      - 'Security fixes at permission and lockfile boundaries need regression tests for each accepted and rejected input.'
+    follow_up_task_ids:
+      - T-0018
+    archived_on: '2026-12-26'
+    archived_by: 'coding-agent'
+  - id: ARC-025
+    title: 'Release 2.9.8: fixes for compile, core, NAPI, and Node'
+    status: completed
+    closed: '2026-10-21'
+    family: FAM-012
+    goal_ids:
+      - G-007
+    summary: >-
+      Deno 2.9.8 fixed compile read permission checks, kept op contexts alive
+      until isolate disposal, skipped the V8 code cache in coverage, fixed NAPI
+      dataview bounds and callback handling, and aligned node X.509, mock, and
+      assert behavior.
+    outcome: >-
+      Shipped on 2026-10-21 with targeted fixes and dependency updates.
+    evidence:
+      - 'Releases.md 2.9.8 section lists the compile permission check (#36925), op context lifetime fix (#37026), coverage code cache skip (#36901), NAPI fixes (#36962, #36942), and Node fixes.'
+      - 'Releases.md records the release date 2026-10-21.'
+    commits:
+      - '#36925'
+      - '#37026'
+      - '#36901'
+      - '#36962'
+      - '#36942'
+    lessons:
+      - 'Permission checks and lifetime fixes need focused tests at the boundary.'
+    follow_up_task_ids: []
+    archived_on: '2026-12-26'
+    archived_by: 'coding-agent'
+  - id: ARC-026
+    title: 'Release 2.9.9: TypeScript checker rollback and libuv buffer fixes'
+    status: completed
+    closed: '2026-12-07'
+    family: FAM-012
+    goal_ids:
+      - G-007
+    summary: >-
+      Deno 2.9.9 shipped sync-types changes, a breaking check for export = under
+      ES modules, libuv buffer and resource fixes, and rolled back the native
+      TypeScript compiler to restore the vendored fork.
+    outcome: >-
+      Shipped on 2026-12-07. The checker strategy is decided in RS-004 and T-0031;
+      remaining wrapper and op follow-ups are T-0005 and T-0018.
+    evidence:
+      - 'Releases.md 2.9.9 section lists the native tsc feature commits (#36102, #36104, #35938), the reverts (#37057, #37088), the fork restore (#37198), and the libuv fixes (#37277, #37273, #37272).'
+      - 'WORK.yml baseline records release 2.9.9 on 2026-12-07 at commit c7d371898.'
+    commits:
+      - '#36102'
+      - '#37057'
+      - '#37088'
+      - '#37198'
+      - '#37277'
+      - '#37273'
+      - '#37272'
+    lessons:
+      - 'A checker default change needs benchmark and diagnostic parity evidence before release (RS-004).'
+      - 'Raw pointer and backing store fixes need GC lifetime tests (T-0005).'
+    follow_up_task_ids:
+      - T-0005
+      - T-0018
+      - T-0031
+    research_refs:
+      - RS-004
+      - RS-002
+    archived_on: '2026-12-26'
+    archived_by: 'coding-agent'
 discovery:
   model: >-
     Discovery is computed from the records in this file. Each view selects
@@ -5275,31 +5450,7 @@ discovery:
           - ready
         horizon:
           - next
-      snapshot:
-        - T-0002
-        - T-0003
-        - T-0005
-        - T-0006
-        - T-0008
-        - T-0010
-        - T-0013
-        - T-0014
-        - T-0018
-        - T-0021
-        - T-0022
-        - T-0024
-        - T-0025
-        - T-0028
-        - T-0031
-        - T-0034
-        - T-0035
-        - T-0039
-        - T-0041
-        - T-0042
-        - T-0052
-        - T-0053
-        - T-0054
-        - T-0055
+      snapshot: []
     - id: future
       name: 'Future proposals'
       question: 'Which tasks are proposed but not ready yet?'
@@ -5331,6 +5482,7 @@ discovery:
         - T-0045
         - T-0046
         - T-0047
+        - T-0059
     - id: blocked
       name: 'Blocked work'
       question: 'Which tasks are blocked right now?'
@@ -5347,12 +5499,31 @@ discovery:
         status:
           - done
       snapshot:
-        - T-0012
-        - T-0027
-        - T-0051
-        - T-0056
-        - T-0057
-        - T-0058
+        - T-0002
+        - T-0003
+        - T-0005
+        - T-0006
+        - T-0008
+        - T-0010
+        - T-0013
+        - T-0014
+        - T-0018
+        - T-0021
+        - T-0022
+        - T-0024
+        - T-0025
+        - T-0028
+        - T-0029
+        - T-0031
+        - T-0034
+        - T-0035
+        - T-0039
+        - T-0041
+        - T-0042
+        - T-0052
+        - T-0053
+        - T-0054
+        - T-0055
     - id: completed
       name: 'Archive of completed work'
       question: 'Which work is archived as completed, cancelled, or superseded?'
@@ -5373,6 +5544,18 @@ discovery:
         - ARC-012
         - ARC-013
         - ARC-014
+        - ARC-015
+        - ARC-016
+        - ARC-017
+        - ARC-018
+        - ARC-019
+        - ARC-020
+        - ARC-021
+        - ARC-022
+        - ARC-023
+        - ARC-024
+        - ARC-025
+        - ARC-026
     - id: research_open
       name: 'Open research'
       question: 'Which research questions are open or active?'
@@ -5382,7 +5565,6 @@ discovery:
           - open
           - active
       snapshot:
-        - RS-004
         - RS-010
     - id: high_priority
       name: 'High priority tasks'
@@ -5421,14 +5603,10 @@ discovery:
         - T-0002
         - T-0003
         - T-0004
-        - T-0051
         - T-0052
         - T-0053
         - T-0054
         - T-0055
-        - T-0056
-        - T-0057
-        - T-0058
   entry_points:
     - question: 'What should I work on right now?'
       view: ready_now
@@ -5593,7 +5771,7 @@ work_log:
       added follow-up tasks T-0052 through T-0055, and recorded this change as
       T-0051.
     refs:
-      - T-0051
+      - ARC-017
       - ARC-011
       - ARC-012
       - ARC-013
@@ -5611,8 +5789,8 @@ work_log:
       error and adds a unit test. T-0027 begins the legacy --unstable warning
       and dead flag cleanup.
     refs:
-      - T-0012
-      - T-0027
+      - ARC-015
+      - ARC-016
       - RS-003
       - RS-012
   - id: LOG-012
@@ -5626,8 +5804,8 @@ work_log:
       no-op, and parser tests are added. Rust checks for T-0027 are not_run
       until a toolchain is available.
     refs:
-      - T-0012
-      - T-0027
+      - ARC-015
+      - ARC-016
       - RS-003
       - RS-012
   - id: LOG-013
@@ -5639,8 +5817,8 @@ work_log:
       T-0056 and added follow-up T-0057 for archived task ID lookup in show,
       requirements, and trace.
     refs:
-      - T-0056
-      - T-0057
+      - ARC-018
+      - ARC-019
   - id: LOG-014
     date: '2026-12-23'
     actor: 'coding-agent'
@@ -5650,7 +5828,7 @@ work_log:
       IDs through archive task_ref. Added a CLI test for archived and missing
       IDs and documented the behavior.
     refs:
-      - T-0057
+      - ARC-019
   - id: LOG-015
     date: '2026-12-23'
     actor: 'coding-agent'
@@ -5660,7 +5838,7 @@ work_log:
       tests, cargo check for deno and deno_cli_parser, and 43 flag spec tests.
       T-0027 moved from review to done.
     refs:
-      - T-0027
+      - ARC-016
   - id: LOG-016
     date: '2026-12-23'
     actor: 'coding-agent'
@@ -5671,7 +5849,7 @@ work_log:
       doc/local-rust-build.md and linked it from doc/README.md, doc/testing.md,
       and CLAUDE.md. The T-0027 checks passed with the documented environment.
     refs:
-      - T-0058
+      - ARC-020
   - id: LOG-017
     date: '2026-12-24'
     actor: 'coding-agent'
@@ -5682,4 +5860,66 @@ work_log:
       drives resolve() with a root referrer. cargo test -p node_resolver,
       cargo check -p node_resolver, and cargo clippy for node_resolver passed.
     refs:
-      - T-0012
+      - ARC-015
+
+  - id: LOG-018
+    date: '2026-12-26'
+    actor: 'coding-agent'
+    action: 'archived'
+    summary: >-
+      Backfilled releases 2.9.4 through 2.9.9 into ARC-021 through ARC-026
+      (T-0003) and archived T-0012, T-0027, T-0051, T-0056, T-0057, and T-0058
+      into ARC-015 through ARC-020 with follow-ups; snapshots were refreshed.
+    refs:
+      - T-0003
+      - ARC-015
+      - ARC-016
+      - ARC-017
+      - ARC-018
+      - ARC-019
+      - ARC-020
+      - ARC-021
+      - ARC-022
+      - ARC-023
+      - ARC-024
+      - ARC-025
+      - ARC-026
+  - id: LOG-019
+    date: '2026-12-26'
+    actor: 'coding-agent'
+    action: 'task_completed'
+    summary: >-
+      Completed the ready task batch: documentation truth, Node resolver and
+      builtin tests, libuv pointer audit, async_cell safety comments, extension
+      parity test, structured clone fix, op allowlist guard, jsr CLI flags and
+      tests, optionalDependencies install, --no-save config behavior, tooling
+      hygiene, serve specifiers, TypeScript checker decision, desktop op gates
+      and tests, QuickJS dev-build error, Node compat flaky mode and hashing,
+      x integration and WPT commands, and the work tracker snapshot, schema,
+      path test, and rename procedure.
+    refs:
+      - T-0002
+      - T-0003
+      - T-0005
+      - T-0006
+      - T-0008
+      - T-0010
+      - T-0013
+      - T-0014
+      - T-0018
+      - T-0021
+      - T-0022
+      - T-0024
+      - T-0025
+      - T-0028
+      - T-0029
+      - T-0031
+      - T-0034
+      - T-0035
+      - T-0039
+      - T-0041
+      - T-0042
+      - T-0052
+      - T-0053
+      - T-0054
+      - T-0055
