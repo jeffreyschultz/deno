@@ -14,6 +14,7 @@
  *   deno run -A tools/work.ts search <text>
  *   deno run -A tools/work.ts requirements <T-ID>
  *   deno run -A tools/work.ts trace <ID>
+ *   deno run -A tools/work.ts snapshots [--write]
  *
  * Every command accepts --json and --file <path>.
  */
@@ -320,7 +321,7 @@ export type AnyEntry =
 
 export const DEFAULT_WORK_PATH = new URL("../WORK.yml", import.meta.url);
 
-const TOP_LEVEL_KEYS = [
+export const TOP_LEVEL_KEYS = [
   "work",
   "goals",
   "families",
@@ -334,7 +335,7 @@ const TOP_LEVEL_KEYS = [
   "work_log",
 ];
 
-const TASK_STATUSES = [
+export const TASK_STATUSES = [
   "proposed",
   "ready",
   "in_progress",
@@ -342,18 +343,27 @@ const TASK_STATUSES = [
   "in_review",
   "done",
 ] as const;
-const ARCHIVE_STATUSES = ["completed", "cancelled", "superseded"] as const;
-const RESEARCH_STATUSES = [
+export const ARCHIVE_STATUSES = [
+  "completed",
+  "cancelled",
+  "superseded",
+] as const;
+export const RESEARCH_STATUSES = [
   "open",
   "active",
   "concluded",
   "superseded",
 ] as const;
-const PRIORITIES = ["P0", "P1", "P2", "P3"] as const;
-const SIZES = ["XS", "S", "M", "L", "XL"] as const;
-const DIFFICULTIES = ["simple", "moderate", "hard"] as const;
-const HORIZONS = ["current", "next", "future"] as const;
-const VIEW_SECTIONS = ["tasks", "archive", "research"] as const;
+export const PRIORITIES = ["P0", "P1", "P2", "P3"] as const;
+export const SIZES = ["XS", "S", "M", "L", "XL"] as const;
+export const DIFFICULTIES = ["simple", "moderate", "hard"] as const;
+export const HORIZONS = ["current", "next", "future"] as const;
+export const VIEW_SECTIONS = ["tasks", "archive", "research"] as const;
+export const SELECTOR_FIELDS = {
+  tasks: ["status", "horizon", "family", "priority", "size", "difficulty"],
+  archive: ["status", "family"],
+  research: ["status"],
+} as const;
 const REQUIRED_TRANSITIONS: Record<TaskStatus, readonly string[]> = {
   proposed: ["ready", "archived"],
   ready: ["in_progress", "blocked", "proposed"],
@@ -362,36 +372,41 @@ const REQUIRED_TRANSITIONS: Record<TaskStatus, readonly string[]> = {
   "in_review": ["done", "in_progress", "archived"],
   done: ["archived", "in_progress"],
 };
-const GOAL_STATUSES = [
+export const GOAL_STATUSES = [
   "active",
   "planned",
   "paused",
   "achieved",
   "retired",
 ] as const;
-const FAMILY_STATUSES = ["active", "planned", "paused", "retired"] as const;
-const PLAN_STATUSES = [
+export const FAMILY_STATUSES = [
+  "active",
+  "planned",
+  "paused",
+  "retired",
+] as const;
+export const PLAN_STATUSES = [
   "draft",
   "active",
   "paused",
   "completed",
   "cancelled",
 ] as const;
-const MILESTONE_STATUSES = [
+export const MILESTONE_STATUSES = [
   "pending",
   "in_progress",
   "done",
   "blocked",
 ] as const;
-const CRITERION_STATUSES = ["pending", "met", "waived"] as const;
-const VERIFICATION_STATUSES = [
+export const CRITERION_STATUSES = ["pending", "met", "waived"] as const;
+export const VERIFICATION_STATUSES = [
   "pending",
   "passed",
   "failed",
   "not_run",
   "skipped",
 ] as const;
-const HISTORY_EVENTS = [
+export const HISTORY_EVENTS = [
   "created",
   "updated",
   "planned",
@@ -405,15 +420,15 @@ const HISTORY_EVENTS = [
   "cancelled",
   "researched",
 ] as const;
-const REQUIREMENT_CATEGORIES = [
+export const REQUIREMENT_CATEGORIES = [
   "process",
   "quality_gate",
   "verification",
   "delivery",
   "safety",
 ] as const;
-const REQUIREMENT_RULES = ["MUST", "SHOULD", "MAY"] as const;
-const SOURCE_KINDS = [
+export const REQUIREMENT_RULES = ["MUST", "SHOULD", "MAY"] as const;
+export const SOURCE_KINDS = [
   "commit",
   "file",
   "doc",
@@ -422,7 +437,7 @@ const SOURCE_KINDS = [
   "release",
   "other",
 ] as const;
-const LINK_KINDS = [
+export const LINK_KINDS = [
   "pr",
   "commit",
   "issue",
@@ -432,7 +447,7 @@ const LINK_KINDS = [
   "spec",
   "other",
 ] as const;
-const LOG_ACTIONS = [
+export const LOG_ACTIONS = [
   "created",
   "updated",
   "seed",
@@ -444,8 +459,14 @@ const LOG_ACTIONS = [
   "process",
   "waiver",
 ] as const;
-const REQUIRED_PROFILES = ["default", "docs", "cli", "runtime", "process"];
-const REQUIRED_VIEWS = [
+export const REQUIRED_PROFILES = [
+  "default",
+  "docs",
+  "cli",
+  "runtime",
+  "process",
+] as const;
+export const REQUIRED_VIEWS = [
   "current",
   "ready_now",
   "next",
@@ -455,7 +476,7 @@ const REQUIRED_VIEWS = [
   "completed",
   "research_open",
 ];
-const ID_PATTERNS = {
+export const ID_PATTERNS = {
   goal: /^G-\d{3}$/,
   family: /^FAM-\d{3}$/,
   plan: /^PLAN-\d{3}$/,
@@ -466,7 +487,7 @@ const ID_PATTERNS = {
   log: /^LOG-\d{3}$/,
 };
 
-const WORK_KEYS = [
+export const WORK_KEYS = [
   "schema_version",
   "tracker",
   "repository",
@@ -481,7 +502,7 @@ const WORK_KEYS = [
   "archive_policy",
   "review_cadence",
 ];
-const GOAL_KEYS = [
+export const GOAL_KEYS = [
   "id",
   "title",
   "statement",
@@ -493,7 +514,7 @@ const GOAL_KEYS = [
   "research_ids",
   "updated",
 ];
-const FAMILY_KEYS = [
+export const FAMILY_KEYS = [
   "id",
   "name",
   "summary",
@@ -505,7 +526,7 @@ const FAMILY_KEYS = [
   "risks",
   "updated",
 ];
-const PLAN_KEYS = [
+export const PLAN_KEYS = [
   "id",
   "title",
   "objective",
@@ -519,7 +540,7 @@ const PLAN_KEYS = [
   "research_ids",
   "updated",
 ];
-const TASK_KEYS = [
+export const TASK_KEYS = [
   "id",
   "title",
   "family",
@@ -547,7 +568,7 @@ const TASK_KEYS = [
   "links",
   "history",
 ];
-const REQUIREMENT_KEYS = [
+export const REQUIREMENT_KEYS = [
   "id",
   "title",
   "category",
@@ -557,7 +578,7 @@ const REQUIREMENT_KEYS = [
   "evidence",
   "applies_to",
 ];
-const RESEARCH_KEYS = [
+export const RESEARCH_KEYS = [
   "id",
   "title",
   "status",
@@ -573,7 +594,7 @@ const RESEARCH_KEYS = [
   "opened",
   "updated",
 ];
-const ARCHIVE_KEYS = [
+export const ARCHIVE_KEYS = [
   "id",
   "title",
   "status",
@@ -592,7 +613,149 @@ const ARCHIVE_KEYS = [
   "archived_on",
   "archived_by",
 ];
-const LOG_KEYS = ["id", "date", "actor", "action", "summary", "refs"];
+export const LOG_KEYS = ["id", "date", "actor", "action", "summary", "refs"];
+export const REQUIRED_WORK_KEYS = [
+  "schema_version",
+  "tracker",
+  "repository",
+  "created",
+  "updated",
+  "baseline",
+  "owner",
+  "single_line_of_effort",
+  "id_formats",
+  "states",
+  "transitions",
+  "archive_policy",
+  "review_cadence",
+];
+export const REQUIRED_BASELINE_KEYS = ["commit", "release", "release_date"];
+export const REQUIRED_LOE_KEYS = ["id", "name", "statement", "chain", "rules"];
+export const REQUIRED_TRANSITION_KEYS = ["from", "to", "requires"];
+export const REQUIRED_ARCHIVE_POLICY_KEYS = ["trigger", "requirements"];
+export const REQUIRED_CADENCE_KEYS = [
+  "per_change",
+  "weekly",
+  "per_release",
+  "quarterly",
+];
+export const REQUIRED_GOAL_KEYS = [
+  "title",
+  "statement",
+  "status",
+  "horizon",
+  "owner",
+  "family_ids",
+  "success_measures",
+  "updated",
+];
+export const REQUIRED_FAMILY_KEYS = [
+  "name",
+  "summary",
+  "goal_ids",
+  "status",
+  "scope",
+  "task_ids",
+  "current_focus",
+  "updated",
+];
+export const REQUIRED_PLAN_KEYS = [
+  "title",
+  "objective",
+  "status",
+  "goal_ids",
+  "family_ids",
+  "milestones",
+  "task_ids",
+  "exit_criteria",
+  "updated",
+];
+export const REQUIRED_MILESTONE_KEYS = ["id", "title", "status", "task_ids"];
+export const REQUIRED_TASK_KEYS = [
+  "title",
+  "family",
+  "plan_ids",
+  "status",
+  "priority",
+  "size",
+  "difficulty",
+  "horizon",
+  "owner",
+  "created",
+  "updated",
+  "profile",
+  "summary",
+  "scope",
+  "deliverables",
+  "acceptance_criteria",
+  "verification",
+  "history",
+];
+export const REQUIRED_CRITERION_KEYS = ["id", "criterion", "status"];
+export const REQUIRED_VERIFICATION_KEYS = [
+  "check",
+  "command",
+  "expected",
+  "status",
+];
+export const REQUIRED_LINK_KEYS = ["kind", "ref"];
+export const REQUIRED_HISTORY_KEYS = ["date", "event", "note"];
+export const REQUIRED_REQUIREMENT_KEYS = [
+  "title",
+  "category",
+  "rule",
+  "statement",
+  "verification",
+  "evidence",
+];
+export const REQUIRED_RESEARCH_KEYS = [
+  "title",
+  "status",
+  "question",
+  "context",
+  "method",
+  "findings",
+  "sources",
+  "decisions",
+  "open_questions",
+  "linked_task_ids",
+  "linked_archive_ids",
+  "opened",
+  "updated",
+];
+export const REQUIRED_SOURCE_KEYS = ["kind", "ref"];
+export const REQUIRED_ARCHIVE_KEYS = [
+  "title",
+  "status",
+  "closed",
+  "family",
+  "goal_ids",
+  "summary",
+  "outcome",
+  "evidence",
+  "commits",
+  "lessons",
+  "follow_up_task_ids",
+  "archived_on",
+  "archived_by",
+];
+export const REQUIRED_DISCOVERY_KEYS = ["model", "views", "entry_points"];
+export const REQUIRED_VIEW_KEYS = [
+  "id",
+  "name",
+  "question",
+  "section",
+  "snapshot",
+];
+export const REQUIRED_ENTRY_POINT_KEYS = ["question"];
+export const REQUIRED_LOG_KEYS = [
+  "id",
+  "date",
+  "actor",
+  "action",
+  "summary",
+  "refs",
+];
 
 function isObj(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" &&
@@ -762,26 +925,7 @@ export function validateWorkBlock(
     return;
   }
   checkUnknownKeys(work, WORK_KEYS, "work", warnings);
-  checkRequired(
-    work,
-    [
-      "schema_version",
-      "tracker",
-      "repository",
-      "created",
-      "updated",
-      "baseline",
-      "owner",
-      "single_line_of_effort",
-      "id_formats",
-      "states",
-      "transitions",
-      "archive_policy",
-      "review_cadence",
-    ],
-    "work",
-    errors,
-  );
+  checkRequired(work, REQUIRED_WORK_KEYS, "work", errors);
   if (work.schema_version !== "1.0.0") {
     errors.push("work.schema_version: expected '1.0.0'");
   }
@@ -803,7 +947,7 @@ export function validateWorkBlock(
   if (isObj(work.baseline)) {
     checkRequired(
       work.baseline,
-      ["commit", "release", "release_date"],
+      REQUIRED_BASELINE_KEYS,
       "work.baseline",
       errors,
     );
@@ -820,7 +964,7 @@ export function validateWorkBlock(
     const loe = work.single_line_of_effort;
     checkRequired(
       loe,
-      ["id", "name", "statement", "chain", "rules"],
+      REQUIRED_LOE_KEYS,
       "work.single_line_of_effort",
       errors,
     );
@@ -866,7 +1010,7 @@ export function validateWorkBlock(
         errors.push(`${path}: must be a mapping`);
         return;
       }
-      checkRequired(transition, ["from", "to", "requires"], path, errors);
+      checkRequired(transition, REQUIRED_TRANSITION_KEYS, path, errors);
       const from = transition.from;
       if (!oneOf(TASK_STATUSES, from)) {
         errors.push(`${path}.from: unknown task status '${from}'`);
@@ -910,7 +1054,7 @@ export function validateWorkBlock(
   if (isObj(work.archive_policy)) {
     checkRequired(
       work.archive_policy,
-      ["trigger", "requirements"],
+      REQUIRED_ARCHIVE_POLICY_KEYS,
       "work.archive_policy",
       errors,
     );
@@ -921,9 +1065,7 @@ export function validateWorkBlock(
     errors.push("work.archive_policy: must be a mapping");
   }
   if (isObj(work.review_cadence)) {
-    for (
-      const cadence of ["per_change", "weekly", "per_release", "quarterly"]
-    ) {
+    for (const cadence of REQUIRED_CADENCE_KEYS) {
       if (!nonEmpty(work.review_cadence[cadence])) {
         errors.push(`work.review_cadence.${cadence}: must not be empty`);
       }
@@ -941,21 +1083,7 @@ export function validateGoals(
 ): void {
   for (const goal of goals.values()) {
     const path = `goals[${goal.id}]`;
-    checkRequired(
-      goal,
-      [
-        "title",
-        "statement",
-        "status",
-        "horizon",
-        "owner",
-        "family_ids",
-        "success_measures",
-        "updated",
-      ],
-      path,
-      errors,
-    );
+    checkRequired(goal, REQUIRED_GOAL_KEYS, path, errors);
     if (!nonEmpty(goal.title)) errors.push(`${path}.title: must not be empty`);
     if (!nonEmpty(goal.statement)) {
       errors.push(`${path}.statement: must not be empty`);
@@ -1010,21 +1138,7 @@ export function validateFamilies(
 ): void {
   for (const family of families.values()) {
     const path = `families[${family.id}]`;
-    checkRequired(
-      family,
-      [
-        "name",
-        "summary",
-        "goal_ids",
-        "status",
-        "scope",
-        "task_ids",
-        "current_focus",
-        "updated",
-      ],
-      path,
-      errors,
-    );
+    checkRequired(family, REQUIRED_FAMILY_KEYS, path, errors);
     if (!nonEmpty(family.name)) errors.push(`${path}.name: must not be empty`);
     if (!nonEmpty(family.summary)) {
       errors.push(`${path}.summary: must not be empty`);
@@ -1101,22 +1215,7 @@ export function validatePlans(
 ): void {
   for (const plan of plans.values()) {
     const path = `plans[${plan.id}]`;
-    checkRequired(
-      plan,
-      [
-        "title",
-        "objective",
-        "status",
-        "goal_ids",
-        "family_ids",
-        "milestones",
-        "task_ids",
-        "exit_criteria",
-        "updated",
-      ],
-      path,
-      errors,
-    );
+    checkRequired(plan, REQUIRED_PLAN_KEYS, path, errors);
     if (!nonEmpty(plan.title)) errors.push(`${path}.title: must not be empty`);
     if (!nonEmpty(plan.objective)) {
       errors.push(`${path}.objective: must not be empty`);
@@ -1187,6 +1286,7 @@ export function validatePlans(
           errors.push(`${mp}: must be a mapping`);
           return;
         }
+        checkRequired(milestone, REQUIRED_MILESTONE_KEYS, mp, errors);
         if (!/^M-\d+$/.test(String(milestone.id ?? ""))) {
           errors.push(`${mp}.id: expected M-N`);
         } else if (seenMilestones.has(milestone.id)) {
@@ -1280,31 +1380,7 @@ export function validateTasks(
   }
   for (const task of tasks.values()) {
     const path = `tasks[${task.id}]`;
-    checkRequired(
-      task,
-      [
-        "title",
-        "family",
-        "plan_ids",
-        "status",
-        "priority",
-        "size",
-        "difficulty",
-        "horizon",
-        "owner",
-        "created",
-        "updated",
-        "profile",
-        "summary",
-        "scope",
-        "deliverables",
-        "acceptance_criteria",
-        "verification",
-        "history",
-      ],
-      path,
-      errors,
-    );
+    checkRequired(task, REQUIRED_TASK_KEYS, path, errors);
     if (!nonEmpty(task.title)) errors.push(`${path}.title: must not be empty`);
     if (!TASK_STATUSES.includes(task.status)) {
       errors.push(`${path}.status: unknown value '${task.status}'`);
@@ -1444,6 +1520,7 @@ export function validateTasks(
           errors.push(`${cp}: must be a mapping`);
           return;
         }
+        checkRequired(criterion, REQUIRED_CRITERION_KEYS, cp, errors);
         if (!/^AC-\d+$/.test(String(criterion.id ?? ""))) {
           errors.push(`${cp}.id: expected AC-N`);
         } else if (seenCriteria.has(criterion.id)) {
@@ -1484,6 +1561,7 @@ export function validateTasks(
           errors.push(`${vp}: must be a mapping`);
           return;
         }
+        checkRequired(entry, REQUIRED_VERIFICATION_KEYS, vp, errors);
         for (const key of ["check", "command", "expected", "status"] as const) {
           if (!nonEmpty(entry[key])) {
             errors.push(`${vp}.${key}: must not be empty`);
@@ -1586,11 +1664,17 @@ export function validateTasks(
         );
       }
     }
-    for (const link of arr(task.links)) {
+    for (const [index, link] of arr(task.links).entries()) {
       if (!isObj(link)) {
         errors.push(`${path}.links: entries must be mappings`);
         continue;
       }
+      checkRequired(
+        link,
+        REQUIRED_LINK_KEYS,
+        `${path}.links[${index}]`,
+        errors,
+      );
       if (!LINK_KINDS.includes(link.kind)) {
         errors.push(`${path}.links: unknown kind '${link.kind}'`);
       }
@@ -1614,6 +1698,7 @@ export function validateTasks(
           errors.push(`${hp}: must be a mapping`);
           return;
         }
+        checkRequired(event, REQUIRED_HISTORY_KEYS, hp, errors);
         if (!isDate(event.date)) errors.push(`${hp}.date: must be an ISO date`);
         if (!HISTORY_EVENTS.includes(event.event)) {
           errors.push(`${hp}.event: unknown value '${event.event}'`);
@@ -1752,12 +1837,7 @@ export function validateRequirementItems(
 ): void {
   for (const req of requirements.values()) {
     const path = `requirements[${req.id}]`;
-    checkRequired(
-      req,
-      ["title", "category", "rule", "statement", "verification", "evidence"],
-      path,
-      errors,
-    );
+    checkRequired(req, REQUIRED_REQUIREMENT_KEYS, path, errors);
     if (!nonEmpty(req.title)) errors.push(`${path}.title: must not be empty`);
     if (!REQUIREMENT_CATEGORIES.includes(req.category)) {
       errors.push(`${path}.category: unknown value '${req.category}'`);
@@ -1790,26 +1870,7 @@ export function validateResearch(
 ): void {
   for (const entry of research.values()) {
     const path = `research[${entry.id}]`;
-    checkRequired(
-      entry,
-      [
-        "title",
-        "status",
-        "question",
-        "context",
-        "method",
-        "findings",
-        "sources",
-        "decisions",
-        "open_questions",
-        "linked_task_ids",
-        "linked_archive_ids",
-        "opened",
-        "updated",
-      ],
-      path,
-      errors,
-    );
+    checkRequired(entry, REQUIRED_RESEARCH_KEYS, path, errors);
     if (!nonEmpty(entry.title)) errors.push(`${path}.title: must not be empty`);
     if (!RESEARCH_STATUSES.includes(entry.status)) {
       errors.push(`${path}.status: unknown value '${entry.status}'`);
@@ -1848,6 +1909,7 @@ export function validateResearch(
         errors.push(`${sp}: must be a mapping`);
         return;
       }
+      checkRequired(source, REQUIRED_SOURCE_KEYS, sp, errors);
       if (!SOURCE_KINDS.includes(source.kind)) {
         errors.push(`${sp}.kind: unknown value '${source.kind}'`);
       }
@@ -1919,26 +1981,7 @@ export function validateArchive(
   const seenTaskRefs = new Set();
   for (const entry of archive.values()) {
     const path = `archive[${entry.id}]`;
-    checkRequired(
-      entry,
-      [
-        "title",
-        "status",
-        "closed",
-        "family",
-        "goal_ids",
-        "summary",
-        "outcome",
-        "evidence",
-        "commits",
-        "lessons",
-        "follow_up_task_ids",
-        "archived_on",
-        "archived_by",
-      ],
-      path,
-      errors,
-    );
+    checkRequired(entry, REQUIRED_ARCHIVE_KEYS, path, errors);
     if (!nonEmpty(entry.title)) errors.push(`${path}.title: must not be empty`);
     if (!ARCHIVE_STATUSES.includes(entry.status)) {
       errors.push(`${path}.status: unknown value '${entry.status}'`);
@@ -2062,6 +2105,7 @@ export function validateDiscovery(
     errors.push("discovery: must be a mapping");
     return;
   }
+  checkRequired(discovery, REQUIRED_DISCOVERY_KEYS, "discovery", errors);
   if (!nonEmpty(discovery.model)) {
     errors.push("discovery.model: must not be empty");
   }
@@ -2076,6 +2120,7 @@ export function validateDiscovery(
       errors.push(`${path}: must be a mapping`);
       return;
     }
+    checkRequired(view, REQUIRED_VIEW_KEYS, path, errors);
     if (!nonEmpty(view.id)) {
       errors.push(`${path}.id: must not be empty`);
       return;
@@ -2093,11 +2138,7 @@ export function validateDiscovery(
       return;
     }
     const selector = isObj(view.selector) ? view.selector : {};
-    const allowed = {
-      tasks: ["status", "horizon", "family", "priority", "size", "difficulty"],
-      archive: ["status", "family"],
-      research: ["status"],
-    }[section];
+    const allowed: readonly string[] = SELECTOR_FIELDS[section];
     for (const key of Object.keys(selector)) {
       if (!allowed.includes(key)) {
         errors.push(
@@ -2161,6 +2202,7 @@ export function validateDiscovery(
       errors.push(`${path}: must be a mapping`);
       return;
     }
+    checkRequired(entry, REQUIRED_ENTRY_POINT_KEYS, path, errors);
     if (!nonEmpty(entry.question)) {
       errors.push(`${path}.question: must not be empty`);
     }
@@ -2173,6 +2215,134 @@ export function validateDiscovery(
   });
 }
 
+export type SnapshotUpdate = {
+  id: string;
+  section: ViewSection;
+  snapshot: string[];
+};
+
+export function computeSnapshots(data: WorkDocument): SnapshotUpdate[] {
+  const m = maps(data);
+  const updates: SnapshotUpdate[] = [];
+  for (const view of arr(data.discovery?.views)) {
+    if (typeof view.id !== "string" || view.id.length === 0) continue;
+    if (!oneOf(VIEW_SECTIONS, view.section)) continue;
+    const ids = computeViewIds(view, m.tasks, m.archive, m.research);
+    if (ids === null) continue;
+    updates.push({ id: view.id, section: view.section, snapshot: ids });
+  }
+  return updates;
+}
+
+const DISCOVERY_SECTION_RE = /^discovery:\s*(?:#.*)?$/;
+const TOP_LEVEL_KEY_RE = /^[A-Za-z0-9_]+:\s*(?:#.*)?$/;
+const VIEW_START_RE = /^ {4}- id:\s*['"]?([A-Za-z0-9_-]+)['"]?\s*(?:#.*)?$/;
+const VIEW_END_RE = /^ {0,2}\S/;
+const SNAPSHOT_LINE_RE = /^( {6,})snapshot:(?:\s.*)?$/;
+
+export function updateSnapshotsText(
+  text: string,
+  data: WorkDocument,
+): { text: string; errors: string[]; updates: SnapshotUpdate[] } {
+  const updates = computeSnapshots(data);
+  const errors: string[] = [];
+  const byId = new Map(updates.map((update) => [update.id, update.snapshot]));
+  const lines = text.split("\n");
+  const discoveryStart = lines.findIndex((line) =>
+    DISCOVERY_SECTION_RE.test(line)
+  );
+  if (discoveryStart === -1) {
+    return { text, errors: ["discovery: section not found"], updates };
+  }
+  let discoveryEnd = lines.length;
+  for (let i = discoveryStart + 1; i < lines.length; i++) {
+    if (TOP_LEVEL_KEY_RE.test(lines[i])) {
+      discoveryEnd = i;
+      break;
+    }
+  }
+  let viewsStart = -1;
+  for (let i = discoveryStart + 1; i < discoveryEnd; i++) {
+    if (/^ {2}views:\s*(?:#.*)?$/.test(lines[i])) {
+      viewsStart = i;
+      break;
+    }
+  }
+  if (viewsStart === -1) {
+    return { text, errors: ["discovery.views: section not found"], updates };
+  }
+  let viewsEnd = discoveryEnd;
+  for (let i = viewsStart + 1; i < discoveryEnd; i++) {
+    if (VIEW_END_RE.test(lines[i])) {
+      viewsEnd = i;
+      break;
+    }
+  }
+  const viewStarts: { id: string; line: number }[] = [];
+  for (let i = viewsStart + 1; i < viewsEnd; i++) {
+    const match = VIEW_START_RE.exec(lines[i]);
+    if (match) viewStarts.push({ id: match[1], line: i });
+  }
+  const seen = new Set<string>();
+  const replacements: { start: number; end: number; lines: string[] }[] = [];
+  for (let index = 0; index < viewStarts.length; index++) {
+    const { id, line } = viewStarts[index];
+    const expected = byId.get(id);
+    if (!expected) continue;
+    const viewEnd = index + 1 < viewStarts.length
+      ? viewStarts[index + 1].line
+      : viewsEnd;
+    let snapshotLine = -1;
+    let indent = "";
+    for (let i = line + 1; i < viewEnd; i++) {
+      const match = SNAPSHOT_LINE_RE.exec(lines[i]);
+      if (match) {
+        snapshotLine = i;
+        indent = match[1];
+        break;
+      }
+    }
+    if (snapshotLine === -1) {
+      errors.push(`discovery.views[${id}]: snapshot field not found`);
+      continue;
+    }
+    seen.add(id);
+    let valueEnd = snapshotLine + 1;
+    while (valueEnd < viewEnd) {
+      const next = lines[valueEnd];
+      if (next.trim().length === 0) break;
+      const nextIndent = next.length - next.trimStart().length;
+      if (nextIndent <= indent.length) break;
+      valueEnd++;
+    }
+    const newLines = expected.length === 0 ? [`${indent}snapshot: []`] : [
+      `${indent}snapshot:`,
+      ...expected.map((snapshotId) => `${indent}  - ${snapshotId}`),
+    ];
+    replacements.push({ start: snapshotLine, end: valueEnd, lines: newLines });
+  }
+  for (const update of updates) {
+    if (!seen.has(update.id)) {
+      errors.push(`discovery.views[${update.id}]: view not found in text`);
+    }
+  }
+  if (errors.length > 0) return { text, errors, updates };
+  const updatedLines = [...lines];
+  for (const replacement of replacements.sort((a, b) => b.start - a.start)) {
+    updatedLines.splice(
+      replacement.start,
+      replacement.end - replacement.start,
+      ...replacement.lines,
+    );
+  }
+  const updatedText = updatedLines.join("\n");
+  const validation = validateWorkText(updatedText);
+  if (!validation.valid) {
+    return { text, errors: validation.errors, updates };
+  }
+  return { text: updatedText, errors: [], updates };
+}
+
 export function validateWorkLog(
   logs: Map<string, LogEntry>,
   knownIds: Set<string>,
@@ -2180,12 +2350,7 @@ export function validateWorkLog(
 ): void {
   for (const entry of logs.values()) {
     const path = `work_log[${entry.id}]`;
-    checkRequired(
-      entry,
-      ["date", "actor", "action", "summary", "refs"],
-      path,
-      errors,
-    );
+    checkRequired(entry, REQUIRED_LOG_KEYS, path, errors);
     if (!isDate(entry.date)) errors.push(`${path}.date: must be an ISO date`);
     if (!nonEmpty(entry.actor)) errors.push(`${path}.actor: must not be empty`);
     if (!LOG_ACTIONS.includes(entry.action)) {
@@ -2508,10 +2673,13 @@ Commands:
   search <text>         Search titles and bodies
   requirements <T-ID>   Show effective requirements and evidence for a task
   trace <ID>            Walk the line of effort for an id
+  snapshots [--write]   Show expected discovery snapshots; --write updates
+                        WORK.yml in place
 
 Options:
   --json                Machine-readable JSON output
   --file <path>         Path to WORK.yml (default: repository root)
+  --write               Update WORK.yml in place (snapshots command)
   --help                Show this help`,
   );
 }
@@ -2619,6 +2787,51 @@ function commandView(
         `  ${entry.id}  ${String(entry.status).padEnd(10)} ${entry.title}`,
       );
     }
+  }
+  return 0;
+}
+
+function commandSnapshots(
+  data: WorkDocument,
+  filePath: string | URL,
+  json: boolean,
+  write: boolean,
+): number {
+  const updates = computeSnapshots(data);
+  let changed = false;
+  if (write) {
+    let text: string;
+    try {
+      text = Deno.readTextFileSync(filePath);
+    } catch (error) {
+      console.error(
+        `ERROR: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      return 1;
+    }
+    const result = updateSnapshotsText(text, data);
+    if (result.errors.length > 0) {
+      for (const error of result.errors) console.error(`ERROR: ${error}`);
+      return 1;
+    }
+    if (result.text !== text) {
+      Deno.writeTextFileSync(filePath, result.text);
+      changed = true;
+    }
+  }
+  if (json) {
+    console.log(JSON.stringify({ views: updates, changed }, null, 2));
+    return 0;
+  }
+  for (const update of updates) {
+    console.log(`${update.id}: ${JSON.stringify(update.snapshot)}`);
+  }
+  if (write) {
+    console.log(
+      changed
+        ? `Updated discovery snapshots in ${filePath}.`
+        : "Discovery snapshots are already up to date.",
+    );
   }
   return 0;
 }
@@ -2968,6 +3181,7 @@ function commandTrace(
 function main(): number {
   const rawArgs = Deno.args.slice();
   let json = false;
+  let write = false;
   let filePath: string | URL = DEFAULT_WORK_PATH;
   const flags: Record<string, string> = {};
   const positional: string[] = [];
@@ -2975,6 +3189,8 @@ function main(): number {
     const arg = rawArgs[i];
     if (arg === "--json") {
       json = true;
+    } else if (arg === "--write") {
+      write = true;
     } else if (arg === "--help" || arg === "-h") {
       printHelp();
       return 0;
@@ -3032,6 +3248,13 @@ function main(): number {
       );
     }
     return result.valid ? 0 : 1;
+  }
+  if (command === "snapshots") {
+    if (!result.data) {
+      for (const error of result.errors) console.error(`ERROR: ${error}`);
+      return 1;
+    }
+    return commandSnapshots(result.data, filePath, json, write);
   }
   if (!result.valid || !result.data) {
     for (const error of result.errors) console.error(`ERROR: ${error}`);

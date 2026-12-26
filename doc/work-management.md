@@ -96,6 +96,64 @@ Editing rules:
 - An unknown top-level key or an unknown field on a record produces a warning. A
   missing required section or field is an error.
 
+### Editor setup
+
+`tools/work.schema.json` describes `WORK.yml` for editors that support JSON
+Schema, such as the VS Code YAML extension, JetBrains IDEs, and Neovim with
+`yaml-language-server`. `WORK.yml` starts with this modeline:
+
+```yaml
+# yaml-language-server: $schema=./tools/work.schema.json
+```
+
+The schema covers every section, required field, enum value, and ID pattern. The
+validator in `tools/work.ts` is still the authority: `tools/work_test.ts` fails
+when schema enums, required fields, properties, or ID patterns drift from the
+validator lists. Keep the modeline as the first line of `WORK.yml`. Unknown
+fields are warnings, not errors, so the schema may be stricter than validation
+for optional extras.
+
+### Path references in docs
+
+`tools/work_test.ts` checks that repository paths named in `AGENTS.md`,
+`CLAUDE.md`, `doc/`, and `tools/README.md` exist. Follow these rules:
+
+- Write repository paths from the repository root in backticks, for example
+  `cli/tools/serve.rs`, or as a relative Markdown link from the current file.
+- Do not write a partial path such as `src/defs.rs` without its parent. The test
+  resolves the legacy `libs/cli_parser` shorthand for `src/defs.rs`,
+  `src/convert.rs`, and `src/parse.rs` against `libs/cli_parser/`. Prefer the
+  full root path in new text.
+- Do not put commands, URLs, branch names, or placeholders in the path position.
+  Write placeholders with angle brackets: `feature/<name>`, `T-NNNN`, `<ID>`.
+- Bare names with no slash, such as `package.json`, `flags.rs`, or `build/`, are
+  names relative to a directory named earlier in the text. The test ignores
+  them.
+- Rename or delete a named file only after you update every reference. Run the
+  work tool tests to confirm.
+
+### Renaming a tracked file
+
+When you rename or move a tracked file, do all of these steps in one change:
+
+1. Rename with `git mv old new` so git history follows the file.
+2. Search for the old path with `rg -F "old/path"` and update every reference:
+   code imports, config paths, CI workflows, and scripts.
+3. Update docs: `doc/`, `AGENTS.md`, `CLAUDE.md`, `tools/README.md`, and any
+   comment that names the file.
+4. Update lint allowlists and tool defaults that name the path, such as
+   `tools/lint.js`, `tools/format.js`, `.dprint.json`, and `deno.json` entries.
+5. Update tracker fields in `WORK.yml`: task `scope`, research sources, archive
+   evidence, and `links` that name the old path. Record the rename in the task
+   history.
+6. Update tests and fixtures that read, copy, lint, or assert the path,
+   including the path check in `tools/work_test.ts`.
+7. Run `deno run -A tools/work.ts validate`, the formatter and lint on changed
+   files, and the focused tests for the moved code.
+8. Search again with `rg -F "old/path"`. Only historical records (archive,
+   research, changelog) may still name the old path, and they must say it was
+   renamed.
+
 ## 3. Field reference
 
 ### 3.1 `work`
@@ -636,10 +694,16 @@ To add a view:
 
 To keep snapshots current:
 
-- After any status, horizon, priority, family, or date change that affects a
-  selector, run the validator.
-- Copy the exact expected list from the error message into the view.
-- Do not hand-sort. The validator compares sorted lists and reports duplicates.
+- Run `deno run -A tools/work.ts snapshots` to print the expected snapshot list
+  for every discovery view. Add `--json` for scripts.
+- Run `deno run -A tools/work.ts snapshots --write` to update the snapshots in
+  `WORK.yml` in place. The command updates only the `snapshot` lists before
+  `entry_points`, validates the result, and fails without writing when the text
+  cannot be updated safely.
+- Run it after any status, horizon, priority, family, or date change that
+  affects a selector, then run `deno run -A tools/work.ts validate`.
+- Do not edit snapshot lists by hand. The validator still fails on drift and
+  prints the expected list.
 - Never change a selector just to make a snapshot pass. Change the selector when
   the question changes, and say so in `work_log`.
 

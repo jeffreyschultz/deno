@@ -267,9 +267,20 @@ Run `deno run -A tools/work.ts <view>` or `list` to discover work. Use
   invalid.
 - Useful queries: `summary`, `current`, `ready`, `next`, `future`, `blocked`,
   `completed`, `research`, `list`, `show <ID>`, `search <text>`,
-  `requirements <T-ID>`, `trace <ID>`. All accept `--json`.
-- Do not edit generated discovery views by hand without re-running validate. The
-  validator prints the exact expected snapshot list on a mismatch.
+  `requirements <T-ID>`, `trace <ID>`, `snapshots [--write]`. All accept
+  `--json`.
+- Do not edit discovery snapshots by hand. Run
+  `deno run -A tools/work.ts snapshots` to print the expected lists, or add
+  `--write` to update `WORK.yml` in place. The validator still fails on drift
+  and prints the expected snapshot list.
+- Editors use `tools/work.schema.json` through the first line of `WORK.yml`:
+  `# yaml-language-server: $schema=./tools/work.schema.json`. The work tool
+  tests fail when schema enums, required fields, or ID patterns drift from the
+  validator.
+- Write repository paths from the root in backticks, for example
+  `cli/tools/serve.rs`, or as relative Markdown links. Follow the file rename
+  checklist in `doc/work-management.md` before you move a tracked file, and run
+  the work tool tests to confirm that named paths exist.
 
 ## 9. PR and review checklist
 

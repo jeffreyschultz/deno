@@ -41,7 +41,7 @@ pull requests.
 When the feature is finished and ready to for review, follow these steps:
 
 - Create a new git branch, if you haven't already, with a descriptive name
-  (e.g., `feature/new-cli-command` or `fix/bug-in-worker-threads`).
+  (e.g., `feature/<name>` or `fix/<name>`).
 - Commit your changes with clear and descriptive commit messages.
 - Push your branch to the remote repository.
 - Open a pull request (PR) against the `main` branch on GitHub.

@@ -135,7 +135,7 @@ Expected results:
 - `./x test-spec flags`: 43 spec tests pass.
 - `tools/work.ts validate`: reports a valid `WORK.yml`.
 
-The parser crate needs the `deno_core/v8` feature. A check of only
+The parser crate needs the `v8` feature of `deno_core`. A check of only
 `deno_cli_parser` fails because `deno_v8` requires either the `v8` or `quickjs`
 feature; check it together with `deno` or pass `--features deno_core/v8`.
 
