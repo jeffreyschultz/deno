@@ -167,3 +167,155 @@ Deno.test("structuredClone CryptoKey", async () => {
   assertEquals(edClone.type, "private");
   assertEquals(edClone.algorithm.name, "Ed25519");
 });
+
+type ArrayBufferKind = "fixed" | "resizable" | "growable";
+
+function makeArrayBuffer(
+  kind: ArrayBufferKind,
+  bytes: number[],
+): ArrayBuffer {
+  const buffer = kind === "fixed"
+    ? new ArrayBuffer(bytes.length)
+    : new ArrayBuffer(bytes.length, {
+      maxByteLength: kind === "resizable" ? bytes.length + 8 : bytes.length,
+    });
+  new Uint8Array(buffer).set(bytes);
+  return buffer;
+}
+
+function assertClonedArrayBuffer(
+  source: ArrayBuffer,
+  clone: ArrayBuffer,
+  expectedBytes: number[],
+) {
+  assert(clone !== source);
+  assertEquals(clone.byteLength, source.byteLength);
+  assertEquals(clone.maxByteLength, source.maxByteLength);
+  assertEquals(clone.resizable, source.resizable);
+  assertEquals([...new Uint8Array(clone)], expectedBytes);
+  // The clone must own a copy: changing it must not change the source.
+  new Uint8Array(clone)[0] = 0xff;
+  assertEquals(new Uint8Array(source)[0], expectedBytes[0]);
+  new Uint8Array(clone)[0] = expectedBytes[0];
+}
+
+Deno.test("structuredClone preserves resizable and growable ArrayBuffers", () => {
+  for (const kind of ["fixed", "resizable", "growable"] as const) {
+    const source = makeArrayBuffer(kind, [1, 2, 3, 4]);
+    const clone = structuredClone(source);
+    assertClonedArrayBuffer(source, clone, [1, 2, 3, 4]);
+    if (kind === "fixed") {
+      assert(!clone.resizable);
+      assertEquals(clone.maxByteLength, 4);
+    } else {
+      assert(clone.resizable);
+      if (kind === "resizable") {
+        // The cloned buffer can still grow, and the resize does not touch the
+        // source buffer.
+        clone.resize(8);
+        assertEquals(clone.byteLength, 8);
+        assertEquals(clone.maxByteLength, 12);
+        assertEquals([...new Uint8Array(clone).subarray(0, 4)], [1, 2, 3, 4]);
+      } else {
+        assertThrows(() => clone.resize(5), RangeError);
+      }
+      assertEquals(source.byteLength, 4);
+    }
+  }
+});
+
+Deno.test("structuredClone clones a resized buffer with its current length", () => {
+  const source = new ArrayBuffer(4, { maxByteLength: 12 });
+  new Uint8Array(source).set([1, 2, 3, 4]);
+  source.resize(8);
+  new Uint8Array(source).set([5, 6, 7, 8], 4);
+
+  const clone = structuredClone(source);
+  assertClonedArrayBuffer(source, clone, [1, 2, 3, 4, 5, 6, 7, 8]);
+  assertEquals(clone.byteLength, 8);
+  assertEquals(clone.maxByteLength, 12);
+});
+
+Deno.test("structuredClone preserves resizable buffers behind views", () => {
+  for (const kind of ["fixed", "resizable", "growable"] as const) {
+    const source = makeArrayBuffer(kind, [1, 2, 3, 4]);
+    const view = new Uint8Array(source, 1, 2);
+    const clonedView = structuredClone(view);
+    assert(clonedView !== view);
+    assertEquals([...clonedView], [2, 3]);
+    const clonedBuffer = clonedView.buffer as ArrayBuffer;
+    assertEquals(clonedBuffer.byteLength, 4);
+    assertEquals(clonedBuffer.maxByteLength, source.maxByteLength);
+    assertEquals(clonedBuffer.resizable, source.resizable);
+
+    const clonedDataView = structuredClone(new DataView(source, 1, 2));
+    assertEquals(clonedDataView.byteLength, 2);
+    const dataViewBuffer = clonedDataView.buffer as ArrayBuffer;
+    assertEquals(dataViewBuffer.byteLength, 4);
+    assertEquals(dataViewBuffer.maxByteLength, source.maxByteLength);
+    assertEquals(dataViewBuffer.resizable, source.resizable);
+  }
+});
+
+Deno.test("PerformanceMark detail clones resizable and growable ArrayBuffers", () => {
+  for (const kind of ["fixed", "resizable", "growable"] as const) {
+    const source = makeArrayBuffer(kind, [1, 2, 3, 4]);
+    const mark = performance.mark(`clone-ab-${kind}`, { detail: source });
+    const detail = mark.detail as ArrayBuffer;
+    assertClonedArrayBuffer(source, detail, [1, 2, 3, 4]);
+    assert(detail !== source);
+  }
+});
+
+Deno.test("PerformanceMark detail clones views over resizable buffers", () => {
+  for (const kind of ["fixed", "resizable", "growable"] as const) {
+    const source = makeArrayBuffer(kind, [1, 2, 3, 4]);
+    const view = new Uint8Array(source, 1, 2);
+    const mark = performance.mark(`clone-view-${kind}`, { detail: view });
+    const clonedView = mark.detail as Uint8Array;
+    assertEquals([...clonedView], [2, 3]);
+    const clonedBuffer = clonedView.buffer as ArrayBuffer;
+    assert(clonedBuffer !== source);
+    assertEquals(clonedBuffer.byteLength, source.byteLength);
+    assertEquals(clonedBuffer.maxByteLength, source.maxByteLength);
+    assertEquals(clonedBuffer.resizable, source.resizable);
+  }
+});
+
+Deno.test("postMessage clones and transfers resizable ArrayBuffers", async () => {
+  for (const kind of ["fixed", "resizable", "growable"] as const) {
+    const { port1, port2 } = new MessageChannel();
+    try {
+      const source = makeArrayBuffer(kind, [1, 2, 3, 4]);
+      const message = new Promise<ArrayBuffer>((resolve) => {
+        port2.onmessage = (event) => resolve(event.data);
+      });
+      port1.postMessage(source);
+      const clone = await message;
+      assertClonedArrayBuffer(source, clone, [1, 2, 3, 4]);
+      assertEquals(source.byteLength, 4);
+    } finally {
+      port1.close();
+      port2.close();
+    }
+  }
+
+  const { port1, port2 } = new MessageChannel();
+  try {
+    const source = makeArrayBuffer("resizable", [1, 2, 3, 4]);
+    const message = new Promise<ArrayBuffer>((resolve) => {
+      port2.onmessage = (event) => resolve(event.data);
+    });
+    port1.postMessage(source, { transfer: [source] });
+    const transferred = await message;
+    assert(transferred !== source);
+    assertEquals([...new Uint8Array(transferred)], [1, 2, 3, 4]);
+    assertEquals(transferred.byteLength, 4);
+    assertEquals(transferred.maxByteLength, 12);
+    assert(transferred.resizable);
+    assertEquals(source.byteLength, 0);
+  } finally {
+    port1.close();
+    port2.close();
+  }
+});

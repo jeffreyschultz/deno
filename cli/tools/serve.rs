@@ -55,10 +55,16 @@ pub async fn serve(
 
   let workspace_resolver = factory.workspace_resolver().await?.clone();
   let node_resolver = factory.node_resolver().await?.clone();
+  let main_module_resolver =
+    WorkspaceMainModuleResolver::new(workspace_resolver, node_resolver);
 
-  let main_module = cli_options.resolve_main_module_with_resolver(Some(
-    &WorkspaceMainModuleResolver::new(workspace_resolver, node_resolver),
-  ))?;
+  let main_module = cli_options
+    .resolve_main_module_with_resolver(Some(&main_module_resolver))?;
+  // Serve resolves --preload and --require modules the same way as `deno run`,
+  // so the main worker and each serve worker load the same modules.
+  let preload_modules =
+    cli_options.preload_modules_with_resolver(Some(&main_module_resolver))?;
+  let require_modules = cli_options.require_modules()?;
 
   maybe_npm_install(&factory).await?;
 
@@ -77,6 +83,8 @@ pub async fn serve(
   do_serve(
     worker_factory,
     main_module.clone(),
+    preload_modules,
+    require_modules,
     parallelism_count(serve_flags.parallel),
     hmr,
     unconfigured_runtime,
@@ -87,6 +95,8 @@ pub async fn serve(
 async fn do_serve(
   worker_factory: Arc<CliMainWorkerFactory>,
   main_module: ModuleSpecifier,
+  preload_modules: Vec<ModuleSpecifier>,
+  require_modules: Vec<ModuleSpecifier>,
   parallelism_count: NonZeroUsize,
   hmr: bool,
   unconfigured_runtime: Option<UnconfiguredRuntime>,
@@ -96,9 +106,8 @@ async fn do_serve(
     .create_main_worker_with_unconfigured_runtime(
       deno_runtime::WorkerExecutionMode::ServeMain { worker_count },
       main_module.clone(),
-      // TODO(bartlomieju):
-      vec![],
-      vec![],
+      preload_modules.clone(),
+      require_modules.clone(),
       unconfigured_runtime,
     )
     .await?;
@@ -117,6 +126,8 @@ async fn do_serve(
   for i in 0..worker_count {
     let worker_factory = worker_factory.clone();
     let main_module = main_module.clone();
+    let preload_modules = preload_modules.clone();
+    let require_modules = require_modules.clone();
     let shutdown_token = shutdown_token.clone();
     let (tx, rx) = tokio::sync::oneshot::channel();
     channels.push(rx);
@@ -125,7 +136,14 @@ async fn do_serve(
       .spawn(move || {
         deno_runtime::tokio_util::create_and_run_current_thread(async move {
           let result = tokio::select! {
-            result = run_worker(i, worker_factory, main_module, hmr) => result,
+            result = run_worker(
+              i,
+              worker_factory,
+              main_module,
+              hmr,
+              preload_modules,
+              require_modules,
+            ) => result,
             _ = shutdown_token.cancelled() => Ok(0),
           };
           let _ = tx.send(result);
@@ -157,14 +175,15 @@ async fn run_worker(
   worker_factory: Arc<CliMainWorkerFactory>,
   main_module: ModuleSpecifier,
   hmr: bool,
+  preload_modules: Vec<ModuleSpecifier>,
+  require_modules: Vec<ModuleSpecifier>,
 ) -> Result<i32, AnyError> {
   let mut worker: crate::worker::CliMainWorker = worker_factory
     .create_main_worker(
       deno_runtime::WorkerExecutionMode::ServeWorker { worker_index },
       main_module,
-      // TODO(bartlomieju):
-      vec![],
-      vec![],
+      preload_modules,
+      require_modules,
     )
     .await?;
   if hmr {
@@ -198,12 +217,13 @@ async fn serve_with_watch(
         let cli_options = factory.cli_options()?;
         let workspace_resolver = factory.workspace_resolver().await?.clone();
         let node_resolver = factory.node_resolver().await?.clone();
-        let main_module = cli_options.resolve_main_module_with_resolver(
-          Some(&WorkspaceMainModuleResolver::new(
-            workspace_resolver,
-            node_resolver,
-          )),
-        )?;
+        let main_module_resolver =
+          WorkspaceMainModuleResolver::new(workspace_resolver, node_resolver);
+        let main_module = cli_options
+          .resolve_main_module_with_resolver(Some(&main_module_resolver))?;
+        let preload_modules = cli_options
+          .preload_modules_with_resolver(Some(&main_module_resolver))?;
+        let require_modules = cli_options.require_modules()?;
 
         maybe_npm_install(&factory).await?;
 
@@ -214,6 +234,8 @@ async fn serve_with_watch(
         let exit_code = do_serve(
           worker_factory,
           main_module.clone(),
+          preload_modules,
+          require_modules,
           parallelism_count,
           hmr,
           None,

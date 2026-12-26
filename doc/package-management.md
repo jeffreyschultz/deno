@@ -7,26 +7,24 @@ touching `deno add`, `deno install <pkg>`, or the flags that control where a
 dependency is written (`--dev`, `--save-optional`, `--no-save`, `--save-exact`,
 `--package-json`).
 
-## The two flag parsers
+## Flag parsing
 
-Flag parsing currently lives in **two** places and both must be kept in sync
-(the second is replacing the first, see the CLI-parser-split work):
+Flag parsing lives in one hand-written parser, `libs/cli_parser/`; the old
+`clap` parser has been removed.
 
-- `cli/args/flags.rs` — the legacy `clap`-based parser. The `add` subcommand is
-  defined in `add_subcommand()`; `install` reuses the shared argument builders
-  (`add_dev_arg()`, `add_optional_arg()`, `add_no_save_arg()`). Both funnel into
-  `add_parse_inner()`, which builds the `AddFlags` struct.
-- `libs/cli_parser/` — the newer hand-written parser. Command shape is declared
-  in `src/defs.rs` (`ADD_SUBCOMMAND`, `INSTALL_SUBCOMMAND`) and converted to
-  flags in `src/convert.rs` (`add_parse`, and the install branch that produces
-  `InstallFlagsLocal::Add`).
-
-`AddFlags` itself is defined in `libs/cli_parser/src/flags.rs` and re-exported
-through `crate::args`. When you add a field, you must update: the struct, both
-parsers, and every `AddFlags { .. }` literal (there are literals in the parser
-test suites `cli/args/flags.rs` and `libs/cli_parser/src/tests_full.rs`; the
-shared test case is `add_or_install_subcommand`, which loops over both `add` and
-`install`).
+- `cli/args/flags.rs` is the CLI-side layer: it re-exports the parsed flag types
+  (`pub use deno_cli_parser::flags::*`), holds CLI-only helpers, and dispatches
+  to the parser.
+- `libs/cli_parser/src/defs.rs` declares the command shape (`ADD_SUBCOMMAND`,
+  `INSTALL_SUBCOMMAND`, option help, conflicts).
+- `libs/cli_parser/src/parse.rs` parses argv against those definitions, and
+  `src/convert.rs` turns the parse result into typed flags (`add_parse`, and the
+  install branch that produces `InstallFlagsLocal::Add`).
+- `AddFlags` itself is defined in `libs/cli_parser/src/flags.rs` and re-exported
+  through `crate::args`. When you add a field, update the struct, the command
+  definition, the converter, and the test literals in
+  `libs/cli_parser/src/tests_full.rs` (the shared case
+  `add_or_install_subcommand` loops over both `add` and `install`).
 
 There is a lint (`ensureNoNonPermissionCapitalLetterShortFlags` in
 `tools/lint.js`) that forbids capital-letter short flags unless they are on an
@@ -43,9 +41,12 @@ to touch.
 
 Two config files can be in play: `deno.json` (writes to `imports`) and
 `package.json` (writes to a dependency section). `load_configs()` discovers
-them, and — importantly — will _create_ one if none exists, because Deno needs a
-config to manage `node_modules`. `prefer_npm_config` / `--package-json` /
-`preferPackageJson` decide which one an npm package lands in when both exist.
+them. Its `create_if_missing` argument controls whether a missing config file is
+created: `add()` passes `!add_flags.no_save`, so a plain `deno add` creates a
+`deno.json` (or `package.json` with `--package-json`) when none exists, because
+Deno needs a config to manage `node_modules`, while `--no-save` creates nothing.
+`prefer_npm_config` / `--package-json` / `preferPackageJson` decide which one an
+npm package lands in when both exist.
 
 The actual rewrite is `ConfigUpdater::add(selected, kind)`. `kind` is a
 `DependencyKind` enum (`Normal` / `Dev` / `Optional`):
@@ -72,62 +73,62 @@ model is: derive the set of graph roots from the project's **import map**
 graph with npm resolution, then `cache_packages()` materializes everything into
 `node_modules`.
 
-### Gotcha: `optionalDependencies` are never installed from `package.json`
+`PackageJsonDeps` in `libs/package_json/lib.rs` exposes `dependencies`,
+`dev_dependencies`, and `optional_dependencies`, filled by
+`resolve_local_package_json_deps()`. The npm installer
+(`libs/npm_installer/package_json.rs`) chains all three into the packages it
+materializes. `optionalDependencies` are installed like regular dependencies and
+are kept in production mode; only `devDependencies` are skipped when
+`production` is set.
 
-The installer only sees `dependencies` and `devDependencies`. This is a
-limitation of the external `deno_package_json` crate: `PackageJsonDeps` /
-`resolve_local_package_json_deps()` expose only those two maps — there is no
-`optional_dependencies` in the resolved deps used by the installer. So a package
-written to `optionalDependencies` will **not** be materialized by the normal
-install path, even on a plain `deno install`.
-
-To keep `--save-optional` at parity with `--save-dev` (which _does_ install on
-add), `add()` installs optional packages directly instead of relying on the
-config-derived roots. `CacheTopLevelDepsOptions` has an
-`additional_roots:
-Vec<Url>` field: any specifier put there is added to the
-graph roots and installed regardless of whether it appears in the config.
-`add()` populates it for both `--save-optional` and `--no-save` (see below). A
-proper fix — teaching the installer to honor `optionalDependencies` — is a
-separate, cross-crate change and is not done yet.
+Some secondary paths still read only `dependencies` and `dev_dependencies`: the
+workspace resolver (`libs/resolver/workspace.rs`), BYONM
+(`libs/resolver/npm/byonm.rs`), lockfile dependency collection
+(`libs/resolver/lockfile.rs`), the workspace config snapshot
+(`libs/config/workspace/mod.rs`), the local installer
+(`cli/tools/installer/local.rs`), and `deno pm deps` / `why`
+(`cli/tools/pm/deps.rs` has no `Optional` key part, `cli/tools/pm/why.rs`). They
+do not yet list `optionalDependencies`; see "Related work" below.
 
 ## The flags, end to end
 
 - `--dev` / `-D`: `DependencyKind::Dev`. Writes to `devDependencies`, installs
   normally (dev deps are in the config-derived roots).
 - `--save-optional` / `-O`: `DependencyKind::Optional`. Writes to
-  `optionalDependencies`; because the installer ignores that section, the
-  package is also pushed to `additional_roots` so it is installed on add.
-- `--no-save`: resolve and install the package into `node_modules` and the
-  lockfile, but do **not** rewrite or commit any config file. Implemented by
-  skipping the `ConfigUpdater::add`/`commit` calls and pushing the package to
+  `optionalDependencies` in `package.json` (or `imports` in `deno.json`). The
+  package is installed through the normal config-derived path; it does not use
   `additional_roots`.
-- These three are mutually exclusive (enforced with `conflicts_with` in both
-  parsers).
+- `--no-save`: resolve and install the package into `node_modules` and the
+  lockfile, but do **not** rewrite or commit any config file, and do **not**
+  create a config file when none exists. Implemented by skipping the
+  `ConfigUpdater::add`/`commit` calls and pushing the package to
+  `additional_roots`, with `load_configs(..., create_if_missing = false)`.
+- These three are mutually exclusive (enforced with conflicts in the parser
+  definitions).
 
 `additional_roots` also flows through `cache_top_level_deps()`: the graph-build
-section now runs when there is either an import map _or_ additional roots, so
-`--no-save` works even in a package.json-only project with no import map.
+section runs when there is either an import map _or_ additional roots, so
+`--no-save` works even in a package.json-only project with no import map. Today
+only `--no-save` populates it.
 
 ## Tests
 
 - Spec tests live under `tests/specs/add/`. Relevant ones: `dev/`,
-  `save_optional/`, `no_save/`, `package_json_flag/`, `exiting_dev_deps/`. Run a
-  subset with `./x test-spec add::`. A spec test that only needs the config
-  result (not the download noise) uses `"output": "[WILDCARD]"` for the `add`
-  step and asserts the file contents in a following `eval` step.
-- Parser unit tests: `add_or_install_subcommand` in both `cli/args/flags.rs`
-  (run via `cargo test -p deno --lib add_or_install`) and
-  `libs/cli_parser/src/tests_full.rs`
-  (`cargo test -p deno_cli_parser
-  add_or_install`).
+  `save_optional/`, `no_save/`, `no_save_without_config/`, `package_json_flag/`,
+  `exiting_dev_deps/`. Plain install of a `package.json` that declares
+  `optionalDependencies` is covered by
+  `tests/specs/install/package_json_optional_deps/`. Run a subset with
+  `./x test-spec add::`. A spec test that only needs the config result (not the
+  download noise) uses `"output": "[WILDCARD]"` for the `add` step and asserts
+  the file contents in a following `eval` step.
+- Parser unit tests: `add_or_install_subcommand` in
+  `libs/cli_parser/src/tests_full.rs` (run with
+  `cargo test -p deno_cli_parser add_or_install`).
 
 ## Related work / next steps
 
-- Make the installer honor `optionalDependencies` from `package.json` (upstream
-  `deno_package_json` `resolve_local_package_json_deps` + the npm installer),
-  which would let `--save-optional` install through the normal config-derived
-  path and remove the `additional_roots` workaround for it.
-- `--no-save` in a directory with no config still creates an empty config file
-  (a side effect of `load_configs`), which slightly contradicts "no save"; the
-  common case (existing project) is unaffected.
+- Make the remaining consumers honor `optionalDependencies` from `package.json`:
+  the workspace resolver, BYONM, lockfile collection, the workspace config
+  snapshot, the local installer, and `deno pm deps` / `why` (which also need an
+  `Optional` dependency-kind key part). The npm installer and `deno install`
+  already materialize them.

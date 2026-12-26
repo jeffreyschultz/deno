@@ -62,7 +62,9 @@ APIs. Run on Linux in CI.
 Standard `cargo test`, plus `cargo nextest` for the `deno_core` / `libs/*`
 crates in CI. Lower-layer crates under `libs/` are designed to be testable in
 isolation; some need a sibling crate co-selected to compile (see `CLAUDE.md` and
-the project memory for the specific gotchas).
+the project memory for the specific gotchas). For the local toolchain, CMake,
+libclang, and environment values used here, see
+[`local-rust-build.md`](./local-rust-build.md).
 
 ## Running the suites
 
@@ -71,12 +73,16 @@ common ones:
 
 - `./x test-spec <name>` — spec tests.
 - `./x test-unit <name>` — unit tests.
+- `./x test-node <name>` — `node:*` unit tests.
 - `./x test-compat <name>` — node compat tests.
+- `./x test-integration <name>` — CLI integration tests.
+- `./x test-wpt --all` or `./x test-wpt <filter...>` — Web Platform Tests.
 - `./x test-napi` — NAPI tests.
-- `cargo test unit_node::<module>` — `unit_node` tests.
 
-Run `./x --help` to see everything. Before pushing, run `tools/format.js` and
-the appropriate `tools/lint.js` invocation (`--js` when only JS/TS changed).
+Run `./x --help` to see everything, or `./x <command> --help` for details and
+examples. `tests/README.md` has the same suite map with locations. Before
+pushing, run `tools/format.js` and the appropriate `tools/lint.js` invocation
+(`--js` when only JS/TS changed).
 
 ## What CI runs
 

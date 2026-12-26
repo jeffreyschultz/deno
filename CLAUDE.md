@@ -2,6 +2,7 @@
 
 ## Table of Contents
 
+- [Mandatory work management](#mandatory-work-management)
 - [Git workflow](#git-workflow)
 - [High Level Overview](#high-level-overview)
 - [Quick Start](#quick-start)
@@ -12,6 +13,25 @@
 - [Codebase Navigation](#codebase-navigation)
 - [Troubleshooting](#troubleshooting)
 
+## Mandatory work management
+
+Every change in this repository follows the work management process. The rules
+are mandatory for all contributors and coding agents:
+
+- Read [`AGENTS.md`](AGENTS.md) before starting work. It defines the required
+  steps and the rules that apply to every task.
+- Find or create the task in [`WORK.yml`](WORK.yml). Every task traces to a
+  goal, a family, a plan, requirements, acceptance criteria, and verification.
+- Validate the file before you finish: `deno run -A tools/work.ts validate`.
+  `tools/lint.js` also runs this check.
+- Use `deno run -A tools/work.ts <command>` to discover work (`current`,
+  `ready`, `next`, `future`, `completed`, `research`, `search`, `trace`).
+- After a task is done, record real evidence and add an archive entry. Do not
+  delete records.
+
+The full operating guide is in
+[`doc/work-management.md`](doc/work-management.md).
+
 ## Git workflow
 
 Deno uses a GH based standard git workflow. The main branch is `main`. All
@@ -21,7 +41,7 @@ pull requests.
 When the feature is finished and ready to for review, follow these steps:
 
 - Create a new git branch, if you haven't already, with a descriptive name
-  (e.g., `feature/new-cli-command` or `fix/bug-in-worker-threads`).
+  (e.g., `feature/<name>` or `fix/<name>`).
 - Commit your changes with clear and descriptive commit messages.
 - Push your branch to the remote repository.
 - Open a pull request (PR) against the `main` branch on GitHub.
@@ -66,7 +86,9 @@ JavaScript – for instance filesystem operations and networking.
 
 Before building, install the required prerequisites (Rust, native compilers,
 cmake, protobuf, etc.) and clone with `--recurse-submodules` as described in
-[`.github/CONTRIBUTING.md`](.github/CONTRIBUTING.md#building-from-source).
+[`.github/CONTRIBUTING.md`](.github/CONTRIBUTING.md#building-from-source). For
+the local rustup, CMake, and libclang setup used here, including restore steps
+after a `/tmp` reset, see [`doc/local-rust-build.md`](doc/local-rust-build.md).
 
 ### Building Deno
 
@@ -380,7 +402,9 @@ console.log("Debug:", value);
 
 For other build failures (missing `cmake`, `stdarg.h`, etc.), see the full
 prerequisites in
-[`.github/CONTRIBUTING.md`](.github/CONTRIBUTING.md#building-from-source).
+[`.github/CONTRIBUTING.md`](.github/CONTRIBUTING.md#building-from-source). For
+the local `/tmp` tool paths and environment values, see
+[`doc/local-rust-build.md`](doc/local-rust-build.md).
 
 ### Test Failures
 

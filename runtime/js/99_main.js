@@ -651,7 +651,14 @@ function exposeUnstableFeaturesForWindowOrWorkerGlobalScope(unstableFeatures) {
 
 // NOTE(bartlomieju): remove all the ops that have already been imported using
 // "virtual op module" (`ext:core/ops`).
-const NOT_IMPORTED_OPS = [
+//
+// Built-in modules loaded after bootstrap (`ext:cli/40_test.js`,
+// `40_bench.js`, `40_lint.js`, `40_jupyter.js`) read the ops they need from
+// `core.ops`. That internal `core` object is not reachable from user code
+// (user code cannot import `ext:core/mod.js`), so ops listed only here stay
+// internal. User code only sees `Deno[Deno.internal].core.ops`, which
+// `removeImportedOps()` rebuilds from `USER_VISIBLE_OPS`.
+const INTERNAL_ONLY_OPS = [
   // Related to `Deno.bench()` API
   "op_bench_now",
   "op_dispatch_bench_event",
@@ -691,29 +698,28 @@ const NOT_IMPORTED_OPS = [
   "op_test_event_step_result_ignored",
   "op_test_event_step_result_ok",
   "op_test_event_step_wait",
-  "op_test_op_sanitizer_collect",
-  "op_test_op_sanitizer_finish",
-  "op_test_op_sanitizer_get_async_message",
-  "op_test_op_sanitizer_report",
-  "op_restore_test_permissions",
   "op_register_test_step",
   "op_register_test_hook",
   "op_register_test",
   "op_test_get_origin",
   "op_test_event_exit",
   "op_test_isolate_exit",
-  "op_pledge_test_permissions",
   "op_test_snapshot_in_update_mode",
   "op_test_snapshot_read",
   "op_test_snapshot_write",
   "op_test_event_snapshot_summary",
 
-  // TODO(bartlomieju): used in various integration tests - figure out a way
-  // to not depend on them.
+  // Internal helpers read from `core.ops` by runtime modules and tests.
   "op_set_exit_code",
   "op_napi_open",
+];
 
-  // Related to `Deno.desktop` API (deno compile --desktop)
+// Ops copied to the user-visible `Deno[Deno.internal].core.ops` object after
+// bootstrap. Keep this list small: add an op here only when user-realm code
+// reads it, and add a comment naming that code.
+const USER_VISIBLE_OPS = [
+  // Related to `Deno.desktop` API (deno compile --desktop). The desktop init
+  // scripts read these from `Deno[Deno.internal].core.ops`.
   "BrowserWindow",
   "Dock",
   "Tray",
@@ -734,13 +740,22 @@ const NOT_IMPORTED_OPS = [
   "op_desktop_request_notification_permission",
   "op_desktop_query_notification_permission",
 
-  // deno deploy subcommand
+  // deno deploy subcommand. The @deno/deploy CLI package runs as user code
+  // and reads these from `Deno[Deno.internal].core.ops`.
   "op_deploy_token_get",
   "op_deploy_token_set",
   "op_deploy_token_delete",
+
+  // Permission pledge helpers. `deno test` and `deno bench` use them through
+  // the internal test runner; tests/specs/test/recursive_permissions_pledge and
+  // tests/testdata/bench/recursive_permissions_pledge also call them from test
+  // code to exercise the nested-pledge panic guard.
+  "op_pledge_test_permissions",
+  "op_restore_test_permissions",
 ];
 
-// Ops from NOT_IMPORTED_OPS that stay out of worker scope.
+// Ops from INTERNAL_ONLY_OPS and USER_VISIBLE_OPS that stay out of worker
+// scope.
 //
 // The Clipboard API is `partial interface Navigator` in the spec, so the web
 // exposes `navigator.clipboard` on Window only; `WorkerNavigator` has no
@@ -754,6 +769,31 @@ const WORKER_EXCLUDED_OPS = [
   "op_desktop_write_clipboard_text",
 ];
 
+function publishUserVisibleCore() {
+  const descriptors = getSafeOwnPropertyDescriptors(core);
+  delete descriptors.createLazyLoader;
+  delete descriptors.loadExtScript;
+  const visibleOps = { __proto__: null };
+  for (let i = 0; i < USER_VISIBLE_OPS.length; i++) {
+    const opName = USER_VISIBLE_OPS[i];
+    if (ObjectHasOwn(ops, opName)) {
+      visibleOps[opName] = ops[opName];
+    }
+  }
+  descriptors.ops = {
+    __proto__: null,
+    value: ObjectFreeze(visibleOps),
+    enumerable: true,
+    writable: false,
+    configurable: false,
+  };
+  ObjectAssign(internals, {
+    core: ObjectFreeze(
+      ObjectDefineProperties({ __proto__: null }, descriptors),
+    ),
+  });
+}
+
 function removeImportedOps(isWorker = false) {
   const allOpNames = ObjectKeys(ops);
   for (let i = 0; i < allOpNames.length; i++) {
@@ -762,23 +802,21 @@ function removeImportedOps(isWorker = false) {
       delete ops[opName];
       continue;
     }
-    if (!ArrayPrototypeIncludes(NOT_IMPORTED_OPS, opName)) {
+    if (
+      !ArrayPrototypeIncludes(INTERNAL_ONLY_OPS, opName) &&
+      !ArrayPrototypeIncludes(USER_VISIBLE_OPS, opName)
+    ) {
       delete ops[opName];
     }
   }
+  publishUserVisibleCore();
 }
 
 // `Deno[Deno.internal]` is reachable from user code. Preserve its existing
-// internal compatibility surface, but keep extension-loading capabilities on
-// the core object imported through `ext:core/mod.js`.
-const userVisibleCoreDescriptors = getSafeOwnPropertyDescriptors(core);
-delete userVisibleCoreDescriptors.createLazyLoader;
-delete userVisibleCoreDescriptors.loadExtScript;
-const userVisibleCore = ObjectFreeze(ObjectDefineProperties(
-  { __proto__: null },
-  userVisibleCoreDescriptors,
-));
-ObjectAssign(internals, { core: userVisibleCore });
+// internal compatibility surface, but keep extension-loading capabilities and
+// non-public ops on the core object imported through `ext:core/mod.js`.
+// `publishUserVisibleCore()` installs the restricted copy after each
+// `removeImportedOps()` run (snapshot warmup and real bootstrap).
 const internalSymbol = Symbol("Deno.internal");
 // `Deno.test` and its sub-methods are no-ops outside of `deno test`, kept for
 // compatibility so they don't error under `deno run`. Mirrors the surface of

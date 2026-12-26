@@ -30,7 +30,11 @@ deno_unsync = "0"
 denokv_proto.workspace = true
 faster-hex.workspace = true
 fastwebsockets.workspace = true
-flate2 = { workspace = true, features = ["default"] }
+# Match the features that deno enables through workspace feature unification
+# (see flate2/zlib-ng-compat and serde_json/preserve_order below), so standalone
+# test_server builds produce the tarball checksums and manifest hashes that the
+# spec fixtures expect.
+flate2 = { workspace = true, features = ["default", "zlib-ng-compat"] }
 futures.workspace = true
 h2.workspace = true
 http.workspace = true
@@ -47,7 +51,7 @@ rustls.workspace = true
 rustls-pemfile.workspace = true
 rustls-tokio-stream.workspace = true
 semver.workspace = true
-serde_json.workspace = true
+serde_json = { workspace = true, features = ["preserve_order"] }
 sha2.workspace = true
 tar.workspace = true
 tempfile.workspace = true

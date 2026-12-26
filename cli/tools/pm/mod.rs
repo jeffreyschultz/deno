@@ -444,6 +444,7 @@ fn load_configs(
   has_jsr_specifiers: impl FnOnce() -> bool,
   force_package_json: bool,
   honor_prefer_package_json: bool,
+  create_if_missing: bool,
 ) -> Result<
   (
     CliFactory,
@@ -469,7 +470,7 @@ fn load_configs(
         ConfigKind::PackageJson,
         pkg_json.path.clone(),
       )?),
-      None => {
+      None if create_if_missing => {
         let pkg_json_path = options.initial_cwd().join("package.json");
         let factory = create_package_json(flags, options)?;
         return Ok((
@@ -479,6 +480,7 @@ fn load_configs(
           None,
         ));
       }
+      None => None,
     };
     return Ok((cli_factory, force_package_json, npm_config, None));
   }
@@ -503,6 +505,7 @@ fn load_configs(
     None if npm_config.is_some() && !has_jsr_specifiers() => {
       (cli_factory, None)
     }
+    None if !create_if_missing => (cli_factory, None),
     _ => {
       let factory = create_deno_json(flags, options)?;
       let options = factory.cli_options()?.clone();
@@ -521,7 +524,9 @@ fn load_configs(
       )
     }
   };
-  assert!(deno_config.is_some() || npm_config.is_some());
+  if create_if_missing {
+    assert!(deno_config.is_some() || npm_config.is_some());
+  }
   Ok((cli_factory, force_package_json, npm_config, deno_config))
 }
 
@@ -545,6 +550,7 @@ pub async fn add(
       || add_flags.packages.iter().any(|s| s.starts_with("jsr:")),
       add_flags.package_json,
       true,
+      !add_flags.no_save,
     )?;
 
   if let Some(deno) = &deno_config
@@ -747,16 +753,11 @@ pub async fn add(
     DependencyKind::Normal
   };
 
-  // Some packages must be resolved and installed directly as additional graph
-  // roots, rather than relying on them being picked up from the configuration
-  // file during the install step:
-  //
-  // * `--no-save`: the package is installed into `node_modules` (and the
-  //   lockfile) but not declared as a dependency at all.
-  // * `--save-optional`: Deno's installer does not materialize
-  //   `optionalDependencies` from `package.json`, so install the package
-  //   directly to keep parity with `--save-dev` (which does install on add).
-  let install_directly = add_flags.no_save || kind == DependencyKind::Optional;
+  // `--no-save` packages must be resolved and installed directly as additional
+  // graph roots because they are not declared in any configuration file. Other
+  // packages, including `--save-optional`, are picked up from the configuration
+  // file during the install step.
+  let install_directly = add_flags.no_save;
   let mut additional_roots = Vec::new();
   for selected_package in selected_packages {
     log::info!(
@@ -1186,7 +1187,7 @@ pub async fn remove(
   remove_flags: RemoveFlags,
 ) -> Result<(), AnyError> {
   let (_, force_package_json, npm_config, deno_config) =
-    load_configs(&flags, || false, remove_flags.package_json, true)?;
+    load_configs(&flags, || false, remove_flags.package_json, true, true)?;
 
   let mut configs = if force_package_json {
     [npm_config, None]
@@ -1438,7 +1439,7 @@ fn load_deno_config_for_link(
     // lives there. We achieve this by claiming jsr specifiers are present,
     // which makes `load_configs` materialise a deno.json when one isn't found.
     let (cli_factory, _force_package_json, _npm_config, deno_config) =
-      load_configs(flags, || true, false, false)?;
+      load_configs(flags, || true, false, false, true)?;
     let deno_config = deno_config.ok_or_else(|| {
       deno_core::anyhow::anyhow!("Could not load or create deno.json")
     })?;

@@ -1080,14 +1080,6 @@ async fn resolve_flags_and_init(
     );
   }
 
-  // TODO(bartlomieju): remove in Deno v2.5 and hard error then.
-  if flags.unstable_config.legacy_flag_enabled {
-    log::warn!(
-      "{} The `--unstable` flag has been removed in Deno 2.0. Use granular `--unstable-*` flags instead.\nLearn more at: https://docs.deno.com/runtime/manual/tools/unstable_flags",
-      colors::yellow("Warning")
-    );
-  }
-
   if let Ok(audit_target) = std::env::var("DENO_AUDIT_PERMISSIONS") {
     use deno_runtime::deno_permissions::AuditSink;
 

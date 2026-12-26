@@ -1,4 +1,4 @@
-#!/usr/bin/env -S deno run --allow-all
+#!/usr/bin/env -S deno run --allow-all --config=tools/deno.json
 
 // Copyright 2018-2026 the Deno authors. MIT license.
 
@@ -14,10 +14,11 @@
  * Run `./x --help` for more information.
  */
 
-// deno-lint-ignore-file no-console
+// deno-lint-ignore-file no-console no-import-prefix
+// Direct jsr specifiers are pinned to the versions in tools/deno.lock.json.
 
-import $ from "jsr:@david/dax@^0.42.0";
-import { bold, cyan, dim, green, yellow } from "jsr:@std/fmt@^1/colors";
+import $ from "jsr:@david/dax@0.43.2";
+import { bold, cyan, dim, green, yellow } from "jsr:@std/fmt@1.0.9/colors";
 
 // ---------------------------------------------------------------------------
 // Command registry
@@ -76,10 +77,10 @@ You should run this before committing any changes. It is also included
 in the './x verify' pre-commit workflow.
 
 Under the hood:
-  deno run -A tools/format.js`,
+  <current deno> run -A tools/format.js`,
     async fn(_args: string[]) {
       $.logStep("Formatting code...");
-      await $`deno run -A tools/format.js`.cwd(root);
+      await $`${Deno.execPath()} run -A tools/format.js`.cwd(root);
       $.logStep("Formatting complete.");
     },
   };
@@ -91,10 +92,10 @@ clippy. This is significantly faster than './x lint' when you have
 not modified any Rust code.
 
 Under the hood:
-  deno run -A tools/lint.js --js`,
+  <current deno> run -A tools/lint.js --js`,
     async fn(_args: string[]) {
       $.logStep("Linting JavaScript/TypeScript...");
-      await $`deno run -A tools/lint.js --js`.cwd(root);
+      await $`${Deno.execPath()} run -A tools/lint.js --js`.cwd(root);
       $.logStep("JS lint complete.");
     },
   };
@@ -215,6 +216,84 @@ Examples:
 Under the hood:
   cargo test -p unit_node_tests --test unit_node -- <filter>`,
     }),
+    "test-integration": {
+      description: "Run CLI integration tests",
+      help:
+        `Runs the CLI integration tests in the 'integration_tests' crate. These
+are the heavier end-to-end tests that do not fit the spec test format
+(compile, coverage, LSP, npm, Jupyter, watcher, and similar flows).
+
+The test files live under tests/integration/.
+
+Requires a filter argument to select which tests to run. The filter is
+a substring match against test names.
+
+Usage:
+  ./x test-integration <filter>    Run tests matching the filter
+
+Examples:
+  ./x test-integration run         Run tests with "run" in their name
+  ./x test-integration lsp         Run tests with "lsp" in their name
+
+Under the hood:
+  cargo test -p integration_tests --test integration -- <filter>`,
+      async fn(args: string[]) {
+        if (args.length === 0) {
+          $.logError(
+            "A filter argument is required, e.g. ./x test-integration run.",
+          );
+          Deno.exit(1);
+        }
+        $.logStep("Running integration tests...");
+        await $`cargo test -p integration_tests --test integration -- ${
+          args.join(" ")
+        }`.cwd(root);
+        $.logStep("Integration tests complete.");
+      },
+    },
+    "test-wpt": {
+      description: "Run Web Platform Tests (WPT)",
+      help: `Runs the Web Platform Tests in tests/wpt/. The WPT runner checks
+standards conformance for web APIs against the upstream suite.
+
+Run './tests/wpt/wpt.ts setup' once before the first run, or after the
+'./tests/wpt/suite' submodule changes. Python 3.11 is required for setup.
+
+Pass '--all' to run every test, or one or more filters (test names or
+directories). Flags such as '--release', '--quiet', '--binary=<path>',
+'--json=<file>', and '--wptreport=<file>' are passed to the runner.
+
+Usage:
+  ./x test-wpt --all                 Run every WPT test
+  ./x test-wpt <filter...>           Run tests matching the filters
+  ./x test-wpt --release fetch       Run release binary, fetch tests only
+
+Examples:
+  ./x test-wpt streams/piping/general
+  ./x test-wpt --quiet hr-time fetch/api/basic
+
+Under the hood:
+  <current deno> run -RWNE --allow-run --lock=tools/deno.lock.json \\
+    --config=tests/config/deno.json ./tests/wpt/wpt.ts run [flags] [-- filters]`,
+      async fn(args: string[]) {
+        const flags = args.filter((arg) => arg.startsWith("-"));
+        const filters = args.filter((arg) => !arg.startsWith("-"));
+        if (!flags.includes("--all") && filters.length === 0) {
+          $.logError(
+            "Provide --all or one or more WPT filters, e.g. ./x test-wpt fetch.",
+          );
+          Deno.exit(1);
+        }
+        const runArgs = flags.includes("--all") ? flags : [...flags, "--"];
+        if (!flags.includes("--all")) {
+          runArgs.push(...filters);
+        }
+        $.logStep("Running Web Platform Tests...");
+        await $`${Deno.execPath()} run -RWNE --allow-run --lock=tools/deno.lock.json --config=tests/config/deno.json ./tests/wpt/wpt.ts run ${runArgs}`
+          .cwd(root);
+        $.logStep("Web Platform Tests complete.");
+      },
+    },
     "test-compat": cargoTestCommand(root, ["--test", "node_compat"], {
       description: "Run Node.js compatibility tests",
       stepName: "Node.js compatibility tests",
@@ -359,10 +438,10 @@ Use this when you have changed both JS/TS and Rust code. If you only
 changed JS/TS files, './x lint-js' is faster.
 
 Under the hood:
-  deno run -A tools/lint.js`,
+  <current deno> run -A tools/lint.js`,
       async fn(_args: string[]) {
         $.logStep("Linting code...");
-        await $`deno run -A tools/lint.js`.cwd(root);
+        await $`${Deno.execPath()} run -A tools/lint.js`.cwd(root);
         $.logStep("Linting complete.");
       },
     },
@@ -463,7 +542,7 @@ function printCommandHelp(name: string, cmd: Command) {
 // Entry point
 // ---------------------------------------------------------------------------
 
-const root = $.path(import.meta.dirname).parent();
+const root = $.path(import.meta.dirname!).parent()!;
 const COMMANDS = buildCommands(root);
 const args = Deno.args;
 

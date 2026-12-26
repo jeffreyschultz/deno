@@ -8360,4 +8360,139 @@ def456  other.zip
     // Left unset; callers fall back to "webview" via unwrap_or("webview").
     assert_eq!(flags.backend.as_deref(), None);
   }
+
+  #[test]
+  fn desktop_config_fills_unset_packaging_metadata() {
+    use deno_config::deno_json::DesktopAppConfig;
+    use deno_config::deno_json::DesktopMacOSConfig;
+    use deno_config::deno_json::DesktopOutputConfig;
+
+    let mut flags = DesktopFlags {
+      source_file: "main.ts".to_string(),
+      ..Default::default()
+    };
+    let config = DesktopConfig {
+      output: Some(DesktopOutputConfig {
+        macos: Some("App".to_string()),
+        windows: Some("App".to_string()),
+        linux: Some("App".to_string()),
+      }),
+      app: Some(DesktopAppConfig {
+        name: Some("My App".to_string()),
+        identifier: Some("com.acme.myapp".to_string()),
+        icons: None,
+        deep_links: Some(vec!["acme".to_string()]),
+      }),
+      backend: Some("cef".to_string()),
+      macos: Some(DesktopMacOSConfig {
+        codesign_identity: Some("Developer ID Application: Acme".to_string()),
+      }),
+      ..Default::default()
+    };
+    apply_desktop_config_to_flags(&mut flags, config);
+    assert_eq!(flags.output.as_deref(), Some("App"));
+    assert_eq!(flags.identifier.as_deref(), Some("com.acme.myapp"));
+    assert_eq!(flags.deep_links, vec!["acme".to_string()]);
+    assert_eq!(flags.backend.as_deref(), Some("cef"));
+    assert_eq!(
+      flags.codesign_identity.as_deref(),
+      Some("Developer ID Application: Acme")
+    );
+
+    // CLI values win over the config fields.
+    let mut flags = DesktopFlags {
+      source_file: "main.ts".to_string(),
+      output: Some("FromCli".to_string()),
+      identifier: Some("com.cli.app".to_string()),
+      deep_links: vec!["cli".to_string()],
+      ..Default::default()
+    };
+    let config = DesktopConfig {
+      output: Some(DesktopOutputConfig {
+        macos: Some("FromConfig".to_string()),
+        windows: Some("FromConfig".to_string()),
+        linux: Some("FromConfig".to_string()),
+      }),
+      app: Some(DesktopAppConfig {
+        name: Some("FromConfig".to_string()),
+        identifier: Some("com.config.app".to_string()),
+        icons: None,
+        deep_links: Some(vec!["config".to_string()]),
+      }),
+      ..Default::default()
+    };
+    apply_desktop_config_to_flags(&mut flags, config);
+    assert_eq!(flags.output.as_deref(), Some("FromCli"));
+    assert_eq!(flags.identifier.as_deref(), Some("com.cli.app"));
+    assert_eq!(flags.deep_links, vec!["cli".to_string()]);
+  }
+
+  #[test]
+  fn human_size_formats_units() {
+    assert_eq!(human_size(0), "0B");
+    assert_eq!(human_size(512), "512B");
+    assert_eq!(human_size(1024), "1.0K");
+    assert_eq!(human_size(1536), "1.5K");
+    assert_eq!(human_size(1024 * 1024), "1.0M");
+    assert_eq!(human_size(1024 * 1024 * 1024), "1.0G");
+  }
+
+  #[test]
+  fn payload_ext_maps_compression_formats() {
+    assert_eq!(payload_ext("zstd"), "tar.zst");
+    assert_eq!(payload_ext("xz"), "tar.xz");
+    assert_eq!(payload_ext("unknown"), "tar.xz");
+  }
+
+  #[test]
+  fn base36_encodes_counters() {
+    assert_eq!(base36(0), "0");
+    assert_eq!(base36(10), "a");
+    assert_eq!(base36(35), "z");
+    assert_eq!(base36(36), "10");
+    assert_eq!(base36(1295), "zz");
+  }
+
+  #[test]
+  fn linux_package_meta_defaults_and_overrides() {
+    let tmp = tempfile::tempdir().unwrap();
+    let app_dir = tmp.path().join("My App");
+    std::fs::create_dir(&app_dir).unwrap();
+    let mut flags = DesktopFlags {
+      source_file: "main.ts".to_string(),
+      ..Default::default()
+    };
+    let meta = linux_package_meta(&app_dir, &flags, None).unwrap();
+    assert_eq!(meta.app_name, "My App");
+    assert_eq!(meta.package, "my-app");
+    assert_eq!(meta.identifier, "com.deno.desktop.my-app");
+    assert_eq!(meta.version, LINUX_PACKAGE_VERSION);
+    assert_eq!(meta.summary, "My App desktop application");
+    assert_eq!(meta.maintainer, "My App <noreply@deno.com>");
+
+    flags.identifier = Some("com.acme.myapp".to_string());
+    let meta = linux_package_meta(&app_dir, &flags, Some("2.1.0")).unwrap();
+    assert_eq!(meta.identifier, "com.acme.myapp");
+    assert_eq!(meta.version, "2.1.0");
+  }
+
+  #[test]
+  fn system_desktop_entry_uses_package_and_identifier() {
+    let meta = LinuxPackageMeta {
+      package: "myapp".to_string(),
+      app_name: "My App".to_string(),
+      version: "1.0.0".to_string(),
+      maintainer: "My App <noreply@deno.com>".to_string(),
+      summary: "My App desktop application".to_string(),
+      identifier: "com.acme.myapp".to_string(),
+    };
+    let entry = system_desktop_entry(&meta);
+    assert!(entry.starts_with("[Desktop Entry]\n"));
+    assert!(entry.contains("Type=Application\n"));
+    assert!(entry.contains("Name=My App\n"));
+    assert!(entry.contains("Exec=myapp\n"));
+    assert!(entry.contains("Icon=myapp\n"));
+    assert!(entry.contains("StartupWMClass=com.acme.myapp\n"));
+    assert!(entry.contains("Categories=Utility;\n"));
+  }
 }

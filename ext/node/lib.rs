@@ -974,3 +974,167 @@ pub fn create_vm_dynamic_import_callback_host_defined_options<'s>(
     callback_id,
   )
 }
+
+#[cfg(test)]
+mod builtin_module_list_tests {
+  use std::collections::BTreeSet;
+
+  use super::SUPPORTED_BUILTIN_NODE_MODULES;
+
+  const LIB_RS: &str = include_str!("lib.rs");
+  const REQUIRE_JS: &str = include_str!("polyfills/01_require.js");
+  const REPL_TS: &str = include_str!("polyfills/repl.ts");
+
+  /// `node:_http_client`, `node:_http_incoming`, and `node:_http_proxy` have
+  /// ESM shims in `ext/node/lib.rs`, but they are internal helper modules that
+  /// are loaded through `node:http` and are not listed as supported builtin
+  /// modules in the resolver list.
+  const ESM_ONLY_INTERNAL_BUILTINS: &[&str] =
+    &["_http_client", "_http_incoming", "_http_proxy"];
+
+  /// `sqlite` and `test` can only be imported with the `node:` scheme, so the
+  /// REPL's schemeless top-level module list omits them. Subpath modules
+  /// (including `test/reporters`) are also left out of the REPL list.
+  const REPL_OMITTED_BUILTINS: &[&str] = &["sqlite", "test"];
+
+  fn slice_between<'a>(source: &'a str, start: &str, end: &str) -> &'a str {
+    let start_index = source
+      .find(start)
+      .unwrap_or_else(|| panic!("missing `{start}`"))
+      + start.len();
+    let rest = &source[start_index..];
+    let end_index = rest.find(end).unwrap_or_else(|| panic!("missing `{end}`"));
+    &rest[..end_index]
+  }
+
+  /// Extract the top-level keys of a JS object literal block. Quoted keys and
+  /// bare identifier keys are both supported. `internal/*` modules are skipped
+  /// because they are not part of the public builtin module list.
+  fn object_literal_keys(source: &str) -> BTreeSet<String> {
+    let mut keys = BTreeSet::new();
+    for line in source.lines() {
+      let line = line.trim_start();
+      let key = if let Some(rest) = line.strip_prefix('"') {
+        let Some(end) = rest.find('"') else {
+          continue;
+        };
+        if !rest[end + 1..].trim_start().starts_with(':') {
+          continue;
+        }
+        &rest[..end]
+      } else {
+        let end = line.find([':', ',']).unwrap_or(line.len());
+        let key = line[..end].trim();
+        if key.is_empty()
+          || !key.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+        {
+          continue;
+        }
+        key
+      };
+      if !key.starts_with("internal/") {
+        keys.insert(key.to_string());
+      }
+    }
+    keys
+  }
+
+  fn require_builtins() -> BTreeSet<String> {
+    let lazy = slice_between(REQUIRE_JS, "const lazyNodeModules = {", "\n};");
+    let eager = slice_between(REQUIRE_JS, "const nodeModules = {", "\n  };");
+    let mut keys = object_literal_keys(lazy);
+    keys.extend(object_literal_keys(eager));
+    keys
+  }
+
+  fn esm_shim_builtins() -> BTreeSet<String> {
+    let mut keys = BTreeSet::new();
+    for line in LIB_RS.lines() {
+      let line = line.trim_start();
+      let Some(rest) = line.strip_prefix("\"node:") else {
+        continue;
+      };
+      let Some(end) = rest.find('"') else {
+        continue;
+      };
+      if rest[end + 1..].trim_start().starts_with('=') {
+        keys.insert(rest[..end].to_string());
+      }
+    }
+    keys
+  }
+
+  fn repl_builtins() -> BTreeSet<String> {
+    let list = slice_between(REPL_TS, "export const builtinModules = [", "];");
+    list
+      .lines()
+      .filter_map(|line| {
+        let rest = line.trim().strip_prefix('"')?;
+        let end = rest.find('"')?;
+        Some(rest[..end].to_string())
+      })
+      .collect()
+  }
+
+  fn assert_same_modules(
+    label: &str,
+    actual: &BTreeSet<String>,
+    expected: &BTreeSet<String>,
+  ) {
+    let missing: Vec<_> = expected.difference(actual).cloned().collect();
+    let extra: Vec<_> = actual.difference(expected).cloned().collect();
+    assert!(
+      missing.is_empty() && extra.is_empty(),
+      "{label}: missing {missing:?}, extra {extra:?}"
+    );
+  }
+
+  fn resolver_builtins() -> BTreeSet<String> {
+    SUPPORTED_BUILTIN_NODE_MODULES
+      .iter()
+      .map(|name| (*name).to_string())
+      .collect()
+  }
+
+  #[test]
+  fn builtin_module_list_require_matches_resolver() {
+    let actual = require_builtins();
+    let expected = resolver_builtins();
+    assert_same_modules("01_require.js vs resolver", &actual, &expected);
+  }
+
+  #[test]
+  fn builtin_module_list_esm_shims_match_resolver() {
+    let actual = esm_shim_builtins();
+    let mut expected = resolver_builtins();
+    expected.extend(
+      ESM_ONLY_INTERNAL_BUILTINS
+        .iter()
+        .map(|name| (*name).to_string()),
+    );
+    assert_same_modules(
+      "ext/node/lib.rs ESM shims vs resolver",
+      &actual,
+      &expected,
+    );
+  }
+
+  #[test]
+  fn builtin_module_list_repl_matches_public_top_level() {
+    let actual = repl_builtins();
+    let expected: BTreeSet<String> = SUPPORTED_BUILTIN_NODE_MODULES
+      .iter()
+      .filter(|name| {
+        !name.starts_with('_')
+          && !name.contains('/')
+          && !REPL_OMITTED_BUILTINS.contains(name)
+      })
+      .map(|name| (*name).to_string())
+      .collect();
+    assert_same_modules(
+      "repl.ts builtinModules vs resolver",
+      &actual,
+      &expected,
+    );
+  }
+}

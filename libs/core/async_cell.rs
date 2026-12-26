@@ -157,22 +157,20 @@ impl<T: 'static> RcRef<T> {
     map_fn: F,
   ) -> RcRef<T> {
     let RcRef::<S> { rc, value } = source.into();
-    // TODO(piscisaureus): safety comment
-    #[allow(
-      clippy::undocumented_unsafe_blocks,
-      reason = "safety comment on the containing block"
-    )]
+    // SAFETY: `value` points to the `S` owned by `rc`, which the returned
+    // `RcRef` keeps alive. `RcLike` guarantees `source` was built from that
+    // same allocation, so the shared reference is valid for the duration of
+    // the call. A dangling or mismatched pointer would be undefined behavior.
     let value = map_fn(unsafe { &*value });
     RcRef { rc, value }
   }
 
   pub(crate) fn split(rc_ref: &Self) -> (&T, &Rc<dyn Any>) {
     let &Self { ref rc, value } = rc_ref;
-    // TODO(piscisaureus): safety comment
-    #[allow(
-      clippy::undocumented_unsafe_blocks,
-      reason = "safety comment on the containing block"
-    )]
+    // SAFETY: `value` points into the allocation owned by `rc` (the `RcRef`
+    // invariant), and both returned references are tied to the lifetime of
+    // `rc_ref`, so `rc` keeps the pointee alive while `&T` is used. A dangling
+    // pointer would be undefined behavior.
     (unsafe { &*value }, rc)
   }
 }
@@ -216,14 +214,12 @@ impl<T: 'static> From<&Rc<T>> for RcRef<T> {
 impl<T> Deref for RcRef<T> {
   type Target = T;
   fn deref(&self) -> &Self::Target {
-    // TODO(piscisaureus): safety comment
-    #[allow(
-      clippy::undocumented_unsafe_blocks,
-      reason = "safety comment on the containing block"
-    )]
-    unsafe {
-      &*self.value
-    }
+    // SAFETY: `self.rc` owns or shares ownership of the allocation that
+    // `self.value` points into, and `RcRef` only hands out shared references.
+    // The pointee therefore stays valid and immutably borrowed for the
+    // lifetime of `&self`. Dereferencing a dangling pointer would be undefined
+    // behavior.
+    unsafe { &*self.value }
   }
 }
 
@@ -302,11 +298,11 @@ mod internal {
       // Don't allow borrows to cut in line; if there are any enqueued waiters,
       // fail, even if the current borrow is a shared one and the requested
       // borrow is too.
-      // TODO(piscisaureus): safety comment
-      #[allow(
-        clippy::undocumented_unsafe_blocks,
-        reason = "safety comment on the containing block"
-      )]
+      // SAFETY: the waiter queue lives in a `Cell` of this single-threaded
+      // (`!Sync`) cell and is only reached through `&self`. No other reference
+      // to the queue exists while this `&mut` is used: the function neither
+      // awaits nor calls back into the cell. An aliasing reference or another
+      // thread touching the queue would be undefined behavior.
       let waiters = unsafe { &mut *self.waiters.as_ptr() };
       if !waiters.is_empty() {
         return false;
@@ -337,11 +333,11 @@ mod internal {
       let waiter = Waiter::new(M::borrow_mode());
       let turn = self.turn.get();
       let index = {
-        // TODO(piscisaureus): safety comment
-        #[allow(
-          clippy::undocumented_unsafe_blocks,
-          reason = "safety comment on the containing block"
-        )]
+        // SAFETY: the queue is only reachable through this single-threaded
+        // cell, and no other reference to it is live inside this block. The
+        // `&mut` must not escape the block, because `wake_waiters()` below
+        // creates its own reference; holding both would alias `&mut` and be
+        // undefined behavior.
         let waiters = unsafe { &mut *self.waiters.as_ptr() };
         waiters.push_back(Some(waiter));
         waiters.len() - 1
@@ -369,11 +365,11 @@ mod internal {
         Poll::Ready(())
       } else {
         // This waiter is still in line and has not yet been woken.
-        // TODO(piscisaureus): safety comment
-        #[allow(
-          clippy::undocumented_unsafe_blocks,
-          reason = "safety comment on the containing block"
-        )]
+        // SAFETY: single-threaded access through the cell; no other reference
+        // to the waiter queue is live while this `&mut` is used. The queue is
+        // not touched by the assertions or by `set_waker()`, which only
+        // replaces the stored `Waker`. A re-entrant access or an aliasing
+        // reference would be undefined behavior.
         let waiters = unsafe { &mut *self.waiters.as_ptr() };
         // Sanity check: id cannot be higher than the last queue element.
         assert!(id < turn + waiters.len());
@@ -389,11 +385,12 @@ mod internal {
 
     fn wake_waiters(&self) {
       let mut borrow_count = self.borrow_count.get();
-      // TODO(piscisaureus): safety comment
-      #[allow(
-        clippy::undocumented_unsafe_blocks,
-        reason = "safety comment on the containing block"
-      )]
+      // SAFETY: single-threaded access through the cell; no other reference to
+      // the waiter queue is live while this `&mut` is used. The loop mutates
+      // only the queue and uses local copies of the counters. Waking a waker
+      // must only schedule its task and must not synchronously poll a future
+      // that re-enters this cell; such re-entry would alias this `&mut` and be
+      // undefined behavior.
       let waiters = unsafe { &mut *self.waiters.as_ptr() };
       let mut turn = self.turn.get();
 
@@ -443,11 +440,11 @@ mod internal {
         self.drop_borrow::<M>();
       } else {
         // This waiter is still in the queue, take it out and leave a "hole".
-        // TODO(piscisaureus): safety comment
-        #[allow(
-          clippy::undocumented_unsafe_blocks,
-          reason = "safety comment on the containing block"
-        )]
+        // SAFETY: single-threaded access through the cell; no other reference
+        // to the waiter queue is live while this `&mut` is used. `take()`
+        // leaves a `None` hole and drops the removed waiter at the end of the
+        // statement, without re-entering the cell. An aliasing reference would
+        // be undefined behavior.
         let waiters = unsafe { &mut *self.waiters.as_ptr() };
         waiters[id - turn].take().unwrap();
       }
@@ -546,11 +543,11 @@ mod internal {
     type Output = AsyncBorrowImpl<T, M>;
     fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
       ready!(self.cell.as_ref().unwrap().poll_waiter::<M>(self.id, cx));
-      // TODO(piscisaureus): safety comment
-      #[allow(
-        clippy::undocumented_unsafe_blocks,
-        reason = "safety comment on the containing block"
-      )]
+      // SAFETY: the future is pinned, but none of its fields is
+      // address-sensitive: `cell` is an `Option<RcRef<_>>` that is only taken
+      // out, and `id` and `_phantom` are plain values, so the future is
+      // `Unpin`. Moving `cell` out is therefore sound. Polling after completion
+      // panics on `unwrap()` above rather than touching moved state.
       let self_mut = unsafe { Pin::get_unchecked_mut(self) };
       let cell = self_mut.cell.take().unwrap();
       Poll::Ready(AsyncBorrowImpl::<T, M>::new(cell))
@@ -588,14 +585,12 @@ mod internal {
   impl<T, M: BorrowModeTrait> Deref for AsyncBorrowImpl<T, M> {
     type Target = T;
     fn deref(&self) -> &Self::Target {
-      // TODO(piscisaureus): safety comment
-      #[allow(
-        clippy::undocumented_unsafe_blocks,
-        reason = "safety comment on the containing block"
-      )]
-      unsafe {
-        &*self.cell.as_ptr()
-      }
+      // SAFETY: this guard holds a shared borrow of the cell for its whole
+      // lifetime, and `self.cell` keeps the value alive. The borrow counter
+      // excludes exclusive borrows and mutation while the shared borrow
+      // exists, so creating `&T` is sound. A broken counter invariant or an
+      // overlapping `&mut T` would be undefined behavior.
+      unsafe { &*self.cell.as_ptr() }
     }
   }
 
@@ -613,14 +608,12 @@ mod internal {
 
   impl<T> DerefMut for AsyncBorrowImpl<T, Exclusive> {
     fn deref_mut(&mut self) -> &mut Self::Target {
-      // TODO(piscisaureus): safety comment
-      #[allow(
-        clippy::undocumented_unsafe_blocks,
-        reason = "safety comment on the containing block"
-      )]
-      unsafe {
-        &mut *self.cell.as_ptr()
-      }
+      // SAFETY: this guard owns the single exclusive borrow recorded by the
+      // cell's borrow counter for its whole lifetime, and `self.cell` keeps the
+      // value alive. No other shared or exclusive borrow can exist, so
+      // creating `&mut T` is sound. A broken counter invariant or an
+      // overlapping borrow would be undefined behavior.
+      unsafe { &mut *self.cell.as_ptr() }
     }
   }
 
