@@ -129,6 +129,46 @@
           "output": "pack_args_windows.out"
         }
       ]
+    },
+    "publish_deno_dir": {
+      "steps": [
+        {
+          "if": "unix",
+          "args": "publish --dry-run --no-check",
+          "envs": {
+            "JSR_BIN_PATH": "./fake_jsr.sh",
+            "FAKE_JSR_PRINT_DENO_DIR": "1"
+          },
+          "output": "publish_deno_dir.out"
+        },
+        {
+          "if": "windows",
+          "args": "publish --dry-run --no-check",
+          "envs": {
+            "JSR_BIN_PATH": "./fake_jsr.cmd",
+            "FAKE_JSR_PRINT_DENO_DIR": "1"
+          },
+          "output": "jsr publish --dry-run[WILDLINE]\nDENO_DIR=[WILDLINE]\n"
+        }
+      ]
+    },
+    "publish_offline_fallback": {
+      "steps": [
+        {
+          "if": "unix",
+          "args": "run -A setup_offline.ts",
+          "output": ""
+        },
+        {
+          "if": "unix",
+          "args": "publish --dry-run --no-check",
+          "envs": {
+            "JSR_BIN_PATH": "",
+            "NPM_CONFIG_REGISTRY": "http://127.0.0.1:1/"
+          },
+          "output": "jsr publish --dry-run\n"
+        }
+      ]
     }
   }
 }

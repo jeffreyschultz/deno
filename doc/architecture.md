@@ -28,8 +28,10 @@ module loader that ties module resolution to the runtime.
 Key entry points:
 
 - `cli/main.rs` — process entry point and command routing.
-- `cli/args/flags.rs` — the full `clap` flag and subcommand definition. Adding a
-  flag or a subcommand starts here.
+- `cli/args/flags.rs` — CLI-side flag helpers and a re-export of the parsed flag
+  types (`pub use deno_cli_parser::flags::*`). The flag and subcommand
+  definitions live in `libs/cli_parser/` (`src/defs.rs`, `src/convert.rs`,
+  `src/parse.rs`). Adding a flag starts there.
 - `cli/tools/<tool>/` — one module per subcommand (for example
   `cli/tools/fmt.rs` for a simple command, `cli/tools/test/` for a complex one).
 - `cli/module_loader.rs` — resolves and loads modules, bridging the resolver and
@@ -97,8 +99,9 @@ Notable members:
 - `libs/serde_v8` — zero-copy-ish serialization between Rust types and V8
   values.
 - `libs/resolver`, `libs/node_resolver`, `libs/npm`, `libs/npm_installer`,
-  `libs/package_json`, `libs/lockfile`, `libs/config`, `libs/npmrc` — the
-  resolution and package-management building blocks the CLI composes.
+  `libs/package_json`, `libs/lockfile`, `libs/config`, `libs/npmrc`,
+  `libs/cli_parser` — the resolution, package-management, and CLI-parsing
+  building blocks the CLI composes.
 
 These crates are deliberately free of CLI concerns so they can be unit-tested in
 isolation and reused by other tools.
@@ -119,13 +122,13 @@ isolation and reused by other tools.
 
 ## Where to make a change
 
-| You want to…                         | Start in…                         |
-| ------------------------------------ | --------------------------------- |
-| Add or change a CLI flag/subcommand  | `cli/args/flags.rs`, `cli/tools/` |
-| Add a native capability to JS        | `ext/<name>/` (op + JS)           |
-| Change how the runtime is assembled  | `runtime/worker.rs`               |
-| Touch the Rust/V8 bridge or op macro | `libs/core`, `libs/ops`           |
-| Change module/npm/JSR resolution     | `libs/resolver`, `libs/npm`, CLI  |
+| You want to…                         | Start in…                        |
+| ------------------------------------ | -------------------------------- |
+| Add or change a CLI flag/subcommand  | `libs/cli_parser/`, `cli/tools/` |
+| Add a native capability to JS        | `ext/<name>/` (op + JS)          |
+| Change how the runtime is assembled  | `runtime/worker.rs`              |
+| Touch the Rust/V8 bridge or op macro | `libs/core`, `libs/ops`          |
+| Change module/npm/JSR resolution     | `libs/resolver`, `libs/npm`, CLI |
 
 See [`codebase-map.md`](./codebase-map.md) for a finer-grained directory map and
 [`testing.md`](./testing.md) for how to test each layer.

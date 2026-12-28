@@ -3,12 +3,22 @@
 use std::cell::Cell;
 use std::collections::HashMap;
 use std::ffi::c_void;
+use std::num::NonZeroUsize;
 use std::rc::Rc;
 
 use deno_core::uv_compat::uv_buf_t;
 use deno_core::uv_compat::uv_stream_t;
 use deno_core::v8;
 
+/// Callback that consumes a raw read before `on_uv_read` hands it to JS.
+///
+/// # Safety
+///
+/// `ptr` is an opaque, non-owning pointer chosen by the interceptor
+/// installer. It must stay valid until the interceptor is replaced or the
+/// read callback state that holds it is removed, because libuv may invoke
+/// `callback` on any later read. `callback` must not dereference `ptr` after
+/// it returns or keep a copy of it beyond the call.
 #[derive(Clone, Copy)]
 pub(crate) struct ReadInterceptor {
   pub ptr: *mut c_void,
@@ -22,6 +32,15 @@ pub(crate) struct ReadCallbackKey {
   generation: u32,
 }
 
+/// Strong JS references and raw isolate state captured when a read starts.
+///
+/// `isolate` is a raw pointer because `on_uv_read` is a C callback invoked by
+/// libuv with no `Isolate` parameter. It is captured from the active
+/// `PinScope` in `read_start_with_handle` and is only used on the same thread
+/// while the stream's event loop is alive; the registry entry is removed by
+/// `read_stop_internal` before the isolate is torn down. The `Global` fields
+/// keep `onread`, the shared stream base state array, and the JS handle object
+/// alive for as long as the read is registered.
 pub(crate) struct ReadCallbackState {
   pub isolate: v8::UnsafeRawIsolatePtr,
   pub onread: Option<v8::Global<v8::Function>>,
@@ -31,6 +50,10 @@ pub(crate) struct ReadCallbackState {
   pub read_interceptor: Option<ReadInterceptor>,
 }
 
+/// Owned clone of a [`ReadCallbackState`], taken before invoking JS so the
+/// registry borrow is released. The cloned `Global`s keep the JS objects alive
+/// for the callback's duration; the raw isolate pointer still follows the
+/// same thread and lifetime invariant as `ReadCallbackState::isolate`.
 #[derive(Clone)]
 pub(crate) struct ReadCallbackSnapshot {
   pub isolate: v8::UnsafeRawIsolatePtr,
@@ -131,6 +154,8 @@ impl ReadCallbackRegistry {
 }
 
 pub(crate) struct WriteRequestCallbackState {
+  /// Raw isolate pointer captured from the `PinScope` in the write op so
+  /// `after_uv_write` can re-enter the same isolate on the event-loop thread.
   pub isolate: v8::UnsafeRawIsolatePtr,
   pub req_wrap_obj: v8::Global<v8::Object>,
   pub stream_handle: v8::Global<v8::Object>,
@@ -175,6 +200,9 @@ pub(crate) struct WriteRequestCallbackState {
 }
 
 pub(crate) struct ShutdownRequestCallbackState {
+  /// Raw isolate pointer captured from the `PinScope` in the shutdown op so
+  /// `after_uv_shutdown` can re-enter the same isolate on the event-loop
+  /// thread.
   pub isolate: v8::UnsafeRawIsolatePtr,
   pub req_wrap_obj: v8::Global<v8::Object>,
   pub stream_handle: v8::Global<v8::Object>,
@@ -185,6 +213,37 @@ pub(crate) enum RequestCallbackState {
   Shutdown(ShutdownRequestCallbackState),
 }
 
+/// Opaque identifier for an in-flight write or shutdown request.
+///
+/// The identifier is stored in the `data` field of `uv_write_t` or
+/// `uv_shutdown_t`, which libuv callbacks pass back as a `*mut c_void`.
+/// It is an integer token, never a dereferenceable pointer:
+/// [`RequestCallbackRegistry::take`] converts it back to a map key and never
+/// dereferences it. `NonZeroUsize` keeps token 0 unused so a null `data`
+/// field cannot alias a live request.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct RequestToken(NonZeroUsize);
+
+impl RequestToken {
+  /// Encode the token as the opaque `data` value passed to libuv.
+  pub(crate) fn as_uv_data(self) -> *mut c_void {
+    self.0.get() as *mut c_void
+  }
+
+  /// Decode a request `data` value. Returns `None` for null.
+  pub(crate) fn from_uv_data(ptr: *mut c_void) -> Option<Self> {
+    NonZeroUsize::new(ptr as usize).map(Self)
+  }
+}
+
+/// Registry of in-flight libuv write and shutdown requests.
+///
+/// Each entry owns the request's JS references and its buffer-retention
+/// anchors until the matching `after_uv_*` callback removes the entry. The
+/// raw `uv_write_t` / `uv_shutdown_t` allocation itself is owned by the
+/// caller (allocated with `Box::into_raw` and reclaimed with `Box::from_raw`
+/// in the completion callback) and only references this registry through the
+/// opaque [`RequestToken`] in its `data` field.
 #[derive(Default)]
 pub(crate) struct RequestCallbackRegistry {
   next_id: usize,
@@ -192,18 +251,19 @@ pub(crate) struct RequestCallbackRegistry {
 }
 
 impl RequestCallbackRegistry {
-  pub fn insert(&mut self, state: RequestCallbackState) -> *mut c_void {
+  /// Store `state` under a fresh token. The caller writes
+  /// `token.as_uv_data()` into the libuv request's `data` field.
+  pub fn insert(&mut self, state: RequestCallbackState) -> RequestToken {
     let id = self.next_id.checked_add(1).unwrap_or(1);
     self.next_id = id;
     self.states.insert(id, state);
-    id as *mut c_void
+    RequestToken(NonZeroUsize::new(id).expect("request token is non-zero"))
   }
 
+  /// Remove the state for an opaque request `data` value. Null and unknown
+  /// tokens return `None`.
   pub fn take(&mut self, ptr: *mut c_void) -> Option<RequestCallbackState> {
-    let id = ptr as usize;
-    if id == 0 {
-      return None;
-    }
-    self.states.remove(&id)
+    let token = RequestToken::from_uv_data(ptr)?;
+    self.states.remove(&token.0.get())
   }
 }

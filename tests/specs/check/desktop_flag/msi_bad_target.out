@@ -1,0 +1,2 @@
+[WILDCARD]deno desktop is experimental and subject to change
+error: Building a .msi requires a Windows target. Requested output: app.msi. Pass --target <windows-triple> (e.g. x86_64-pc-windows-msvc) or build on Windows.

@@ -1,3 +1,5 @@
+// Flaky tests are only retried when marked with `"flaky": true` below.
+// CI does not treat unmarked tests as flaky.
 {
   "$schema": "./schema.json",
   "tests": {

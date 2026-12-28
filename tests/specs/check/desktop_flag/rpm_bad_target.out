@@ -1,0 +1,2 @@
+[WILDCARD]deno desktop is experimental and subject to change
+error: Building a .rpm requires a Linux target. Requested output: app.rpm. Pass --target <linux-triple> (e.g. x86_64-unknown-linux-gnu) or build on Linux.

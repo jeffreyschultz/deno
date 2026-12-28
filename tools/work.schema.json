@@ -1,0 +1,847 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://raw.githubusercontent.com/denoland/deno/main/tools/work.schema.json",
+  "title": "WORK.yml",
+  "description": "Work tracker for the Deno repository. The validator in tools/work.ts is the authority; tools/work_test.ts checks that this schema agrees with its enums, required fields, and ID patterns.",
+  "type": "object",
+  "required": [
+    "work",
+    "goals",
+    "families",
+    "plans",
+    "tasks",
+    "requirements",
+    "requirement_profiles",
+    "research",
+    "archive",
+    "discovery",
+    "work_log"
+  ],
+  "properties": {
+    "work": { "$ref": "#/definitions/work" },
+    "goals": {
+      "type": "array",
+      "items": { "$ref": "#/definitions/goal" }
+    },
+    "families": {
+      "type": "array",
+      "items": { "$ref": "#/definitions/family" }
+    },
+    "plans": {
+      "type": "array",
+      "items": { "$ref": "#/definitions/plan" }
+    },
+    "tasks": {
+      "type": "array",
+      "items": { "$ref": "#/definitions/task" }
+    },
+    "requirements": {
+      "type": "array",
+      "items": { "$ref": "#/definitions/requirement" }
+    },
+    "requirement_profiles": {
+      "type": "object",
+      "required": ["default", "docs", "cli", "runtime", "process"],
+      "properties": {
+        "default": { "$ref": "#/definitions/requirementIdList" },
+        "docs": { "$ref": "#/definitions/requirementIdList" },
+        "cli": { "$ref": "#/definitions/requirementIdList" },
+        "runtime": { "$ref": "#/definitions/requirementIdList" },
+        "process": { "$ref": "#/definitions/requirementIdList" }
+      },
+      "additionalProperties": { "$ref": "#/definitions/requirementIdList" }
+    },
+    "research": {
+      "type": "array",
+      "items": { "$ref": "#/definitions/research" }
+    },
+    "archive": {
+      "type": "array",
+      "items": { "$ref": "#/definitions/archive" }
+    },
+    "discovery": { "$ref": "#/definitions/discovery" },
+    "work_log": {
+      "type": "array",
+      "items": { "$ref": "#/definitions/log" }
+    }
+  },
+  "definitions": {
+    "isoDate": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+    },
+    "text": {
+      "type": "string",
+      "minLength": 1
+    },
+    "textList": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/definitions/text" }
+    },
+    "stringList": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "goalId": {
+      "type": "string",
+      "pattern": "^G-\\d{3}$"
+    },
+    "familyId": {
+      "type": "string",
+      "pattern": "^FAM-\\d{3}$"
+    },
+    "planId": {
+      "type": "string",
+      "pattern": "^PLAN-\\d{3}$"
+    },
+    "taskId": {
+      "type": "string",
+      "pattern": "^T-\\d{4}$"
+    },
+    "requirementId": {
+      "type": "string",
+      "pattern": "^REQ-\\d{3}$"
+    },
+    "researchId": {
+      "type": "string",
+      "pattern": "^RS-\\d{3}$"
+    },
+    "archiveId": {
+      "type": "string",
+      "pattern": "^ARC-\\d{3}$"
+    },
+    "logId": {
+      "type": "string",
+      "pattern": "^LOG-\\d{3}$"
+    },
+    "goalIdList": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/definitions/goalId" }
+    },
+    "familyIdList": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/definitions/familyId" }
+    },
+    "planIdList": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/definitions/planId" }
+    },
+    "taskIdList": {
+      "type": "array",
+      "items": { "$ref": "#/definitions/taskId" }
+    },
+    "requirementIdList": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/definitions/requirementId" }
+    },
+    "researchIdList": {
+      "type": "array",
+      "items": { "$ref": "#/definitions/researchId" }
+    },
+    "work": {
+      "type": "object",
+      "required": [
+        "schema_version",
+        "tracker",
+        "repository",
+        "created",
+        "updated",
+        "baseline",
+        "owner",
+        "single_line_of_effort",
+        "id_formats",
+        "states",
+        "transitions",
+        "archive_policy",
+        "review_cadence"
+      ],
+      "properties": {
+        "schema_version": { "const": "1.0.0" },
+        "tracker": { "$ref": "#/definitions/text" },
+        "repository": { "$ref": "#/definitions/text" },
+        "created": { "$ref": "#/definitions/isoDate" },
+        "updated": { "$ref": "#/definitions/isoDate" },
+        "baseline": {
+          "type": "object",
+          "required": ["commit", "release", "release_date"],
+          "properties": {
+            "commit": { "$ref": "#/definitions/text" },
+            "release": { "$ref": "#/definitions/text" },
+            "release_date": { "$ref": "#/definitions/isoDate" }
+          }
+        },
+        "owner": { "$ref": "#/definitions/text" },
+        "single_line_of_effort": {
+          "type": "object",
+          "required": ["id", "name", "statement", "chain", "rules"],
+          "properties": {
+            "id": { "type": "string", "pattern": "^LOE-\\d{3}$" },
+            "name": { "$ref": "#/definitions/text" },
+            "statement": { "$ref": "#/definitions/text" },
+            "chain": { "$ref": "#/definitions/textList" },
+            "rules": { "$ref": "#/definitions/textList" }
+          }
+        },
+        "id_formats": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        },
+        "states": {
+          "type": "object",
+          "properties": {
+            "tasks": {
+              "type": "object",
+              "properties": {
+                "proposed": { "type": "string" },
+                "ready": { "type": "string" },
+                "in_progress": { "type": "string" },
+                "blocked": { "type": "string" },
+                "in_review": { "type": "string" },
+                "done": { "type": "string" }
+              }
+            },
+            "archive": {
+              "type": "object",
+              "properties": {
+                "completed": { "type": "string" },
+                "cancelled": { "type": "string" },
+                "superseded": { "type": "string" }
+              }
+            },
+            "research": {
+              "type": "object",
+              "properties": {
+                "open": { "type": "string" },
+                "active": { "type": "string" },
+                "concluded": { "type": "string" },
+                "superseded": { "type": "string" }
+              }
+            }
+          }
+        },
+        "transitions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["from", "to", "requires"],
+            "properties": {
+              "from": { "$ref": "#/definitions/taskStatus" },
+              "to": {
+                "type": "array",
+                "minItems": 1,
+                "items": { "$ref": "#/definitions/taskStatus" }
+              },
+              "requires": { "$ref": "#/definitions/textList" }
+            }
+          }
+        },
+        "archive_policy": {
+          "type": "object",
+          "required": ["trigger", "requirements"],
+          "properties": {
+            "trigger": { "$ref": "#/definitions/text" },
+            "requirements": { "$ref": "#/definitions/textList" }
+          }
+        },
+        "review_cadence": {
+          "type": "object",
+          "required": ["per_change", "weekly", "per_release", "quarterly"],
+          "properties": {
+            "per_change": { "$ref": "#/definitions/text" },
+            "weekly": { "$ref": "#/definitions/text" },
+            "per_release": { "$ref": "#/definitions/text" },
+            "quarterly": { "$ref": "#/definitions/text" }
+          }
+        }
+      }
+    },
+    "taskStatus": {
+      "type": "string",
+      "enum": [
+        "proposed",
+        "ready",
+        "in_progress",
+        "blocked",
+        "in_review",
+        "done"
+      ]
+    },
+    "archiveStatus": {
+      "type": "string",
+      "enum": ["completed", "cancelled", "superseded"]
+    },
+    "researchStatus": {
+      "type": "string",
+      "enum": ["open", "active", "concluded", "superseded"]
+    },
+    "horizon": {
+      "type": "string",
+      "enum": ["current", "next", "future"]
+    },
+    "goalStatus": {
+      "type": "string",
+      "enum": ["active", "planned", "paused", "achieved", "retired"]
+    },
+    "familyStatus": {
+      "type": "string",
+      "enum": ["active", "planned", "paused", "retired"]
+    },
+    "planStatus": {
+      "type": "string",
+      "enum": ["draft", "active", "paused", "completed", "cancelled"]
+    },
+    "milestoneStatus": {
+      "type": "string",
+      "enum": ["pending", "in_progress", "done", "blocked"]
+    },
+    "criterionStatus": {
+      "type": "string",
+      "enum": ["pending", "met", "waived"]
+    },
+    "verificationStatus": {
+      "type": "string",
+      "enum": ["pending", "passed", "failed", "not_run", "skipped"]
+    },
+    "historyEvent": {
+      "type": "string",
+      "enum": [
+        "created",
+        "updated",
+        "planned",
+        "started",
+        "blocked",
+        "unblocked",
+        "review",
+        "completed",
+        "archived",
+        "reopened",
+        "cancelled",
+        "researched"
+      ]
+    },
+    "requirementCategory": {
+      "type": "string",
+      "enum": ["process", "quality_gate", "verification", "delivery", "safety"]
+    },
+    "requirementRule": {
+      "type": "string",
+      "enum": ["MUST", "SHOULD", "MAY"]
+    },
+    "sourceKind": {
+      "type": "string",
+      "enum": ["commit", "file", "doc", "tool", "review", "release", "other"]
+    },
+    "linkKind": {
+      "type": "string",
+      "enum": ["pr", "commit", "issue", "doc", "path", "url", "spec", "other"]
+    },
+    "logAction": {
+      "type": "string",
+      "enum": [
+        "created",
+        "updated",
+        "seed",
+        "archived",
+        "researched",
+        "task_started",
+        "task_completed",
+        "review",
+        "process",
+        "waiver"
+      ]
+    },
+    "viewSection": {
+      "type": "string",
+      "enum": ["tasks", "archive", "research"]
+    },
+    "goal": {
+      "type": "object",
+      "required": [
+        "title",
+        "statement",
+        "status",
+        "horizon",
+        "owner",
+        "family_ids",
+        "success_measures",
+        "updated"
+      ],
+      "properties": {
+        "id": { "$ref": "#/definitions/goalId" },
+        "title": { "$ref": "#/definitions/text" },
+        "statement": { "$ref": "#/definitions/text" },
+        "status": { "$ref": "#/definitions/goalStatus" },
+        "horizon": { "$ref": "#/definitions/horizon" },
+        "owner": { "$ref": "#/definitions/text" },
+        "family_ids": { "$ref": "#/definitions/familyIdList" },
+        "success_measures": { "$ref": "#/definitions/textList" },
+        "research_ids": { "$ref": "#/definitions/researchIdList" },
+        "updated": { "$ref": "#/definitions/isoDate" }
+      }
+    },
+    "family": {
+      "type": "object",
+      "required": [
+        "name",
+        "summary",
+        "goal_ids",
+        "status",
+        "scope",
+        "task_ids",
+        "current_focus",
+        "updated"
+      ],
+      "properties": {
+        "id": { "$ref": "#/definitions/familyId" },
+        "name": { "$ref": "#/definitions/text" },
+        "summary": { "$ref": "#/definitions/text" },
+        "goal_ids": { "$ref": "#/definitions/goalIdList" },
+        "status": { "$ref": "#/definitions/familyStatus" },
+        "scope": { "$ref": "#/definitions/textList" },
+        "task_ids": { "$ref": "#/definitions/taskIdList" },
+        "current_focus": { "$ref": "#/definitions/text" },
+        "risks": { "$ref": "#/definitions/textList" },
+        "updated": { "$ref": "#/definitions/isoDate" }
+      }
+    },
+    "milestone": {
+      "type": "object",
+      "required": ["id", "title", "status", "task_ids"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^M-\\d+$" },
+        "title": { "$ref": "#/definitions/text" },
+        "status": { "$ref": "#/definitions/milestoneStatus" },
+        "task_ids": { "$ref": "#/definitions/taskIdList" }
+      }
+    },
+    "plan": {
+      "type": "object",
+      "required": [
+        "title",
+        "objective",
+        "status",
+        "goal_ids",
+        "family_ids",
+        "milestones",
+        "task_ids",
+        "exit_criteria",
+        "updated"
+      ],
+      "properties": {
+        "id": { "$ref": "#/definitions/planId" },
+        "title": { "$ref": "#/definitions/text" },
+        "objective": { "$ref": "#/definitions/text" },
+        "status": { "$ref": "#/definitions/planStatus" },
+        "goal_ids": { "$ref": "#/definitions/goalIdList" },
+        "family_ids": { "$ref": "#/definitions/familyIdList" },
+        "milestones": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/definitions/milestone" }
+        },
+        "task_ids": { "$ref": "#/definitions/taskIdList" },
+        "exit_criteria": { "$ref": "#/definitions/textList" },
+        "risks": { "$ref": "#/definitions/textList" },
+        "research_ids": { "$ref": "#/definitions/researchIdList" },
+        "updated": { "$ref": "#/definitions/isoDate" }
+      }
+    },
+    "criterion": {
+      "type": "object",
+      "required": ["id", "criterion", "status"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^AC-\\d+$" },
+        "criterion": { "$ref": "#/definitions/text" },
+        "status": { "$ref": "#/definitions/criterionStatus" },
+        "evidence": { "type": "string" }
+      }
+    },
+    "verification": {
+      "type": "object",
+      "required": ["check", "command", "expected", "status"],
+      "properties": {
+        "check": { "$ref": "#/definitions/text" },
+        "command": { "$ref": "#/definitions/text" },
+        "expected": { "$ref": "#/definitions/text" },
+        "status": { "$ref": "#/definitions/verificationStatus" },
+        "result": { "type": "string" }
+      }
+    },
+    "link": {
+      "type": "object",
+      "required": ["kind", "ref"],
+      "properties": {
+        "kind": { "$ref": "#/definitions/linkKind" },
+        "ref": { "$ref": "#/definitions/text" }
+      }
+    },
+    "history": {
+      "type": "object",
+      "required": ["date", "event", "note"],
+      "properties": {
+        "date": { "$ref": "#/definitions/isoDate" },
+        "event": { "$ref": "#/definitions/historyEvent" },
+        "note": { "$ref": "#/definitions/text" }
+      }
+    },
+    "task": {
+      "type": "object",
+      "required": [
+        "title",
+        "family",
+        "plan_ids",
+        "status",
+        "priority",
+        "size",
+        "difficulty",
+        "horizon",
+        "owner",
+        "created",
+        "updated",
+        "profile",
+        "summary",
+        "scope",
+        "deliverables",
+        "acceptance_criteria",
+        "verification",
+        "history"
+      ],
+      "properties": {
+        "id": { "$ref": "#/definitions/taskId" },
+        "title": { "$ref": "#/definitions/text" },
+        "family": { "$ref": "#/definitions/familyId" },
+        "plan_ids": { "$ref": "#/definitions/planIdList" },
+        "status": { "$ref": "#/definitions/taskStatus" },
+        "priority": { "type": "string", "enum": ["P0", "P1", "P2", "P3"] },
+        "size": { "type": "string", "enum": ["XS", "S", "M", "L", "XL"] },
+        "difficulty": {
+          "type": "string",
+          "enum": ["simple", "moderate", "hard"]
+        },
+        "horizon": { "$ref": "#/definitions/horizon" },
+        "owner": { "$ref": "#/definitions/text" },
+        "created": { "$ref": "#/definitions/isoDate" },
+        "updated": { "$ref": "#/definitions/isoDate" },
+        "profile": { "$ref": "#/definitions/text" },
+        "requirements": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/requirementId" }
+        },
+        "research_ids": { "$ref": "#/definitions/researchIdList" },
+        "summary": { "$ref": "#/definitions/text" },
+        "scope": { "$ref": "#/definitions/textList" },
+        "deliverables": { "$ref": "#/definitions/textList" },
+        "acceptance_criteria": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/definitions/criterion" }
+        },
+        "verification": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/verification" }
+        },
+        "depends_on": { "$ref": "#/definitions/taskIdList" },
+        "blocks": { "$ref": "#/definitions/taskIdList" },
+        "blocker": { "type": "string" },
+        "risks": { "$ref": "#/definitions/textList" },
+        "links": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/link" }
+        },
+        "history": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/definitions/history" }
+        }
+      }
+    },
+    "requirement": {
+      "type": "object",
+      "required": [
+        "title",
+        "category",
+        "rule",
+        "statement",
+        "verification",
+        "evidence"
+      ],
+      "properties": {
+        "id": { "$ref": "#/definitions/requirementId" },
+        "title": { "$ref": "#/definitions/text" },
+        "category": { "$ref": "#/definitions/requirementCategory" },
+        "rule": { "$ref": "#/definitions/requirementRule" },
+        "statement": { "$ref": "#/definitions/text" },
+        "verification": { "$ref": "#/definitions/text" },
+        "evidence": { "$ref": "#/definitions/text" },
+        "applies_to": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^(all|FAM-\\d{3})$"
+          }
+        }
+      }
+    },
+    "source": {
+      "type": "object",
+      "required": ["kind", "ref"],
+      "properties": {
+        "kind": { "$ref": "#/definitions/sourceKind" },
+        "ref": { "$ref": "#/definitions/text" },
+        "note": { "type": "string" }
+      }
+    },
+    "research": {
+      "type": "object",
+      "required": [
+        "title",
+        "status",
+        "question",
+        "context",
+        "method",
+        "findings",
+        "sources",
+        "decisions",
+        "open_questions",
+        "linked_task_ids",
+        "linked_archive_ids",
+        "opened",
+        "updated"
+      ],
+      "properties": {
+        "id": { "$ref": "#/definitions/researchId" },
+        "title": { "$ref": "#/definitions/text" },
+        "status": { "$ref": "#/definitions/researchStatus" },
+        "question": { "$ref": "#/definitions/text" },
+        "context": { "$ref": "#/definitions/text" },
+        "method": { "$ref": "#/definitions/text" },
+        "findings": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/text" }
+        },
+        "sources": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/source" }
+        },
+        "decisions": { "$ref": "#/definitions/stringList" },
+        "open_questions": { "$ref": "#/definitions/stringList" },
+        "linked_task_ids": { "$ref": "#/definitions/taskIdList" },
+        "linked_archive_ids": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/archiveId" }
+        },
+        "opened": { "$ref": "#/definitions/isoDate" },
+        "updated": { "$ref": "#/definitions/isoDate" }
+      }
+    },
+    "archive": {
+      "type": "object",
+      "required": [
+        "title",
+        "status",
+        "closed",
+        "family",
+        "goal_ids",
+        "summary",
+        "outcome",
+        "evidence",
+        "commits",
+        "lessons",
+        "follow_up_task_ids",
+        "archived_on",
+        "archived_by"
+      ],
+      "properties": {
+        "id": { "$ref": "#/definitions/archiveId" },
+        "title": { "$ref": "#/definitions/text" },
+        "status": { "$ref": "#/definitions/archiveStatus" },
+        "closed": { "$ref": "#/definitions/isoDate" },
+        "family": { "$ref": "#/definitions/familyId" },
+        "goal_ids": { "$ref": "#/definitions/goalIdList" },
+        "summary": { "$ref": "#/definitions/text" },
+        "outcome": { "$ref": "#/definitions/text" },
+        "evidence": { "$ref": "#/definitions/textList" },
+        "commits": { "$ref": "#/definitions/stringList" },
+        "prs": { "$ref": "#/definitions/stringList" },
+        "lessons": { "$ref": "#/definitions/textList" },
+        "follow_up_task_ids": { "$ref": "#/definitions/taskIdList" },
+        "research_refs": { "$ref": "#/definitions/researchIdList" },
+        "task_ref": { "$ref": "#/definitions/taskId" },
+        "archived_on": { "$ref": "#/definitions/isoDate" },
+        "archived_by": { "$ref": "#/definitions/text" }
+      }
+    },
+    "selector": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "enum": [
+              "completed",
+              "cancelled",
+              "superseded",
+              "proposed",
+              "ready",
+              "in_progress",
+              "blocked",
+              "in_review",
+              "done",
+              "open",
+              "active",
+              "concluded"
+            ]
+          }
+        },
+        "horizon": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/definitions/horizon" }
+        },
+        "family": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/definitions/familyId" }
+        },
+        "priority": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "enum": ["P0", "P1", "P2", "P3"] }
+        },
+        "size": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "enum": ["XS", "S", "M", "L", "XL"] }
+        },
+        "difficulty": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "enum": ["simple", "moderate", "hard"]
+          }
+        }
+      }
+    },
+    "view": {
+      "type": "object",
+      "required": ["id", "name", "question", "section", "snapshot"],
+      "properties": {
+        "id": { "$ref": "#/definitions/text" },
+        "name": { "$ref": "#/definitions/text" },
+        "question": { "$ref": "#/definitions/text" },
+        "section": { "$ref": "#/definitions/viewSection" },
+        "selector": { "$ref": "#/definitions/selector" },
+        "snapshot": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "entryPoint": {
+      "type": "object",
+      "required": ["question"],
+      "properties": {
+        "question": { "$ref": "#/definitions/text" },
+        "view": { "$ref": "#/definitions/text" },
+        "where": { "$ref": "#/definitions/text" }
+      }
+    },
+    "discovery": {
+      "type": "object",
+      "required": ["model", "views", "entry_points"],
+      "properties": {
+        "model": { "$ref": "#/definitions/text" },
+        "views": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/definitions/view" },
+          "allOf": [
+            {
+              "contains": {
+                "type": "object",
+                "properties": { "id": { "const": "current" } },
+                "required": ["id"]
+              }
+            },
+            {
+              "contains": {
+                "type": "object",
+                "properties": { "id": { "const": "ready_now" } },
+                "required": ["id"]
+              }
+            },
+            {
+              "contains": {
+                "type": "object",
+                "properties": { "id": { "const": "next" } },
+                "required": ["id"]
+              }
+            },
+            {
+              "contains": {
+                "type": "object",
+                "properties": { "id": { "const": "future" } },
+                "required": ["id"]
+              }
+            },
+            {
+              "contains": {
+                "type": "object",
+                "properties": { "id": { "const": "blocked" } },
+                "required": ["id"]
+              }
+            },
+            {
+              "contains": {
+                "type": "object",
+                "properties": {
+                  "id": { "const": "done_pending_archive" }
+                },
+                "required": ["id"]
+              }
+            },
+            {
+              "contains": {
+                "type": "object",
+                "properties": { "id": { "const": "completed" } },
+                "required": ["id"]
+              }
+            },
+            {
+              "contains": {
+                "type": "object",
+                "properties": { "id": { "const": "research_open" } },
+                "required": ["id"]
+              }
+            }
+          ]
+        },
+        "entry_points": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/definitions/entryPoint" }
+        }
+      }
+    },
+    "log": {
+      "type": "object",
+      "required": ["id", "date", "actor", "action", "summary", "refs"],
+      "properties": {
+        "id": { "$ref": "#/definitions/logId" },
+        "date": { "$ref": "#/definitions/isoDate" },
+        "actor": { "$ref": "#/definitions/text" },
+        "action": { "$ref": "#/definitions/logAction" },
+        "summary": { "$ref": "#/definitions/text" },
+        "refs": { "$ref": "#/definitions/stringList" }
+      }
+    }
+  }
+}

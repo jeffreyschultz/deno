@@ -334,6 +334,7 @@ pub type PackageJsonDepsMap = IndexMap<
 pub struct PackageJsonDeps {
   pub dependencies: PackageJsonDepsMap,
   pub dev_dependencies: PackageJsonDepsMap,
+  pub optional_dependencies: PackageJsonDepsMap,
 }
 
 impl PackageJsonDeps {
@@ -346,6 +347,7 @@ impl PackageJsonDeps {
       .dependencies
       .get(alias)
       .or_else(|| self.dev_dependencies.get(alias))
+      .or_else(|| self.optional_dependencies.get(alias))
   }
 }
 
@@ -786,6 +788,7 @@ impl PackageJson {
       PackageJsonDepsRc::new(PackageJsonDeps {
         dependencies: get_map(self.dependencies.as_ref()),
         dev_dependencies: get_map(self.dev_dependencies.as_ref()),
+        optional_dependencies: get_map(self.optional_dependencies.as_ref()),
       })
     })
   }
@@ -1018,6 +1021,35 @@ mod test {
         ),
       ])
     );
+  }
+
+  #[test]
+  fn test_get_local_package_json_version_reqs_optional_dependencies() {
+    let mut package_json = PackageJson::load_from_string(
+      PathBuf::from("/package.json"),
+      r#"{ "optionalDependencies": { "optional": "^1.2.3" } }"#,
+    )
+    .unwrap();
+    package_json.dependencies =
+      Some(IndexMap::from([("test".to_string(), "^1.2".to_string())]));
+    let deps = package_json.resolve_local_package_json_deps();
+    assert_eq!(
+      deps
+        .optional_dependencies
+        .clone()
+        .into_iter()
+        .map(|d| (d.0, d.1.unwrap()))
+        .collect::<Vec<_>>(),
+      Vec::from([(
+        "optional".into(),
+        PackageJsonDepValue::Req(
+          PackageReq::from_str("optional@^1.2.3").unwrap()
+        ),
+      )])
+    );
+    assert!(deps.get("test").is_some());
+    assert!(deps.get("optional").is_some());
+    assert!(deps.get("missing").is_none());
   }
 
   #[test]

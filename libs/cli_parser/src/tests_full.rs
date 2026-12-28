@@ -9970,3 +9970,25 @@ fn bundle_sourcemap_rejects_invalid_value() {
     flags_from_vec(svec!["deno", "bundle", "--sourcemap=bogus", "main.ts"]);
   assert!(r.is_err(), "expected --sourcemap=bogus to be rejected");
 }
+
+#[test]
+fn deprecated_unstable_flags() {
+  let err =
+    flags_from_vec(svec!["deno", "--unstable", "run", "main.ts"]).unwrap_err();
+  assert_eq!(err.kind, CliErrorKind::InvalidValue);
+  assert!(err.message.contains("--unstable"));
+
+  let base = flags_from_vec(svec!["deno", "run", "main.ts"]).unwrap();
+  for (flag, feature) in [
+    ("--unstable-lockfile-v5", "lockfile-v5"),
+    ("--unstable-node-globals", "node-globals"),
+  ] {
+    let flags = flags_from_vec(svec!["deno", "run", flag, "main.ts"])
+      .unwrap_or_else(|e| panic!("{flag} should parse: {e:?}"));
+    assert_eq!(flags.subcommand, base.subcommand, "{flag}");
+    assert!(
+      flags.unstable_config.features.iter().any(|f| f == feature),
+      "{flag} should record feature {feature}"
+    );
+  }
+}

@@ -9,6 +9,29 @@
       "args": "check --desktop main.ts",
       "output": "with_flag.out",
       "exitCode": 0
+    },
+    // Packaging path validation: the output extension selects the package
+    // format, and the requested target must match it before any backend work.
+    "msi_requires_windows_target": {
+      "args": "desktop --output app.msi --target x86_64-unknown-linux-gnu main.ts",
+      "output": "msi_bad_target.out",
+      "exitCode": 1
+    },
+    "deb_requires_linux_target": {
+      "args": "desktop --output app.deb --target x86_64-apple-darwin main.ts",
+      "output": "deb_bad_target.out",
+      "exitCode": 1
+    },
+    "rpm_requires_linux_target": {
+      "args": "desktop --output app.rpm --target x86_64-apple-darwin main.ts",
+      "output": "rpm_bad_target.out",
+      "exitCode": 1
+    },
+    "dmg_requires_macos_host": {
+      "if": "linux",
+      "args": "desktop --output app.dmg main.ts",
+      "output": "dmg_bad_host.out",
+      "exitCode": 1
     }
   }
 }

@@ -98,8 +98,8 @@ pub static UNSTABLE_FEATURES: &[UnstableFeatureDefinition] = &[
   UnstableFeatureDefinition {
     name: "lockfile-v5",
     flag_name: "unstable-lockfile-v5",
-    help_text: "Enable unstable lockfile v5",
-    show_in_help: true,
+    help_text: "Deprecated. The lockfile v5 format is always enabled, so this flag has no effect.",
+    show_in_help: false,
     id: 11,
     kind: UnstableFeatureKind::Cli,
   },
@@ -227,7 +227,6 @@ pub static UNSTABLE_FEATURES: &[UnstableFeatureDefinition] = &[
 pub struct UnstableEnvVarNames {
   pub bare_node_builtins: &'static str,
   pub lazy_dynamic_imports: &'static str,
-  pub lockfile_v5: &'static str,
   pub npm_lazy_caching: &'static str,
   pub raw_imports: &'static str,
   pub sloppy_imports: &'static str,
@@ -237,7 +236,6 @@ pub struct UnstableEnvVarNames {
 pub static UNSTABLE_ENV_VAR_NAMES: UnstableEnvVarNames = UnstableEnvVarNames {
   bare_node_builtins: "DENO_UNSTABLE_BARE_NODE_BUILTINS",
   lazy_dynamic_imports: "DENO_UNSTABLE_LAZY_DYNAMIC_IMPORTS",
-  lockfile_v5: "DENO_UNSTABLE_LOCKFILE_V5",
   npm_lazy_caching: "DENO_UNSTABLE_NPM_LAZY_CACHING",
   raw_imports: "DENO_UNSTABLE_RAW_IMPORTS",
   sloppy_imports: "DENO_UNSTABLE_SLOPPY_IMPORTS",

@@ -27,6 +27,7 @@ use crate::PathClean;
 use crate::ResolutionMode;
 use crate::UrlOrPath;
 use crate::UrlOrPathRef;
+use crate::errors::InvalidModuleSpecifierError;
 use crate::errors::ModuleNotFoundError;
 use crate::resolution::NodeResolverRc;
 use crate::resolution::parse_npm_pkg_name;
@@ -538,7 +539,13 @@ impl<
           .file_extension_probe(parent.join(specifier), referrer_path)
           .map(|p| Some(UrlOrPath::Path(p)));
       } else {
-        todo!();
+        return Err(JsErrorBox::from_err(InvalidModuleSpecifierError {
+          request: specifier.to_string(),
+          reason: Cow::Borrowed(
+            "cannot be resolved because the referrer has no parent directory",
+          ),
+          maybe_referrer: Some(referrer_path.display().to_string()),
+        }));
       }
     }
 
@@ -1020,9 +1027,144 @@ fn to_double_quote_string(text: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+  use deno_error::JsErrorClass;
+  use deno_semver::Version;
   use pretty_assertions::assert_eq;
+  use sys_traits::impls::InMemorySys;
 
   use super::*;
+  use crate::NodeResolver;
+  use crate::NodeResolverOptions;
+  use crate::PackageJsonResolver;
+  use crate::cache::NodeResolutionSys;
+
+  struct TestCjsCodeAnalyzer;
+
+  #[async_trait::async_trait(?Send)]
+  impl CjsCodeAnalyzer for TestCjsCodeAnalyzer {
+    async fn analyze_cjs<'a>(
+      &self,
+      _specifier: &Url,
+      _maybe_source: Option<Cow<'a, str>>,
+      _esm_analysis_mode: EsmAnalysisMode,
+    ) -> Result<CjsAnalysis<'a>, JsErrorBox> {
+      unreachable!("resolve() does not call the code analyzer")
+    }
+
+    async fn analyze_cjs_member_props<'a>(
+      &self,
+      _specifier: &Url,
+      _maybe_source: Option<Cow<'a, str>>,
+      _member: &str,
+    ) -> Result<Option<Vec<String>>, JsErrorBox> {
+      unreachable!("resolve() does not call the code analyzer")
+    }
+  }
+
+  struct TestInNpmPackageChecker;
+
+  impl InNpmPackageChecker for TestInNpmPackageChecker {
+    fn in_npm_package(&self, _specifier: &Url) -> bool {
+      false
+    }
+  }
+
+  #[derive(Debug)]
+  struct TestBuiltInNodeModuleChecker;
+
+  impl IsBuiltInNodeModuleChecker for TestBuiltInNodeModuleChecker {
+    fn is_builtin_node_module(&self, _module_name: &str) -> bool {
+      false
+    }
+  }
+
+  struct TestNpmPackageFolderResolver;
+
+  impl NpmPackageFolderResolver for TestNpmPackageFolderResolver {
+    fn resolve_package_folder_from_package(
+      &self,
+      _specifier: &str,
+      _referrer: &UrlOrPathRef,
+    ) -> Result<PathBuf, crate::errors::PackageFolderResolveError> {
+      unreachable!("resolve() should fail before npm resolution")
+    }
+
+    fn resolve_types_package_folder(
+      &self,
+      _types_package_name: &str,
+      _maybe_package_version: Option<&Version>,
+      _maybe_referrer: Option<&UrlOrPathRef>,
+    ) -> Option<PathBuf> {
+      unreachable!("resolve() should fail before npm resolution")
+    }
+  }
+
+  fn test_analyzer() -> CjsModuleExportAnalyzer<
+    TestCjsCodeAnalyzer,
+    TestInNpmPackageChecker,
+    TestBuiltInNodeModuleChecker,
+    TestNpmPackageFolderResolver,
+    InMemorySys,
+  > {
+    let sys = InMemorySys::default();
+    let pkg_json_resolver =
+      deno_maybe_sync::new_rc(PackageJsonResolver::new(sys.clone(), None));
+    let node_resolver = deno_maybe_sync::new_rc(NodeResolver::new(
+      TestInNpmPackageChecker,
+      TestBuiltInNodeModuleChecker,
+      TestNpmPackageFolderResolver,
+      pkg_json_resolver.clone(),
+      NodeResolutionSys::new(sys.clone(), None),
+      NodeResolverOptions::default(),
+    ));
+    CjsModuleExportAnalyzer::new(
+      TestCjsCodeAnalyzer,
+      TestInNpmPackageChecker,
+      node_resolver,
+      TestNpmPackageFolderResolver,
+      pkg_json_resolver,
+      sys,
+    )
+  }
+
+  #[test]
+  fn test_relative_specifier_without_parent_is_error() {
+    let analyzer = test_analyzer();
+    let (referrer, referrer_display) = if cfg!(windows) {
+      (Url::parse("file:///C:/").unwrap(), "C:\\")
+    } else {
+      (Url::parse("file:///").unwrap(), "/")
+    };
+
+    let err = analyzer
+      .resolve(
+        "./mod.js",
+        &referrer,
+        &[Cow::Borrowed("require")],
+        NodeResolutionKind::Execution,
+      )
+      .unwrap_err();
+
+    let specifier_err = err
+      .get_ref()
+      .downcast_ref::<InvalidModuleSpecifierError>()
+      .expect("expected an InvalidModuleSpecifierError");
+    assert_eq!(specifier_err.request, "./mod.js");
+    assert_eq!(
+      specifier_err.reason,
+      "cannot be resolved because the referrer has no parent directory"
+    );
+    assert_eq!(
+      specifier_err.maybe_referrer.as_deref(),
+      Some(referrer_display)
+    );
+    assert_eq!(
+      err.to_string(),
+      format!(
+        "[ERR_INVALID_MODULE_SPECIFIER] Invalid module './mod.js' cannot be resolved because the referrer has no parent directory imported from '{referrer_display}'"
+      )
+    );
+  }
 
   #[test]
   fn test_exports_to_wrapper_module() {

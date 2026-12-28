@@ -1,0 +1,8 @@
+{
+  "tests": {
+    "stream_wrap_gc_lifetime": {
+      "args": "run --allow-all --v8-flags=--expose-gc main.ts",
+      "output": "main.out"
+    }
+  }
+}

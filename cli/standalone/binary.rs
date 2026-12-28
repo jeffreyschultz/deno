@@ -464,8 +464,14 @@ impl<'a> DenoCompileBinaryWriter<'a> {
     // about adding this as a flag.
     if let Some(path) = get_dev_binary_path() {
       if compile_flags.engine == JavaScriptEngine::QuickJs {
-        log::warn!(
-          "--engine quickjs is ignored when using the development denort at {}",
+        // The development denort is a plain V8 build. Compiling with
+        // `--engine quickjs` and silently running the output on V8 would
+        // hide that mismatch, so fail with the runtime the flag needs.
+        bail!(
+          "--engine quickjs requires a QuickJS-enabled denort, but the \
+           development denort at {} is built for V8 only. Build denort with \
+           `cargo build -p denort --no-default-features --features quickjs` \
+           or unset DENORT_BIN to use a release denort.",
           path.to_string_lossy()
         );
       }
@@ -527,8 +533,14 @@ impl<'a> DenoCompileBinaryWriter<'a> {
     // for libdenort next to the deno executable.
     if let Some(path) = get_dev_desktop_binary_path() {
       if compile_flags.engine == JavaScriptEngine::QuickJs {
-        log::warn!(
-          "--engine quickjs is ignored when using the development libdenort at {}",
+        // See `get_base_binary` above: the development libdenort is a V8
+        // build, so name the runtime needed instead of ignoring the flag.
+        bail!(
+          "--engine quickjs requires a QuickJS-enabled libdenort, but the \
+           development libdenort at {} is built for V8 only. Build libdenort \
+           with `cargo build -p denort_desktop --no-default-features \
+           --features quickjs` or unset DENORT_DESKTOP_BIN to use a release \
+           libdenort.",
           path.to_string_lossy()
         );
       }
@@ -1183,7 +1195,6 @@ impl<'a> DenoCompileBinaryWriter<'a> {
       },
       node_modules,
       unstable_config: UnstableConfig {
-        legacy_flag_enabled: false,
         detect_cjs: self.cli_options.unstable_detect_cjs(),
         features: self
           .cli_options

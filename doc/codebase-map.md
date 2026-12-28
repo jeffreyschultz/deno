@@ -6,32 +6,37 @@ first. For the conceptual layering behind this layout, see
 
 ## Top-level directories
 
-| Directory      | What lives here                                             |
-| -------------- | ----------------------------------------------------------- |
-| `cli/`         | The `deno` binary: subcommands, tooling, LSP, module loader |
-| `runtime/`     | `deno_runtime`: assembles the JS runtime and workers        |
-| `ext/`         | Extensions — native capabilities exposed to JavaScript      |
-| `libs/`        | `deno_core` and the supporting resolution/packaging crates  |
-| `tests/`       | All test suites (see [`testing.md`](./testing.md))          |
-| `tools/`       | Dev scripts: `format.js`, `lint.js`, CI helpers, releases   |
-| `third_party/` | Vendored dependencies and test fixtures                     |
-| `coverage/`    | Coverage output                                             |
+| Directory  | What lives here                                             |
+| ---------- | ----------------------------------------------------------- |
+| `cli/`     | The `deno` binary: subcommands, tooling, LSP, module loader |
+| `runtime/` | `deno_runtime`: assembles the JS runtime and workers        |
+| `ext/`     | Extensions — native capabilities exposed to JavaScript      |
+| `libs/`    | `deno_core` and the supporting resolution/packaging crates  |
+| `tests/`   | All test suites (see [`testing.md`](./testing.md))          |
+| `tools/`   | Dev scripts: `format.js`, `lint.js`, `x.ts`, CI helpers     |
+
+`third_party/` (prebuilt tool downloads) and `coverage/` (coverage output) are
+generated locally and are git-ignored.
 
 ## Files to understand first
 
 1. `cli/main.rs` — entry point and command routing.
-2. `cli/args/flags.rs` — every CLI flag and subcommand (`clap`).
+2. `cli/args/flags.rs` — CLI-side flag helpers and re-exports of the parsed flag
+   types from `libs/cli_parser/` (`src/defs.rs`, `src/convert.rs`).
 3. `runtime/worker.rs` — how a worker/runtime is initialized.
 4. `runtime/permissions/` — the permission system that gates ops.
 5. `cli/module_loader.rs` — module loading and resolution.
 
 ## Inside `cli/`
 
-- `cli/args/` — flag parsing (`flags.rs`) and resolved configuration.
+- `cli/args/` — CLI-side flag helpers (`flags.rs`, which re-exports
+  `deno_cli_parser::flags::*`) and resolved configuration (`mod.rs`). The flag
+  parser itself is in `libs/cli_parser/`.
 - `cli/tools/` — one module per subcommand. Simple example: `cli/tools/fmt.rs`.
   Complex example: the `cli/tools/test/` directory. Other notable tools include
   `compile.rs`, `bundle/`, `coverage/`, `lint/`, `pm/` (package management),
-  `installer/`, `jupyter/`, `publish/`, `repl/`, and `serve.rs`.
+  `installer/`, `jupyter/`, `jsr_cli.rs`, `desktop.rs`, `framework.rs`, `repl/`,
+  `task.rs`, and `serve.rs`.
 - `cli/lsp/` — the language server.
 - `cli/module_loader.rs`, `cli/graph_util.rs` — module graph construction and
   loading.
@@ -73,7 +78,11 @@ packaging:
 - `tests/unit_node/` — unit tests for the `node:*` compatibility layer.
 - `tests/node_compat/` — Node.js's own test suite, run against Deno.
 - `tests/wpt/` — Web Platform Tests.
-- `tests/testdata/` — fixtures shared across suites.
+- `tests/integration/`, `tests/napi/`, `tests/ffi/`, `tests/sqlite_extension/` —
+  focused integration suites for those subsystems.
+- `tests/bench/` — benchmark fixtures.
+- `tests/config/`, `tests/util/`, `tests/testdata/` — shared test configuration,
+  harness code, and fixtures.
 
 See [`testing.md`](./testing.md) for the command that runs each suite.
 
@@ -83,9 +92,16 @@ Developer and CI scripts, all run with Deno:
 
 - `tools/format.js` — format the whole tree (`deno fmt` plus extras).
 - `tools/lint.js` — lint Rust and JS/TS; pass `--js` for JS/TS only.
+- `tools/x.ts` — the implementation of the `./x` helper (build and test
+  commands).
+- `tools/work.ts`, `tools/work_test.ts` — the `WORK.yml` validator/CLI and its
+  tests.
 - `tools/check_deno_core_changes.js`, `tools/check_docs_only_changes.js` — CI
   helpers that decide which jobs to run based on the changed files.
 - `tools/release/` — release automation.
+- `tools/wgpu_sync.js`, `tools/copyright_checker.js`, `tools/jsdoc_checker.js`,
+  `tools/verify_pr_title.js` — focused repo checks and sync helpers.
 
-The `./x` helper at the repository root wraps the common build/test commands;
-run `./x --help` to see what it offers.
+`tools/README.md` indexes the tools and their usage. The `./x` helper at the
+repository root wraps the common build/test commands; run `./x --help` to see
+what it offers.

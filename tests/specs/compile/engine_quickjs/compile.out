@@ -1,1 +1,6 @@
-[WILDCARD]--engine quickjs is ignored when using the development denort at [WILDCARD]
+Check main.ts
+Compile main.ts to [WILDLINE]
+error: Writing deno compile executable to temporary file '[WILDLINE]'
+
+Caused by:
+    --engine quickjs requires a QuickJS-enabled denort, but the development denort at [WILDLINE] is built for V8 only. Build denort with `cargo build -p denort --no-default-features --features quickjs` or unset DENORT_BIN to use a release denort.

@@ -17,7 +17,6 @@ use report::CollectedResult;
 use report::ErrorInfo;
 use serde::Deserialize;
 use test_util as util;
-use test_util::IS_CI;
 use test_util::PathRef;
 use test_util::test_runner::FlakyTestTracker;
 use test_util::test_runner::Parallelism;
@@ -121,6 +120,10 @@ fn main() {
     let tests = test_util::tests_path();
     hasher
       .hash_dir(tests.join("node_compat"))
+      // The Node.js test suite is a git submodule. Hash its contents
+      // explicitly so a submodule update changes the key, even when the
+      // checkout stores the suite as a symlinked directory.
+      .hash_dir(tests.join("node_compat/runner/suite"))
       .hash_dir(tests.join("util"))
       .hash_file(test_util::deno_exe_path())
       .hash_file(test_util::test_server_path());
@@ -188,7 +191,9 @@ fn main() {
   );
 
   let config = Arc::new(config);
-  let all_tests_flaky = *IS_CI && !cli_args.report;
+
+  // Only tests marked `flaky` in config.jsonc are retried. CI treats a
+  // failure as real unless the test opts in explicitly.
 
   // Run sequential tests with parallelism=1
   let summary = file_test_runner::run_tests_summary(
@@ -206,7 +211,7 @@ fn main() {
         let test_config = config.tests.get(&test.data.test_path);
         run_maybe_flaky_test(
           &test.name,
-          test_config.is_some_and(|c| c.flaky) || all_tests_flaky,
+          test_config.is_some_and(|c| c.flaky),
           &flaky_test_tracker,
           None,
           || run_test(&cli_args, test, test_config, &results),
@@ -234,7 +239,7 @@ fn main() {
         let test_config = config.tests.get(&test.data.test_path);
         run_maybe_flaky_test(
           &test.name,
-          test_config.is_some_and(|c| c.flaky) || all_tests_flaky,
+          test_config.is_some_and(|c| c.flaky),
           &flaky_test_tracker,
           Some(&parallelism),
           || run_test(&cli_args, test, test_config, &results),

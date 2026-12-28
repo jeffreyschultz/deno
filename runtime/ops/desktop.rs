@@ -4,7 +4,9 @@
 //!
 //! These ops are included in the V8 snapshot so their external references
 //! are stable. When `DesktopApi` is not present in OpState (non-desktop
-//! builds), the ops silently no-op.
+//! builds), the ops return a clear error instead of silently doing nothing.
+//! Callers see that desktop APIs require a desktop build instead of getting
+//! dummy values, or a pending promise that never settles.
 
 use std::borrow::Cow;
 use std::cell::RefCell;
@@ -703,6 +705,29 @@ pub enum PermissionState {
   Unsupported,
 }
 
+/// Error returned by desktop ops when the runtime has no [`DesktopApi`].
+///
+/// The desktop extension is compiled into the shared V8 snapshot so the op
+/// external references stay stable, which means non-desktop builds still
+/// contain the ops. Calling one there is a misuse: say so plainly instead of
+/// returning a dummy value or doing nothing.
+fn desktop_unavailable() -> deno_error::JsErrorBox {
+  deno_error::JsErrorBox::generic(
+    "Desktop APIs are not available in this runtime; use a desktop build \
+     (deno desktop or deno compile --desktop) to use them",
+  )
+}
+
+/// Borrow the [`DesktopApi`] from `OpState`, or return a clear error.
+fn desktop_api(
+  state: &OpState,
+) -> Result<Arc<dyn DesktopApi>, deno_error::JsErrorBox> {
+  state
+    .try_borrow::<Arc<dyn DesktopApi>>()
+    .cloned()
+    .ok_or_else(desktop_unavailable)
+}
+
 /// Stores the window ID of the initial window created during runtime init.
 /// The first `BrowserWindow` constructor takes this ID to wrap the existing
 /// window; subsequent constructors create new windows.
@@ -754,11 +779,8 @@ impl BrowserWindow {
     state: &OpState,
     scope: &mut v8::PinScope<'_, '_>,
     #[scoped] options: Option<BrowserWindowOptions>,
-  ) -> v8::Global<v8::Value> {
-    let api = state
-      .try_borrow::<Arc<dyn DesktopApi>>()
-      .expect("desktop mode enabled")
-      .clone();
+  ) -> Result<v8::Global<v8::Value>, deno_error::JsErrorBox> {
+    let api = desktop_api(state)?;
 
     // Use the initial window if this is the first BrowserWindow,
     // otherwise create a new one.
@@ -843,7 +865,7 @@ impl BrowserWindow {
     set_event_target_data.call(scope, null.into(), &[window.into()]);
     let window = window.cast::<v8::Value>();
 
-    v8::Global::new(scope, window)
+    Ok(v8::Global::new(scope, window))
   }
 
   #[getter]
@@ -1162,6 +1184,7 @@ pub fn op_desktop_apply_patch(
   #[buffer] patch_bytes: &[u8],
   #[string] expected_sha256: &str,
 ) -> Result<(), deno_error::JsErrorBox> {
+  desktop_api(state)?;
   let update_state =
     state.try_borrow::<AutoUpdateState>().ok_or_else(|| {
       deno_error::JsErrorBox::generic("Auto-update state not initialized")
@@ -1289,16 +1312,18 @@ pub fn op_desktop_verify_ed25519(
 #[serde]
 async fn op_desktop_recv_event(
   state: std::rc::Rc<std::cell::RefCell<OpState>>,
-) -> Option<DesktopEvent> {
+) -> Result<Option<DesktopEvent>, deno_error::JsErrorBox> {
   let rx = {
     let s = state.borrow();
+    desktop_api(&s)?;
     s.try_borrow::<DesktopEventReceiver>().map(|r| r.0.clone())
   };
-  if let Some(rx) = rx {
-    rx.lock().await.recv().await
-  } else {
-    std::future::pending().await
-  }
+  let Some(rx) = rx else {
+    return Err(deno_error::JsErrorBox::generic(
+      "Desktop event channel is not initialized",
+    ));
+  };
+  Ok(rx.lock().await.recv().await)
 }
 
 #[allow(
@@ -1306,7 +1331,10 @@ async fn op_desktop_recv_event(
   reason = "privileged auto-update sentinel write next to the dylib, outside any user sandbox"
 )]
 #[op2(fast)]
-pub fn op_desktop_confirm_update(state: &mut OpState) {
+pub fn op_desktop_confirm_update(
+  state: &mut OpState,
+) -> Result<(), deno_error::JsErrorBox> {
+  desktop_api(state)?;
   if let Some(s) = state.try_borrow::<AutoUpdateState>() {
     let ext = s
       .dylib_path
@@ -1324,6 +1352,7 @@ pub fn op_desktop_confirm_update(state: &mut OpState) {
       let _ = std::fs::write(&sentinel, b"ok");
     }
   }
+  Ok(())
 }
 
 #[op2]
@@ -1331,12 +1360,14 @@ fn op_desktop_resolve_bind_call(
   state: &mut OpState,
   #[smi] call_id: u32,
   #[serde] result: DesktopValue,
-) {
+) -> Result<(), deno_error::JsErrorBox> {
+  desktop_api(state)?;
   if let Some(responses) = state.try_borrow::<PendingBindResponses>()
     && let Some(tx) = responses.0.lock().unwrap().remove(&call_id)
   {
     let _ = tx.send(Ok(result));
   }
+  Ok(())
 }
 
 #[op2(fast)]
@@ -1344,12 +1375,14 @@ fn op_desktop_reject_bind_call(
   state: &mut OpState,
   #[smi] call_id: u32,
   #[string] error: String,
-) {
+) -> Result<(), deno_error::JsErrorBox> {
+  desktop_api(state)?;
   if let Some(responses) = state.try_borrow::<PendingBindResponses>()
     && let Some(tx) = responses.0.lock().unwrap().remove(&call_id)
   {
     let _ = tx.send(Err(error));
   }
+  Ok(())
 }
 
 #[op2(fast)]
@@ -1358,11 +1391,13 @@ pub fn op_desktop_init(
   scope: &mut v8::PinScope<'_, '_>,
   webidl_brand: v8::Local<v8::Value>,
   set_event_target_data: v8::Local<v8::Value>,
-) {
+) -> Result<(), deno_error::JsErrorBox> {
+  desktop_api(state)?;
   state.put(EventTargetSetup {
     brand: v8::Global::new(scope, webidl_brand),
     set_event_target_data: v8::Global::new(scope, set_event_target_data),
   });
+  Ok(())
 }
 
 #[op2(fast)]
@@ -1370,10 +1405,10 @@ fn op_desktop_alert(
   state: &mut OpState,
   #[string] title: &str,
   #[string] message: &str,
-) {
-  if let Some(api) = state.try_borrow::<Arc<dyn DesktopApi>>() {
-    api.alert(title, message);
-  }
+) -> Result<(), deno_error::JsErrorBox> {
+  let api = desktop_api(state)?;
+  api.alert(title, message);
+  Ok(())
 }
 
 /// True while an error dialog is on screen. Single-flight at the native
@@ -1438,23 +1473,17 @@ async fn op_desktop_alert_async(
   state: std::rc::Rc<std::cell::RefCell<OpState>>,
   #[string] title: String,
   #[string] message: String,
-) {
+) -> Result<(), deno_error::JsErrorBox> {
   use std::sync::atomic::Ordering;
   let api = {
     let s = state.borrow();
-    s.try_borrow::<Arc<dyn DesktopApi>>().cloned()
-  };
-  let Some(api) = api else {
-    // No backend wired up (snapshot build or non-desktop runtime). There is
-    // no dialog to wait for, so resolve immediately and let the caller get
-    // on with exiting.
-    return;
+    desktop_api(&s)?
   };
   if ERROR_DIALOG_SHOWING.swap(true, Ordering::SeqCst) {
     // A dialog is already up. The message has already reached stderr, so
     // dropping this one loses nothing — and resolving rather than queueing
     // keeps a caller in a loop from parking a thread per call.
-    return;
+    return Ok(());
   }
   let dialog = deno_core::unsync::spawn_blocking(move || {
     let _guard = ErrorDialogGuard;
@@ -1471,6 +1500,7 @@ async fn op_desktop_alert_async(
   // safe direction: it means no later caller can park a second thread. The
   // caller exits either way, which is the point.
   let _ = tokio::time::timeout(ERROR_DIALOG_TIMEOUT, dialog).await;
+  Ok(())
 }
 
 struct ErrorReportConfig {
@@ -1592,7 +1622,10 @@ pub fn send_error_report(url: &str, body: &str) {
 }
 
 #[op2(fast)]
-fn op_desktop_send_error_report(state: &mut OpState, #[string] body: &str) {
+fn op_desktop_send_error_report(
+  state: &mut OpState,
+  #[string] body: &str,
+) -> Result<(), deno_error::JsErrorBox> {
   // The report destination is operator config — it is baked into the app at
   // build time (`error_reporting_url`) and stored in `ERROR_REPORT_CONFIG`.
   // It is deliberately NOT accepted from JS: this op is exposed on
@@ -1601,10 +1634,14 @@ fn op_desktop_send_error_report(state: &mut OpState, #[string] body: &str) {
   // this into an unrestricted file-append (`file://`) or network-POST
   // (`https://`) primitive that bypasses the `--allow-write`/`--allow-net`
   // permission checks every other fs/net op performs.
+  desktop_api(state)?;
   let Some((url, _)) = error_report_config() else {
     // No reporting URL configured (e.g. plain `deno run`, or a desktop app
-    // that didn't set one) — there is nowhere to send, so do nothing.
-    return;
+    // that didn't set one). Report the misuse instead of pretending the
+    // report was sent.
+    return Err(deno_error::JsErrorBox::generic(
+      "Error reporting is not configured; desktop error_reporting_url is not set",
+    ));
   };
   // Make sure the panic-hook path has a client too. The OpState client is
   // the one configured with the user's TLS roots/permissions, so we share
@@ -1615,19 +1652,21 @@ fn op_desktop_send_error_report(state: &mut OpState, #[string] body: &str) {
     set_error_report_client(client);
   }
   send_error_report(url, body);
+  Ok(())
 }
 
 #[op2(fast)]
-fn op_desktop_confirm(state: &mut OpState, #[string] message: &str) -> bool {
+fn op_desktop_confirm(
+  state: &mut OpState,
+  #[string] message: &str,
+) -> Result<bool, deno_error::JsErrorBox> {
   // Sync op: web `confirm()` returns a boolean, not a Promise. The
   // backend's `confirm` blocks the calling thread inside the platform's
   // modal run loop (NSAlert runModal / MessageBoxW / gtk_dialog_run /
   // rfd) which itself pumps OS events, so other windows stay responsive
   // while the dialog is up.
-  match state.try_borrow::<Arc<dyn DesktopApi>>() {
-    Some(api) => api.confirm("", message),
-    None => false,
-  }
+  let api = desktop_api(state)?;
+  Ok(api.confirm("", message))
 }
 
 #[op2]
@@ -1636,14 +1675,10 @@ fn op_desktop_prompt(
   state: &mut OpState,
   #[string] message: &str,
   #[string] default_value: Option<String>,
-) -> Option<String> {
+) -> Result<Option<String>, deno_error::JsErrorBox> {
   // See `op_desktop_confirm` for the sync-blocking rationale.
-  match state.try_borrow::<Arc<dyn DesktopApi>>() {
-    Some(api) => {
-      api.prompt("", message, default_value.as_deref().unwrap_or(""))
-    }
-    None => None,
-  }
+  let api = desktop_api(state)?;
+  Ok(api.prompt("", message, default_value.as_deref().unwrap_or("")))
 }
 
 /// How long to wait on a clipboard call before giving up.
@@ -1684,7 +1719,7 @@ async fn op_desktop_read_clipboard_text(
     s.try_borrow::<Arc<dyn DesktopApi>>().cloned()
   };
   let Some(api) = api else {
-    return Ok(None);
+    return Err(desktop_unavailable());
   };
   // The runtime's bounded blocking pool, not a fresh thread per call:
   // `readText()` is an ordinary API an app may poll on an interval, and
@@ -1754,7 +1789,7 @@ async fn op_desktop_write_clipboard_text(
     s.try_borrow::<Arc<dyn DesktopApi>>().cloned()
   };
   let Some(api) = api else {
-    return Ok(());
+    return Err(desktop_unavailable());
   };
   let write = deno_core::unsync::spawn_blocking(move || {
     api.write_clipboard_text(&text);
@@ -1784,14 +1819,10 @@ fn permission_state_to_web_string(state: PermissionState) -> &'static str {
 #[string]
 async fn op_desktop_request_notification_permission(
   state: std::rc::Rc<std::cell::RefCell<OpState>>,
-) -> String {
+) -> Result<String, deno_error::JsErrorBox> {
   let api = {
     let s = state.borrow();
-    s.try_borrow::<Arc<dyn DesktopApi>>().cloned()
-  };
-  let Some(api) = api else {
-    // No backend wired up (snapshot build or non-desktop runtime).
-    return "unsupported".to_string();
+    desktop_api(&s)?
   };
   let (tx, rx) = tokio::sync::oneshot::channel::<PermissionState>();
   api.request_notification_permission(Box::new(move |state| {
@@ -1800,32 +1831,33 @@ async fn op_desktop_request_notification_permission(
   // If the backend forgets to invoke the callback (programmer error in a
   // hypothetical custom backend), the channel drops and `recv` returns
   // `Err` — surface that as "unsupported" so JS gets a stable result.
-  permission_state_to_web_string(
-    rx.await.unwrap_or(PermissionState::Unsupported),
+  Ok(
+    permission_state_to_web_string(
+      rx.await.unwrap_or(PermissionState::Unsupported),
+    )
+    .to_string(),
   )
-  .to_string()
 }
 
 #[op2]
 #[string]
 async fn op_desktop_query_notification_permission(
   state: std::rc::Rc<std::cell::RefCell<OpState>>,
-) -> String {
+) -> Result<String, deno_error::JsErrorBox> {
   let api = {
     let s = state.borrow();
-    s.try_borrow::<Arc<dyn DesktopApi>>().cloned()
-  };
-  let Some(api) = api else {
-    return "unsupported".to_string();
+    desktop_api(&s)?
   };
   let (tx, rx) = tokio::sync::oneshot::channel::<PermissionState>();
   api.query_notification_permission(Box::new(move |state| {
     let _ = tx.send(state);
   }));
-  permission_state_to_web_string(
-    rx.await.unwrap_or(PermissionState::Unsupported),
+  Ok(
+    permission_state_to_web_string(
+      rx.await.unwrap_or(PermissionState::Unsupported),
+    )
+    .to_string(),
   )
-  .to_string()
 }
 
 struct Dock {
@@ -1853,11 +1885,8 @@ impl Dock {
   fn new(
     state: &OpState,
     scope: &mut v8::PinScope<'_, '_>,
-  ) -> v8::Global<v8::Value> {
-    let api = state
-      .try_borrow::<Arc<dyn DesktopApi>>()
-      .expect("desktop mode enabled")
-      .clone();
+  ) -> Result<v8::Global<v8::Value>, deno_error::JsErrorBox> {
+    let api = desktop_api(state)?;
 
     let dock = Dock { api };
     let dock = deno_core::cppgc::make_cppgc_object(scope, dock);
@@ -1871,7 +1900,7 @@ impl Dock {
     set_event_target_data.call(scope, null.into(), &[dock.into()]);
     let dock = dock.cast::<v8::Value>();
 
-    v8::Global::new(scope, dock)
+    Ok(v8::Global::new(scope, dock))
   }
 
   #[fast]
@@ -1920,11 +1949,8 @@ impl Tray {
   fn new(
     state: &OpState,
     scope: &mut v8::PinScope<'_, '_>,
-  ) -> v8::Global<v8::Value> {
-    let api = state
-      .try_borrow::<Arc<dyn DesktopApi>>()
-      .expect("desktop mode enabled")
-      .clone();
+  ) -> Result<v8::Global<v8::Value>, deno_error::JsErrorBox> {
+    let api = desktop_api(state)?;
 
     let tray_id = api.create_tray();
     let tray = Tray { api, tray_id };
@@ -1939,7 +1965,7 @@ impl Tray {
     set_event_target_data.call(scope, null.into(), &[tray.into()]);
     let tray = tray.cast::<v8::Value>();
 
-    v8::Global::new(scope, tray)
+    Ok(v8::Global::new(scope, tray))
   }
 
   #[getter]
@@ -2047,11 +2073,8 @@ impl Notification {
     #[string] title: String,
     #[scoped] options: Option<NotificationConstructorOptions>,
     #[buffer] icon_bytes: Option<&[u8]>,
-  ) -> v8::Global<v8::Value> {
-    let api = state
-      .try_borrow::<Arc<dyn DesktopApi>>()
-      .expect("desktop mode enabled")
-      .clone();
+  ) -> Result<v8::Global<v8::Value>, deno_error::JsErrorBox> {
+    let api = desktop_api(state)?;
 
     let options = options.unwrap_or(NotificationConstructorOptions {
       body: None,
@@ -2104,7 +2127,7 @@ impl Notification {
     set_event_target_data.call(scope, null.into(), &[notification.into()]);
     let notification = notification.cast::<v8::Value>();
 
-    v8::Global::new(scope, notification)
+    Ok(v8::Global::new(scope, notification))
   }
 
   #[getter]
@@ -3103,5 +3126,107 @@ mod tests {
     // pretty-printed whitespace (or trailing newlines from `\n` literals)
     // still verifies.
     assert!(verify_ed25519_b64(&pk, &sg, message));
+  }
+
+  // --- non-desktop behavior ---
+  //
+  // The desktop extension is compiled into the shared snapshot, so the ops
+  // exist in plain `deno run`. Without a DesktopApi in OpState they must
+  // reject with a clear error instead of returning dummy values, hanging
+  // forever, or panicking on `.expect("desktop mode enabled")`.
+
+  async fn run_desktop_js(source: &'static str) -> String {
+    let mut runtime = deno_core::JsRuntime::new(deno_core::RuntimeOptions {
+      extensions: vec![super::deno_desktop::init()],
+      ..Default::default()
+    });
+    runtime.execute_script("desktop_test.js", source).unwrap();
+    runtime.run_event_loop(Default::default()).await.unwrap();
+    let result = runtime
+      .execute_script(
+        "desktop_test_result.js",
+        "globalThis.__desktopTestError ?? 'ok'",
+      )
+      .unwrap();
+    deno_core::scope!(scope, runtime);
+    let value = deno_core::v8::Local::new(scope, result);
+    value.to_rust_string_lossy(scope)
+  }
+
+  #[tokio::test]
+  async fn sync_ops_return_clear_error_without_desktop_api() {
+    let result = run_desktop_js(
+      r#"
+      (() => {
+        const ops = Deno.core.ops;
+        const cases = [
+          ["op_desktop_alert", () => ops.op_desktop_alert("title", "message")],
+          ["op_desktop_confirm", () => ops.op_desktop_confirm("message")],
+          ["op_desktop_prompt", () => ops.op_desktop_prompt("message", null)],
+          ["op_desktop_send_error_report", () => ops.op_desktop_send_error_report("{}")],
+          ["op_desktop_apply_patch", () => ops.op_desktop_apply_patch(new Uint8Array(), "")],
+          ["op_desktop_confirm_update", () => ops.op_desktop_confirm_update()],
+          ["op_desktop_init", () => ops.op_desktop_init({}, () => {})],
+          ["op_desktop_resolve_bind_call", () => ops.op_desktop_resolve_bind_call(1, null)],
+          ["op_desktop_reject_bind_call", () => ops.op_desktop_reject_bind_call(1, "err")],
+          ["BrowserWindow", () => new ops.BrowserWindow()],
+          ["Dock", () => new ops.Dock()],
+          ["Tray", () => new ops.Tray()],
+          ["Notification", () => new ops.Notification("hi")],
+        ];
+        const failures = [];
+        for (const [name, call] of cases) {
+          try {
+            call();
+            failures.push(`${name}: did not throw`);
+          } catch (e) {
+            const msg = String((e && e.message) || e);
+            if (!msg.includes("Desktop APIs are not available")) {
+              failures.push(`${name}: wrong error: ${msg}`);
+            }
+          }
+        }
+        if (failures.length) throw new Error(failures.join("; "));
+      })();
+      "#,
+    )
+    .await;
+    assert_eq!(result, "ok");
+  }
+
+  #[tokio::test]
+  async fn async_ops_reject_with_clear_error_without_desktop_api() {
+    let result = run_desktop_js(
+      r#"
+      (async () => {
+        const ops = Deno.core.ops;
+        const cases = [
+          ["op_desktop_alert_async", () => ops.op_desktop_alert_async("title", "message")],
+          ["op_desktop_read_clipboard_text", () => ops.op_desktop_read_clipboard_text()],
+          ["op_desktop_write_clipboard_text", () => ops.op_desktop_write_clipboard_text("text")],
+          ["op_desktop_request_notification_permission", () => ops.op_desktop_request_notification_permission()],
+          ["op_desktop_query_notification_permission", () => ops.op_desktop_query_notification_permission()],
+          ["op_desktop_recv_event", () => ops.op_desktop_recv_event()],
+        ];
+        const failures = [];
+        for (const [name, call] of cases) {
+          try {
+            await call();
+            failures.push(`${name}: resolved`);
+          } catch (e) {
+            const msg = String((e && e.message) || e);
+            if (!msg.includes("Desktop APIs are not available")) {
+              failures.push(`${name}: wrong error: ${msg}`);
+            }
+          }
+        }
+        if (failures.length) throw new Error(failures.join("; "));
+      })().catch((e) => {
+        globalThis.__desktopTestError = String((e && e.stack) || e);
+      });
+      "#,
+    )
+    .await;
+    assert_eq!(result, "ok");
   }
 }

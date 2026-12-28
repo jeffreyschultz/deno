@@ -117,6 +117,14 @@ unsafe extern "C" fn server_connection_cb(server: *mut UvStream, status: i32) {
 
 // Wraps a UvConnect request together with the JS req object
 // (PipeConnectWrap) so both stay alive until the callback fires.
+//
+// The struct is `#[repr(C)]` with `uv_req` as its first field, so the
+// `*mut UvConnect` handed to `uv_pipe_connect` has the same address as the
+// `ConnectReqData` allocation and `connect_cb` can cast it back. The
+// allocation is created with `Box::into_raw` in `connect()` and reclaimed with
+// `Box::from_raw` in `connect_cb` (or on the synchronous error path); the
+// embedded `Global<v8::Object>` keeps the JS request alive across GC while
+// libuv owns the pending request.
 #[repr(C)]
 struct ConnectReqData {
   uv_req: UvConnect,
@@ -129,7 +137,8 @@ struct ConnectReqData {
 ///
 /// # Safety
 /// Must only be called by libuv as a `uv_connect_cb`. `req` must point to
-/// a `ConnectReqData` allocated via `Box::into_raw`.
+/// a `ConnectReqData` allocated via `Box::into_raw`, or to a live
+/// `uv_connect_t` whose `handle` points to a valid `uv_stream_t`.
 #[allow(
   unused_unsafe,
   clippy::undocumented_unsafe_blocks,
@@ -137,7 +146,10 @@ struct ConnectReqData {
 )]
 unsafe extern "C" fn connect_cb(req: *mut UvConnect, status: i32) {
   // SAFETY: req points to a ConnectReqData allocated via Box::into_raw
-  // in the connect() op. We reclaim ownership here.
+  // in the connect() op; `uv_req` is the first field of a #[repr(C)]
+  // struct, so reading `handle` and casting the pointer back are valid.
+  // We reclaim ownership here, which also drops `js_req` when the
+  // callback returns.
   let stream = unsafe { (*req).handle as *mut UvStream };
   let req_data = unsafe { Box::from_raw(req as *mut ConnectReqData) };
   let js_req_global = req_data.js_req;
@@ -449,10 +461,13 @@ impl PipeWrap {
       js_req: js_req_global,
     });
     let req_ptr = &mut connect_req.uv_req as *mut UvConnect;
+    // Transfer ownership of the request box to libuv. `connect_cb`
+    // reclaims it with `Box::from_raw`; if the call fails synchronously
+    // the callback never runs and the error path below frees it.
     let _ = Box::into_raw(connect_req);
     // SAFETY: pipe is valid (null-checked above); req_ptr is a valid
-    // heap-allocated UvConnect. connect_req is leaked and will be
-    // reclaimed in connect_cb.
+    // heap-allocated UvConnect whose enclosing ConnectReqData stays alive
+    // until connect_cb reclaims it.
     let ret = unsafe {
       uv_compat::uv_pipe_connect(req_ptr, pipe, path, Some(connect_cb))
     };

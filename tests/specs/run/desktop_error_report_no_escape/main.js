@@ -8,14 +8,23 @@
 // bypass).
 //
 // It now ignores any caller-supplied destination and only ever targets the
-// operator-configured `error_reporting_url`, which is unset here. So this
-// attempt must be an inert no-op: the file must not be created even though
-// the process has no `--allow-write`.
+// operator-configured `error_reporting_url`. Outside a desktop build there
+// is no `DesktopApi`, and the op returns a clear error naming the desktop
+// runtime instead of silently doing nothing.
 const target = new URL("pwned.txt", import.meta.url);
 
 const { op_desktop_send_error_report } = Deno[Deno.internal].core.ops;
 // Old exploit shape: (attacker file:// url, attacker body).
-op_desktop_send_error_report(target.href, "malicious payload");
+let rejected = false;
+try {
+  op_desktop_send_error_report(target.href, "malicious payload");
+} catch (e) {
+  const message = String(e?.message ?? e);
+  if (!message.includes("Desktop APIs are not available")) {
+    throw new Error(`unexpected error: ${message}`);
+  }
+  rejected = true;
+}
 
 let existed = true;
 try {
@@ -28,3 +37,4 @@ try {
   }
 }
 console.log("pwned file exists:", existed);
+console.log("desktop op rejected:", rejected);

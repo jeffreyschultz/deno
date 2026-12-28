@@ -1,0 +1,2 @@
+[WILDCARD]deno desktop is experimental and subject to change
+error: Building a .dmg requires a macOS build host (uses hdiutil). Requested output: app.dmg. Build on macOS, or choose a different output format.

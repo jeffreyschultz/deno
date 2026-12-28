@@ -1,0 +1,20 @@
+{
+  "tempDir": true,
+  "tests": {
+    "does_not_create_config": {
+      "steps": [
+        {
+          "args": "add --no-save npm:@denotest/esm-basic",
+          "output": "add.out"
+        },
+        {
+          "args": [
+            "eval",
+            "console.log(JSON.stringify(['deno.json', 'deno.jsonc', 'package.json'].map((p) => { try { Deno.statSync(p); return p + ':exists'; } catch { return p + ':missing'; } })))"
+          ],
+          "output": "files.out"
+        }
+      ]
+    }
+  }
+}

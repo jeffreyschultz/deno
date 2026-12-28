@@ -16,6 +16,7 @@ import {
 } from "./util.js";
 import { assertEquals } from "@std/assert";
 import { checkCopyright } from "./copyright_checker.js";
+import { assertValidWork } from "./work.ts";
 
 const promises = [];
 
@@ -25,6 +26,8 @@ if (!js && !rs) {
   js = true;
   rs = true;
 }
+
+promises.push(assertValidWork());
 
 if (rs) {
   promises.push(clippy());
@@ -293,45 +296,6 @@ async function lintNodePolyfillDenoApis() {
       actualCounts[relPath] = (actualCounts[relPath] || 0) + 1;
     }
 
-    // Debug: show what we parsed.
-    console.log(
-      `[no-deno-api] ROOT_PATH: ${ROOT_PATH}`,
-    );
-    console.log(
-      `[no-deno-api] deno lint output length: stdout=${
-        new TextDecoder().decode(stdout).length
-      } stderr=${new TextDecoder().decode(stderr).length}`,
-    );
-    console.log(
-      `[no-deno-api] regex matched ${allMatches.length} violation(s)`,
-    );
-    if (allMatches.length === 0 && clean.length > 0) {
-      // Show first few lines with --> to debug format mismatch
-      const arrowLines = clean.split("\n").filter((l) => l.includes("-->"));
-      console.log(
-        `[no-deno-api] lines containing "-->": ${arrowLines.length}`,
-      );
-      for (const line of arrowLines.slice(0, 5)) {
-        console.log(`[no-deno-api]   ${JSON.stringify(line)}`);
-      }
-    } else if (allMatches.length > 0) {
-      // Show a sample match
-      const m = allMatches[0];
-      console.log(
-        `[no-deno-api] sample match: path=${JSON.stringify(m[1])} -> relPath=${
-          JSON.stringify(
-            m[1].replace(ROOT_PATH + "/", "").replace(ROOT_PATH + "\\", "")
-              .replaceAll("\\", "/"),
-          )
-        }`,
-      );
-    }
-    console.log(
-      `[no-deno-api] actualCounts has ${
-        Object.keys(actualCounts).length
-      } file(s)`,
-    );
-
     // Compare actual vs expected.
     const errors = [];
     const allFiles = new Set([
@@ -536,7 +500,7 @@ async function ensureWorkflowYmlsUpToDate() {
   ];
 
   for (const gen of generators) {
-    const cmd = new Deno.Command("deno", {
+    const cmd = new Deno.Command(Deno.execPath(), {
       cwd: ROOT_PATH,
       args: ["run", "--allow-read=.", "--allow-net=jsr.io", gen, "--lint"],
       stderr: "piped",
@@ -834,7 +798,9 @@ async function ensureNoNewTopLevelEntries() {
     ".gitignore",
     ".gitmodules",
     ".rustfmt.toml",
+    "AGENTS.md",
     "CLAUDE.md",
+    "WORK.yml",
     "Cargo.lock",
     "Cargo.toml",
     "LICENSE.md",

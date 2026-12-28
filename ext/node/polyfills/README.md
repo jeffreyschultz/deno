@@ -20,13 +20,16 @@ Deno standard library as it's a compatibility module.
 - [x] dgram _partly_
 - [x] diagnostics_channel _partly_
 - [x] dns _partly_
+- [x] dns/promises _partly_
+- [x] domain _partly_
 - [x] events
 - [x] fs _partly_
 - [x] fs/promises _partly_
 - [x] http _partly_
-- [ ] http2
+- [x] http2 _partly_
 - [x] https _partly_
 - [x] inspector _partly_
+- [x] inspector/promises _partly_
 - [x] module
 - [x] net
 - [x] os _partly_
@@ -38,47 +41,53 @@ Deno standard library as it's a compatibility module.
 - [x] punycode
 - [x] querystring
 - [x] readline
+- [x] readline/promises _partly_
 - [x] repl _partly_
+- [x] sqlite _partly_
 - [x] stream
+- [x] stream/consumers _partly_
 - [x] stream/promises
 - [x] stream/web _partly_
 - [x] string_decoder
 - [x] sys
+- [x] test _partly_
+- [x] test/reporters _partly_
 - [x] timers
 - [x] timers/promises
-- [ ] tls
-- [ ] trace_events
+- [x] tls _partly_
+- [x] trace_events _partly_
 - [x] tty _partly_
 - [x] url
 - [x] util _partly_
 - [x] util/types _partly_
-- [ ] v8
+- [x] v8 _partly_
 - [x] vm _partly_
-- [x] wasi
-- [ ] webcrypto
+- [x] wasi _partly_
+- [x] webcrypto _partly_
 - [x] worker_threads
-- [ ] zlib
+- [x] zlib _partly_
 
 * [x] node globals _partly_
 
 ### Deprecated
 
-These modules are deprecated in Node.js and will probably not be polyfilled:
+This module is deprecated in Node.js and will probably not be polyfilled:
 
-- domain
 - freelist
 
 ### Experimental
 
-These modules are experimental in Node.js and will not be polyfilled until they
-are stable:
+These modules are experimental in Node.js:
 
-- diagnostics_channel
 - async_hooks
+- diagnostics_channel
 - policies
+- sqlite
 - trace_events
 - wasi
 - webcrypto
+
+Deno provides partial polyfills for all of them except `policies`.
 
 ## CommonJS modules loading
 
