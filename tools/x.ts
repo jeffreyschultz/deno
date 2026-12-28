@@ -57,7 +57,7 @@ function cargoTestCommand(
         Deno.exit(1);
       }
       $.logStep(`Running ${opts.stepName}...`);
-      await $`cargo test ${baseArgs} -- ${args.join(" ")}`.cwd(root);
+      await $`cargo test ${baseArgs} -- ${args}`.cwd(root);
       $.logStep(`${opts.stepName} complete.`);
     },
   };
@@ -245,9 +245,8 @@ Under the hood:
           Deno.exit(1);
         }
         $.logStep("Running integration tests...");
-        await $`cargo test -p integration_tests --test integration -- ${
-          args.join(" ")
-        }`.cwd(root);
+        await $`cargo test -p integration_tests --test integration -- ${args}`
+          .cwd(root);
         $.logStep("Integration tests complete.");
       },
     },

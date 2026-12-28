@@ -1,21 +1,20 @@
 // Copyright 2018-2026 the Deno authors. MIT license.
 
 // The user-visible op allowlist (`USER_VISIBLE_OPS` in `runtime/js/99_main.js`)
-// exposes only the desktop ops plus the two permission-pledge ops that the
-// recursive-permissions regression specs call from test code.
-const EXPECTED_OP_COUNT = 21;
-// Two fewer than the main scope: the clipboard ops are stripped from workers
-// (see WORKER_EXCLUDED_OPS in 99_main.js), and the testing extension is not
-// loaded in workers.
-const EXPECTED_WORKER_OP_COUNT = 17;
+// exposes the desktop, deploy, and permission-pledge ops, plus the ops that
+// repo specs, tests, and the node:test polyfill read from user code
+// (`op_test_snapshot_in_update_mode`, `op_set_exit_code`, `op_napi_open`).
+const EXPECTED_OP_COUNT = 24;
+// Four fewer than the main scope: the clipboard ops are stripped from workers
+// (see WORKER_EXCLUDED_OPS in 99_main.js), and the testing-extension ops
+// (permission pledge, restore, snapshot update mode) are not loaded in workers.
+const EXPECTED_WORKER_OP_COUNT = 19;
 
 // Ops that survive bootstrap on the internal `core.ops` object (for built-in
 // modules) but must never appear in user-visible `Deno[Deno.internal].core.ops`.
 const HIDDEN_OPS = [
   "op_base64_encode_from_buffer",
   "op_is_cancelled",
-  "op_napi_open",
-  "op_set_exit_code",
   "op_bench_now",
   "op_register_bench",
   "op_dispatch_bench_event",
@@ -35,7 +34,6 @@ const HIDDEN_OPS = [
   "op_test_get_origin",
   "op_test_event_exit",
   "op_test_isolate_exit",
-  "op_test_snapshot_in_update_mode",
   "op_test_snapshot_read",
   "op_test_snapshot_write",
   "op_test_event_snapshot_summary",
@@ -218,5 +216,93 @@ Deno.test(async function opAllowlistMatchesDeclaredOps() {
     if (userVisible.includes(name)) {
       throw new Error(`${name} is in both op allowlists`);
     }
+  }
+});
+
+Deno.test(async function userVisibleOpsCoverUserRealmReads() {
+  const repoRoot = new URL("../../", import.meta.url);
+  const mainJs = await Deno.readTextFile(
+    new URL("runtime/js/99_main.js", repoRoot),
+  );
+  const userVisible = new Set(
+    stringListFromSource(mainJs, "USER_VISIBLE_OPS"),
+  );
+
+  const markerRe =
+    /Deno\[Deno\.internal\]\.core\.ops|denoInternal\?\.core\?\.ops/;
+  const aliasRe =
+    /(?:const|let|var)\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*=\s*(?:Deno\[Deno\.internal\]\.core\.ops|denoInternal\?\.core\?\.ops)/;
+  const opRe = /\b(?:op_[A-Za-z0-9_]+|BrowserWindow|Dock|Tray|Notification)\b/g;
+  const jsRe = /\.(?:[cm]?js|ts)$/;
+  const missing = new Set<string>();
+
+  async function scanJsFiles(dir: URL) {
+    for await (const entry of Deno.readDir(dir)) {
+      if (
+        entry.name === "node_modules" || entry.name === "target" ||
+        entry.name === ".git"
+      ) {
+        continue;
+      }
+      const child = new URL(entry.name + (entry.isDirectory ? "/" : ""), dir);
+      if (entry.isDirectory) {
+        await scanJsFiles(child);
+      } else if (jsRe.test(entry.name)) {
+        const source = await Deno.readTextFile(child);
+        const aliases = new Set<string>();
+        const lines = source.split("\n");
+        for (let i = 0; i < lines.length; i++) {
+          const line = lines[i];
+          const trimmed = line.trimStart();
+          if (
+            trimmed.startsWith("//") || trimmed.startsWith("*") ||
+            trimmed.startsWith("/*")
+          ) {
+            continue;
+          }
+          const record = (name: string) => {
+            if (!userVisible.has(name)) {
+              missing.add(`${child.pathname}:${i + 1}: ${name}`);
+            }
+          };
+          if (markerRe.test(line)) {
+            const alias = line.match(aliasRe);
+            if (alias) aliases.add(alias[1]);
+            for (const match of line.matchAll(opRe)) {
+              record(match[0]);
+            }
+          }
+          for (const alias of aliases) {
+            const aliasReadRe = new RegExp(
+              `\\b${alias}\\s*\\??\\.\\s*(op_[A-Za-z0-9_]+)`,
+              "g",
+            );
+            for (const match of line.matchAll(aliasReadRe)) {
+              record(match[1]);
+            }
+          }
+        }
+      }
+    }
+  }
+
+  for (
+    const dir of [
+      "ext",
+      "runtime/js",
+      "tests/napi",
+      "tests/specs",
+      "tests/testdata",
+    ]
+  ) {
+    await scanJsFiles(new URL(dir + "/", repoRoot));
+  }
+
+  if (missing.size > 0) {
+    throw new Error(
+      `User-realm code reads ops that USER_VISIBLE_OPS does not expose:\n${
+        [...missing].join("\n")
+      }`,
+    );
   }
 });

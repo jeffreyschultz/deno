@@ -704,14 +704,9 @@ const INTERNAL_ONLY_OPS = [
   "op_test_get_origin",
   "op_test_event_exit",
   "op_test_isolate_exit",
-  "op_test_snapshot_in_update_mode",
   "op_test_snapshot_read",
   "op_test_snapshot_write",
   "op_test_event_snapshot_summary",
-
-  // Internal helpers read from `core.ops` by runtime modules and tests.
-  "op_set_exit_code",
-  "op_napi_open",
 ];
 
 // Ops copied to the user-visible `Deno[Deno.internal].core.ops` object after
@@ -752,6 +747,17 @@ const USER_VISIBLE_OPS = [
   // code to exercise the nested-pledge panic guard.
   "op_pledge_test_permissions",
   "op_restore_test_permissions",
+
+  // node:test file snapshot update detection. ext/node/polyfills/testing.ts
+  // reads `Deno[Deno.internal].core.ops.op_test_snapshot_in_update_mode` to
+  // honor `deno test --update-snapshots`.
+  "op_test_snapshot_in_update_mode",
+
+  // Low-level runtime helpers that repository specs and tests call directly:
+  // tests/specs/run/set_exit_code_*, tests/specs/run/op_exit_op_set_exit_code_in_worker,
+  // and tests/napi/init_test.js.
+  "op_set_exit_code",
+  "op_napi_open",
 ];
 
 // Ops from INTERNAL_ONLY_OPS and USER_VISIBLE_OPS that stay out of worker

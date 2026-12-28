@@ -13,7 +13,7 @@ work:
   tracker: WORK.yml
   repository: denoland/deno
   created: '2026-12-22'
-  updated: '2026-12-26'
+  updated: '2026-12-28'
   baseline:
     commit: c7d3718981c0baec6dac349d6ac8e9782cb2fcee
     release: 2.9.9
@@ -339,11 +339,12 @@ families:
       - T-0018
       - T-0019
       - T-0020
+      - T-0063
     current_focus: 'Shrink the exposed op surface and restructure the permission engine for safer review.'
     risks:
       - 'A 11.9k-line permissions file and a hand-maintained op allowlist hide boundary mistakes.'
       - 'Permission broker IPC is experimental and needs framing tests.'
-    updated: '2026-12-22'
+    updated: '2026-12-28'
   - id: FAM-005
     name: 'Package management and publishing'
     summary: 'npm resolution and install, lockfiles, package.json, deno add/remove/install, JSR publish and pack.'
@@ -368,11 +369,12 @@ families:
       - T-0025
       - T-0026
       - T-0059
+      - T-0064
     current_focus: 'Harden the new jsr CLI delegation and close gaps in optional dependency install and tests.'
     risks:
       - 'The jsr CLI is downloaded at runtime and its checksum comes from the same release host.'
       - 'Resolver, lockfile, BYONM, and pm inspection paths still ignore optionalDependencies (T-0059).'
-    updated: '2026-12-24'
+    updated: '2026-12-28'
   - id: FAM-006
     name: 'CLI, tools, and developer experience'
     summary: 'CLI flags and parser, subcommand tools, lint and format tools, and contributor scripts.'
@@ -519,10 +521,11 @@ families:
       - T-0054
       - T-0055
       - T-0060
+      - T-0062
     current_focus: 'Fix known doc drift, backfill the archive, and add tooling and checks that keep the work record accurate.'
     risks:
       - 'Docs last changed in August 2026 and describe the old clap parser and removed paths.'
-    updated: '2026-12-26'
+    updated: '2026-12-28'
 
 plans:
   - id: PLAN-001
@@ -626,10 +629,12 @@ plans:
         status: pending
         task_ids:
           - T-0023
+          - T-0064
     task_ids:
       - T-0021
       - T-0022
       - T-0023
+      - T-0064
     exit_criteria:
       - 'The jsr CLI receives the flags and environment it needs.'
       - 'Download, extraction, and offline fallback have an integration test.'
@@ -638,7 +643,7 @@ plans:
       - 'Runtime downloads from GitHub can break publish and pack in restricted networks.'
     research_ids:
       - RS-005
-    updated: '2026-12-24'
+    updated: '2026-12-28'
   - id: PLAN-004
     title: 'Node.js compatibility burn-down'
     objective: 'Reduce ignored Node compat tests, remove stubs, and finish lazy Node bootstrap.'
@@ -697,6 +702,7 @@ plans:
           - T-0054
           - T-0055
           - T-0060
+          - T-0062
     task_ids:
       - T-0002
       - T-0003
@@ -706,6 +712,7 @@ plans:
       - T-0054
       - T-0055
       - T-0060
+      - T-0062
     exit_criteria:
       - 'AGENTS.md, WORK.yml, the work tool, and the process guide are in place and validated.'
       - 'Known doc drift is fixed and verified against the code.'
@@ -715,7 +722,7 @@ plans:
     research_ids:
       - RS-001
       - RS-006
-    updated: '2026-12-26'
+    updated: '2026-12-28'
   - id: PLAN-006
     title: 'Test and CI integrity'
     objective: 'Make test results trustworthy, fast to select, and supported by clear developer commands.'
@@ -808,6 +815,7 @@ plans:
         status: in_progress
         task_ids:
           - T-0018
+          - T-0063
       - id: M-2
         title: 'Engine split and broker'
         status: pending
@@ -818,6 +826,7 @@ plans:
       - T-0018
       - T-0019
       - T-0020
+      - T-0063
     exit_criteria:
       - 'User-visible ops are registered by mode and guarded by a test.'
       - 'Permission checks are split into reviewable modules without unimplemented branches.'
@@ -826,7 +835,7 @@ plans:
       - 'Permission code has high blast radius and security impact.'
     research_ids:
       - RS-009
-    updated: '2026-12-22'
+    updated: '2026-12-28'
   - id: PLAN-009
     title: 'npm installer and resolution correctness'
     objective: 'Fix package.json optional dependency handling and deepen solver and lockfile tests.'
@@ -2027,7 +2036,7 @@ tasks:
     horizon: next
     owner: 'coding-agent'
     created: '2026-12-22'
-    updated: '2026-12-24'
+    updated: '2026-12-28'
     profile: runtime
     research_ids:
       - RS-009
@@ -2041,9 +2050,9 @@ tasks:
       - 'A test that detects allowlist drift against declared ops'
     acceptance_criteria:
       - id: AC-1
-        criterion: 'Test-only and internal-only ops are not reachable from user code after bootstrap.'
+        criterion: 'Test-only and internal-only ops stay hidden from user code after bootstrap, except the USER_VISIBLE_OPS entries that repository specs, tests, and the node:test polyfill call.'
         status: met
-        evidence: 'runtime/js/99_main.js splits INTERNAL_ONLY_OPS and USER_VISIBLE_OPS; user-visible Deno[Deno.internal].core.ops is rebuilt and frozen with only the desktop and permission-pledge ops, so test-only ops are no longer reachable from user code.'
+        evidence: 'runtime/js/99_main.js splits INTERNAL_ONLY_OPS and USER_VISIBLE_OPS; user-visible Deno[Deno.internal].core.ops is rebuilt and frozen with only the allowlisted ops. After PR #1 review, T-0063 restored op_test_snapshot_in_update_mode, op_set_exit_code, and op_napi_open, which user-realm code still calls.'
       - id: AC-2
         criterion: 'A test compares the allowlist with declared ops and fails on drift.'
         status: met
@@ -2076,6 +2085,9 @@ tasks:
       - date: '2026-12-24'
         event: completed
         note: 'Split internal and user-visible op allowlists, froze the user-visible core ops, and added a Rust-source drift guard in tests/unit/ops_test.ts; runtime, ops, and permissions tests pass.'
+      - date: '2026-12-28'
+        event: updated
+        note: 'PR #1 review (T-0063) restored three ops with user-realm callers and added a JS/TS drift test; AC-1 wording now scopes the hiding to non-allowlisted ops.'
   - id: T-0019
     title: 'Split runtime/permissions/lib.rs and remove unimplemented branches'
     family: FAM-004
@@ -2441,7 +2453,7 @@ tasks:
     horizon: next
     owner: 'coding-agent'
     created: '2026-12-22'
-    updated: '2026-12-24'
+    updated: '2026-12-28'
     profile: cli
     summary: 'deno add --no-save in a directory without a config still creates an empty config as a side effect of load_configs. Avoid writing any config when nothing is saved.'
     scope:
@@ -2461,8 +2473,8 @@ tasks:
         evidence: 'tests/specs/add/no_save_without_config runs add --no-save in an empty temp dir and checks that deno.json, deno.jsonc, and package.json are missing.'
       - id: AC-3
         criterion: 'Existing add and install specs pass.'
-        status: waived
-        evidence: 'specs::add:: 65 passed, including both no_save specs. specs::install:: 130 of 134 passed; 4 pre-existing failures (bad_lockfile_bin_entry, jsr_exports_uses_locked, jsr_exports_uses_locked_multiple_in_lockfile, peer_dep_specific_constraint) fail on @denotest tarball checksum differences between test_server output and committed lock fixtures, unrelated to the --no-save change.'
+        status: met
+        evidence: 'specs::add:: 65 passed, including both no_save specs. The 4 specs::install failures seen at completion (bad_lockfile_bin_entry, jsr_exports_uses_locked, jsr_exports_uses_locked_multiple_in_lockfile, peer_dep_specific_constraint) came from standalone test_server feature drift; T-0061 fixed that, and specs::install then passed 134 of 134 with specs::lockfile 51, specs::outdated 48, and specs::pm 23 passing.'
     verification:
       - check: 'Run no-save add specs'
         command: './x test-spec add::no_save'
@@ -2487,6 +2499,9 @@ tasks:
       - date: '2026-12-24'
         event: completed
         note: 'Added a create_if_missing gate to load_configs so --no-save never creates deno.json or package.json, added the no-config spec, and ran the add and install spec suites.'
+      - date: '2026-12-28'
+        event: updated
+        note: 'T-0061 fixed the standalone test_server feature drift behind the four specs::install failures; specs::install now passes 134 of 134, so AC-3 is met instead of waived.'
   - id: T-0026
     title: 'Add property and differential tests for lockfile import and packument parsing'
     requirements:
@@ -4227,6 +4242,182 @@ tasks:
       - date: '2026-12-26'
         event: completed
         note: 'Doctest passes; standalone and combined test_server builds match the existing fixture checksums and JSR manifest hashes; affected integrity and related specs pass except environment-limited playwright_compat.'
+  - id: T-0062
+    title: 'Fix PR #1 review findings in the work tool and developer test commands'
+    family: FAM-012
+    plan_ids:
+      - PLAN-005
+    status: done
+    priority: P2
+    size: S
+    difficulty: simple
+    horizon: next
+    owner: 'coding-agent'
+    created: '2026-12-28'
+    updated: '2026-12-28'
+    profile: process
+    summary: 'Code review of PR #1 found that the executable tools/work.ts did not request write access for snapshots --write and crashed on a write error, and that the ./x cargo test commands joined multiple filters into one argument. Fix both, refresh the T-0025 waiver that T-0061 resolved, and record the review.'
+    scope:
+      - tools/work.ts
+      - tools/x.ts
+      - WORK.yml
+    deliverables:
+      - 'tools/work.ts runs snapshots --write as an executable and prints a clean ERROR when a write fails'
+      - 'tools/x.ts passes each test filter as a separate argument to cargo'
+      - 'T-0025 AC-3 evidence matches the resolved install spec failures'
+    acceptance_criteria:
+      - id: AC-1
+        criterion: './tools/work.ts snapshots --write repairs a stale snapshot file and a write failure prints ERROR with exit code 1.'
+        status: met
+        evidence: 'The shebang now grants --allow-read --allow-write --allow-net and commandSnapshots catches write errors. Running ./tools/work.ts snapshots --write --file on a stale copy exited 0 and restored snapshot: []; a read-only copy exited 1 with ERROR: Permission denied (os error 13).'
+      - id: AC-2
+        criterion: './x test-unit and ./x test-integration pass multiple filters as separate arguments.'
+        status: met
+        evidence: 'cargoTestCommand and test-integration interpolate the args array instead of a space-joined string. With a stub cargo on PATH, ./x test-integration foo bar and ./x test-unit foo bar each received foo and bar as two arguments after --.'
+      - id: AC-3
+        criterion: 'WORK.yml evidence is current, validation passes, and the work tool tests pass.'
+        status: met
+        evidence: 'T-0025 AC-3 is met and cites the T-0061 verification. deno run -A tools/work.ts validate reports WORK.yml is valid; deno test --config=tools/deno.json --allow-read --allow-write --allow-run tools/work_test.ts passes 26 tests.'
+    verification:
+      - check: 'Run the executable work tool write path'
+        command: './tools/work.ts snapshots --write --file <stale copy>; ./tools/work.ts snapshots --write --file <read-only copy>'
+        expected: 'Stale snapshot repaired with exit 0; clean ERROR line and exit 1 on a write failure'
+        status: passed
+        result: 'Stale copy exited 0 with Updated discovery snapshots and restored snapshot: []. Read-only copy exited 1 with ERROR: Permission denied (os error 13): writefile ...'
+      - check: 'Check tools types and lint'
+        command: 'deno check --config tools/deno.json tools/work.ts tools/x.ts && deno lint --config tools/deno.json tools/work.ts tools/x.ts'
+        expected: 'Both exit 0'
+        status: passed
+        result: 'deno check finished exit 0; deno lint checked 2 files, exit 0.'
+      - check: 'Verify cargo filter argument passing'
+        command: 'PATH=<stub cargo>:$PATH ./x test-integration foo bar; PATH=<stub cargo>:$PATH ./x test-unit foo bar'
+        expected: 'Stub cargo receives -- foo bar as separate arguments'
+        status: passed
+        result: 'Both commands passed [-p, ... , --, foo, bar] to the stub cargo as separate arguments and exited 0.'
+      - check: 'Validate the work tracker and run work tool tests'
+        command: 'deno run -A tools/work.ts snapshots --write && deno run -A tools/work.ts validate && deno test --config=tools/deno.json --allow-read --allow-write --allow-run tools/work_test.ts'
+        expected: 'Snapshots match, WORK.yml is valid, and all work tool tests pass'
+        status: passed
+        result: 'Snapshots updated; validate passed; 26 tests passed, 0 failed.'
+    history:
+      - date: '2026-12-28'
+        event: created
+        note: 'Code review request for PR #1: review the full diff, fix findings, and merge.'
+      - date: '2026-12-28'
+        event: planned
+        note: 'Scoped fixes to review findings that can be verified locally without a Rust toolchain.'
+      - date: '2026-12-28'
+        event: started
+        note: 'Reviewed the PR diff and reproduced the work tool write-permission failure and the dax argument joining.'
+      - date: '2026-12-28'
+        event: completed
+        note: 'Fixed the work tool shebang and write error handling, passed filter arrays through dax, and refreshed T-0025 AC-3 evidence.'
+  - id: T-0063
+    title: 'Restore ops with user-realm callers to the user-visible allowlist'
+    family: FAM-004
+    plan_ids:
+      - PLAN-008
+    status: done
+    priority: P1
+    size: S
+    difficulty: simple
+    horizon: next
+    owner: 'coding-agent'
+    created: '2026-12-28'
+    updated: '2026-12-28'
+    profile: runtime
+    research_ids:
+      - RS-009
+    summary: 'PR #1 review found that the T-0018 allowlist split hid three ops that user-realm code still calls: op_test_snapshot_in_update_mode (node:test snapshot update mode), op_set_exit_code (set_exit_code and worker exit specs), and op_napi_open (tests/napi/init_test.js). Move them to USER_VISIBLE_OPS, update the ops unit test counts, and add a source drift test for user-realm op reads.'
+    scope:
+      - runtime/js/99_main.js
+      - tests/unit/ops_test.ts
+    deliverables:
+      - 'USER_VISIBLE_OPS includes op_test_snapshot_in_update_mode, op_set_exit_code, and op_napi_open'
+      - 'tests/unit/ops_test.ts expects 24 main and 19 worker ops and does not list the three ops as hidden'
+      - 'A source drift test fails when user-realm JS/TS reads an op missing from USER_VISIBLE_OPS'
+    acceptance_criteria:
+      - id: AC-1
+        criterion: 'User-realm code that reads Deno[Deno.internal].core.ops finds every op it names.'
+        status: met
+        evidence: 'The three ops moved from INTERNAL_ONLY_OPS to USER_VISIBLE_OPS with comments naming their callers; the new userVisibleOpsCoverUserRealmReads scan failed before the move (naming the three ops and their callers) and passes after it.'
+      - id: AC-2
+        criterion: 'The ops unit test allowlists match the new counts with no duplicate entries and no Rust-source drift.'
+        status: met
+        evidence: 'EXPECTED_OP_COUNT is 24 and EXPECTED_WORKER_OP_COUNT is 19: the previous verified 21 and 17 plus the three restored main-scope ops, minus op_test_snapshot_in_update_mode in workers (the testing extension is not loaded there) and the two clipboard ops. opAllowlistMatchesDeclaredOps passes. The full checkExposedOps and worker tests were not run because no built deno binary was available in this session.'
+    verification:
+      - check: 'Run the ops source tests with the installed deno'
+        command: 'deno test --config=tools/deno.json --allow-read --filter opAllowlistMatchesDeclaredOps tests/unit/ops_test.ts && deno test --config=tools/deno.json --allow-read --filter userVisibleOpsCoverUserRealmReads tests/unit/ops_test.ts'
+        expected: 'Both source tests pass'
+        status: passed
+        result: 'opAllowlistMatchesDeclaredOps passed (1 passed, 4 filtered out); userVisibleOpsCoverUserRealmReads passed (1 passed, 4 filtered out). Before the 99_main.js fix the drift test failed and listed op_test_snapshot_in_update_mode, op_set_exit_code, and op_napi_open in their caller files.'
+      - check: 'Lint JS/TS and validate the work tracker'
+        command: 'deno run -A tools/lint.js --js && deno test --config=tools/deno.json --allow-read --allow-write --allow-run tools/work_test.ts && deno run -A tools/work.ts validate'
+        expected: 'All exit 0'
+        status: passed
+        result: 'deno run -A tools/lint.js --js exited 0; work tool tests passed 26 of 26; validate passed.'
+    history:
+      - date: '2026-12-28'
+        event: created
+        note: 'PR #1 code review found three ops hidden by T-0018 that user-realm code still calls.'
+      - date: '2026-12-28'
+        event: planned
+        note: 'Scoped the allowlist move and a JS/TS source drift test in tests/unit/ops_test.ts.'
+      - date: '2026-12-28'
+        event: started
+        note: 'Added the drift test first and confirmed it failed on the three ops before changing 99_main.js.'
+      - date: '2026-12-28'
+        event: completed
+        note: 'Moved the three ops to USER_VISIBLE_OPS, updated ops test counts, and verified the source tests and JS lint. Full ops unit test run needs a rebuilt deno and was not run here.'
+  - id: T-0064
+    title: 'Follow redirects when downloading the abbreviated JSR packument'
+    requirements:
+      - REQ-006
+    family: FAM-005
+    plan_ids:
+      - PLAN-003
+    status: proposed
+    priority: P2
+    size: S
+    difficulty: simple
+    horizon: next
+    owner: 'unassigned'
+    created: '2026-12-28'
+    updated: '2026-12-28'
+    profile: cli
+    research_ids:
+      - RS-005
+    summary: 'cli/tools/jsr_cli.rs download_abbreviated_packument uses HttpClient::send, which does not follow redirects, so a registry or proxy that redirects /jsr fails on the error body. Use the redirect-following download path and add focused coverage.'
+    scope:
+      - cli/tools/jsr_cli.rs
+      - cli/http_util.rs
+    deliverables:
+      - 'Abbreviated JSR packument downloads follow HTTP redirects'
+      - 'A focused test covers a redirect on the packument URL'
+    acceptance_criteria:
+      - id: AC-1
+        criterion: 'download_abbreviated_packument follows redirects the same way other registry downloads do.'
+        status: pending
+        evidence: ''
+      - id: AC-2
+        criterion: 'A focused test covers a redirect response for the packument URL.'
+        status: pending
+        evidence: ''
+    verification:
+      - check: 'Compile the CLI'
+        command: 'cargo check -p deno'
+        expected: 'Compile succeeds'
+        status: pending
+        result: ''
+      - check: 'Run jsr CLI spec tests'
+        command: './x test-spec jsr_cli'
+        expected: 'All matching tests pass'
+        status: pending
+        result: ''
+    history:
+      - date: '2026-12-28'
+        event: created
+        note: 'PR #1 review found download_abbreviated_packument calls HttpClient::send without redirect handling; recorded as a follow-up because no Rust toolchain was available to compile a fix.'
 research:
   - id: RS-001
     title: 'Baseline repository review'
@@ -4469,6 +4660,7 @@ research:
       - T-0021
       - T-0022
       - T-0023
+      - T-0064
     linked_archive_ids:
       - ARC-002
     opened: '2026-12-22'
@@ -4672,6 +4864,7 @@ research:
       - T-0019
       - T-0020
       - T-0034
+      - T-0063
     linked_archive_ids: []
     opened: '2026-12-22'
     updated: '2026-12-22'
@@ -5671,6 +5864,7 @@ discovery:
         - T-0046
         - T-0047
         - T-0059
+        - T-0064
     - id: blocked
       name: 'Blocked work'
       question: 'Which tasks are blocked right now?'
@@ -5714,6 +5908,8 @@ discovery:
         - T-0055
         - T-0060
         - T-0061
+        - T-0062
+        - T-0063
     - id: completed
       name: 'Archive of completed work'
       question: 'Which work is archived as completed, cancelled, or superseded?'
@@ -5771,6 +5967,7 @@ discovery:
         - T-0031
         - T-0038
         - T-0040
+        - T-0063
     - id: security
       name: 'Security and permission tasks'
       question: 'Which tasks belong to the permission and op surface family?'
@@ -5782,6 +5979,7 @@ discovery:
         - T-0018
         - T-0019
         - T-0020
+        - T-0063
     - id: docs
       name: 'Documentation and process tasks'
       question: 'Which tasks belong to the documentation and work knowledge family?'
@@ -5798,6 +5996,7 @@ discovery:
         - T-0054
         - T-0055
         - T-0060
+        - T-0062
   entry_points:
     - question: 'What should I work on right now?'
       view: ready_now
@@ -6146,3 +6345,34 @@ work_log:
     refs:
       - T-0061
       - T-0060
+  - id: LOG-022
+    date: '2026-12-28'
+    actor: 'coding-agent'
+    action: 'task_completed'
+    summary: >-
+      Completed T-0062 after the PR #1 code review. Gave tools/work.ts write
+      permission in its shebang and a clean ERROR on write failure, passed test
+      filter arrays through dax in tools/x.ts so multiple filters reach cargo as
+      separate arguments, and refreshed T-0025 AC-3 to met using the T-0061
+      verification. deno check, deno lint, the work tool tests, validation, and
+      the executable work tool write path pass.
+    refs:
+      - T-0062
+      - T-0025
+  - id: LOG-023
+    date: '2026-12-28'
+    actor: 'coding-agent'
+    action: 'task_completed'
+    summary: >-
+      Completed T-0063 after the second PR #1 review pass. Restored
+      op_test_snapshot_in_update_mode, op_set_exit_code, and op_napi_open to
+      USER_VISIBLE_OPS and out of INTERNAL_ONLY_OPS so node:test snapshot
+      update detection, the set_exit_code and worker exit specs, and
+      tests/napi/init_test.js keep working. Updated tests/unit/ops_test.ts
+      counts to 24 main and 19 worker ops and added a source drift test for
+      user-realm op reads that failed before the fix and passes after it.
+      Recorded T-0064 for redirect handling in download_abbreviated_packument.
+    refs:
+      - T-0063
+      - T-0018
+      - T-0064

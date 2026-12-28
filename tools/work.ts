@@ -1,4 +1,4 @@
-#!/usr/bin/env -S deno run --allow-read --allow-net
+#!/usr/bin/env -S deno run --allow-read --allow-write --allow-net
 // Copyright 2018-2026 the Deno authors. MIT license.
 // deno-lint-ignore-file no-console
 
@@ -2815,7 +2815,14 @@ function commandSnapshots(
       return 1;
     }
     if (result.text !== text) {
-      Deno.writeTextFileSync(filePath, result.text);
+      try {
+        Deno.writeTextFileSync(filePath, result.text);
+      } catch (error) {
+        console.error(
+          `ERROR: ${error instanceof Error ? error.message : String(error)}`,
+        );
+        return 1;
+      }
       changed = true;
     }
   }
