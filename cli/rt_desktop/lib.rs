@@ -42,10 +42,10 @@ use denort::run::RunOptions;
 /// `LAUFEY_API_VERSION` without our side updating, `init_api` would reject the
 /// backend at startup with `-2`. Catching the mismatch at `cargo build` time
 /// makes the failure mode obvious instead of "the desktop app silently won't
-/// launch".
+/// launch". The ABI pin is part of doc/desktop-backend-policy.md.
 const _: () = assert!(
   laufey::LAUFEY_API_VERSION == 34,
-  "LAUFEY_API_VERSION mismatch: update this assert and the prebuilt backend release pin in cli/tools/desktop.rs when laufey bumps its API version",
+  "LAUFEY_API_VERSION mismatch: update this assert and the prebuilt backend release pin in cli/tools/desktop.rs when laufey bumps its API version (see doc/desktop-backend-policy.md)",
 );
 
 /// Laufey-backed implementation of [`denort::desktop::DesktopApi`].

@@ -125,6 +125,40 @@ only `--no-save` populates it.
   `libs/cli_parser/src/tests_full.rs` (run with
   `cargo test -p deno_cli_parser add_or_install`).
 
+## The jsr CLI: pinned version, checksums, and offline use
+
+`deno publish` and `deno pack` type check packages, then run the external jsr
+CLI. `cli/tools/jsr_cli.rs` pins the version in `JSR_CLI_VERSION` (currently
+`0.16.1`). Deno does not ask the npm registry for the newest compatible version,
+and it does not keep a version cache.
+
+- `cli/jsr_cli_sums.lock` is the trust anchor: it holds the SHA-256 digest of
+  the release archive for every release target, plus a `# version:` directive.
+  The file is compiled into the CLI with `include_str!`. A target without a
+  pinned digest fails before any network request. A downloaded archive is hashed
+  before it is unpacked or run.
+- Archives come from
+  `https://github.com/jsr-io/cli/releases/download/v<version>/jsr-<target>.zip`
+  and are unpacked to `$DENO_DIR/dl/jsr-cli/<version>/jsr` (`jsr.exe` on
+  Windows). When that binary exists, it is reused without a network request.
+- Offline use: put the pinned jsr binary at that path (see
+  `tests/specs/jsr_cli/setup_offline.ts`), or set `JSR_BIN_PATH` to run a
+  specific binary. The publish and pack specs use `JSR_BIN_PATH` to run the test
+  copy that `tools/install_jsr_cli.ts` installs.
+
+To upgrade the pin:
+
+1. Bump `JSR_CLI_VERSION` in `cli/tools/jsr_cli.rs`.
+2. Update the `# version:` directive and the digests in `cli/jsr_cli_sums.lock`
+   from the `<archive>.sha256sum` assets of the pinned release. Verify at least
+   one archive out-of-band (download it and hash it yourself) before you commit
+   the lock file.
+3. Update the version in `tests/specs/jsr_cli/setup_offline.ts`.
+4. Run the `jsr_cli` unit tests and `./x test-spec jsr_cli`.
+
+Unit tests in `cli/tools/jsr_cli.rs` fail when the lock file's version directive
+disagrees with `JSR_CLI_VERSION` or when a release target has no digest.
+
 ## Related work / next steps
 
 - Make the remaining consumers honor `optionalDependencies` from `package.json`:

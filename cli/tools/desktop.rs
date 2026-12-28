@@ -27,6 +27,7 @@ use crate::util::progress_bar::ProgressBarStyle;
 /// Version of the `laufey` capi crate pinned in the workspace Cargo.lock.
 /// Populated by `cli/build.rs` and used to resolve matching prebuilt backend
 /// binaries from `github.com/littledivy/laufey/releases/tag/v{LAUFEY_VERSION}`.
+/// The release, trust, and ABI rules are in doc/desktop-backend-policy.md.
 const LAUFEY_VERSION: &str = env!("LAUFEY_VERSION");
 
 /// Rustc target triple the deno binary was built for. Used as the default
@@ -2176,6 +2177,8 @@ fn laufey_archive_name(backend: &str, target: &str) -> String {
   format!("laufey-{archive_backend}-{target}.{ext}")
 }
 
+/// Download URL for a pinned backend archive. The host and path are fixed by
+/// doc/desktop-backend-policy.md; only the pinned version and archive name vary.
 fn laufey_release_url(file: &str) -> String {
   format!(
     "https://github.com/littledivy/laufey/releases/download/v{LAUFEY_VERSION}/{file}"
@@ -5918,6 +5921,23 @@ mod tests {
       laufey_archive_name("raw", "x86_64-unknown-linux-gnu"),
       "laufey-winit-x86_64-unknown-linux-gnu.tar.gz"
     );
+  }
+
+  #[test]
+  fn pinned_sums_lock_matches_compiled_laufey_version() {
+    // doc/desktop-backend-policy.md makes cli/laufey_sums.lock the trust
+    // anchor. Its `# version:` directive must name the `laufey` version this
+    // binary was built against, or the pinned digests belong to other archives.
+    let directive = LAUFEY_PINNED_SUMS.lines().find_map(|line| {
+      line
+        .trim_start()
+        .strip_prefix('#')?
+        .trim()
+        .strip_prefix("version:")
+        .map(|version| version.trim())
+    });
+    let expected = format!("v{LAUFEY_VERSION}");
+    assert_eq!(directive, Some(expected.as_str()));
   }
 
   #[test]

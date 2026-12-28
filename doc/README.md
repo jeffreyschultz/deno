@@ -27,6 +27,9 @@ exploration time up front.
 - [`desktop-architecture.md`](./desktop-architecture.md) — how `deno desktop`
   wires a native window to a Deno runtime: the load model, the ABI handshake,
   the two transports, and the lifecycle edges.
+- [`desktop-backend-policy.md`](./desktop-backend-policy.md) — the release,
+  trust, and ABI policy for the Laufey desktop backend binaries: ownership,
+  version and digest pins, signing gate, and update cadence.
 - [`work-management.md`](./work-management.md) — the single line of effort for
   all work: the `WORK.yml` data model, task lifecycle, requirements, research,
   archive, discovery views, and how to validate and operate the process. Read

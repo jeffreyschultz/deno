@@ -1,0 +1,27 @@
+# Pinned SHA-256 digests for jsr CLI release archives.
+#
+# This file is the trust anchor for the jsr CLI that `deno publish` and
+# `deno pack` run. Each entry pins the digest of an archive published at:
+#   https://github.com/jsr-io/cli/releases/download/v<JSR_CLI_VERSION>/<file>
+# `JSR_CLI_VERSION` is the constant in cli/tools/jsr_cli.rs. The unit tests
+# fail when this file's `# version:` directive disagrees with JSR_CLI_VERSION or
+# when a release target has no digest.
+#
+# To bump the pin: copy the digests from the `<archive>.sha256sum` assets of the
+# pinned jsr CLI release, verify them out-of-band (for example download an
+# archive and hash it yourself) before committing, update the `# version:`
+# directive, and run the jsr_cli unit tests and specs. See
+# doc/package-management.md.
+#
+# Format: GNU `sha256sum` style, one `<hex>  <filename>` per line.
+#
+# version: v0.16.1
+
+d7abf3b3094bc16dd4e0abd312e8335761d7976634d6529c996d2f4b8b497bb5  jsr-aarch64-apple-darwin.zip
+9c9542fb5aad0963973af3504412702c08b8622df0fd881dcf43f37eeac4a9eb  jsr-aarch64-pc-windows-msvc.zip
+91c38ca2a4700029b8e16d497b7d0b05a124a5c50368b46668bccd1c9d287886  jsr-aarch64-unknown-linux-gnu.zip
+5ae8a3c227dee15df66a3cfc9b8464cb0617435e75864be09dad92670d2bd156  jsr-aarch64-unknown-linux-musl.zip
+892aa367a4001bdb0144652941b8753d1e208711eb78b918dd14433b79ae0d78  jsr-x86_64-apple-darwin.zip
+7916db976a57840a94bd8a071e1c77adb7965c1b9c338ffc866ef422bfb3e574  jsr-x86_64-pc-windows-msvc.zip
+e04a13e271d1aa26f04597433cf60ac2ab868cb1fb79c921d85225643ef63d82  jsr-x86_64-unknown-linux-gnu.zip
+2f255bc1c0ee745c78899382a96265c19ac7f02b756b1fd6babdbe0c99278326  jsr-x86_64-unknown-linux-musl.zip

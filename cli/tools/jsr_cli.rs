@@ -2,13 +2,11 @@
 
 //! `deno publish` and `deno pack` run the jsr CLI
 //! (https://github.com/jsr-io/cli). Deno type checks the package, then
-//! downloads the newest compatible jsr binary and runs it.
+//! downloads the pinned jsr binary and runs it.
 
 use std::path::Path;
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::time::SystemTime;
-use std::time::UNIX_EPOCH;
 
 use base64::Engine;
 use base64::prelude::BASE64_STANDARD;
@@ -16,13 +14,8 @@ use deno_config::workspace::JsrPackageConfig;
 use deno_core::anyhow::Context;
 use deno_core::anyhow::bail;
 use deno_core::error::AnyError;
-use deno_core::serde_json;
 use deno_core::url::Url;
 use deno_lib::args::CaData;
-use deno_semver::Version;
-use deno_semver::VersionReq;
-use http::HeaderMap;
-use http::HeaderValue;
 use sha2::Digest;
 
 use crate::args::ConfigFlag;
@@ -32,24 +25,29 @@ use crate::args::PublishFlags;
 use crate::factory::CliFactory;
 use crate::graph_util::CreatePublishGraphOptions;
 use crate::http_util::HttpClient;
-use crate::http_util::get_response_body_with_progress;
 use crate::tools::lint::collect_no_slow_type_diagnostics;
 use crate::type_checker::CheckOptions;
 use crate::util::archive;
 use crate::util::progress_bar::ProgressBar;
 use crate::util::progress_bar::ProgressBarStyle;
 
-/// The jsr CLI versions this Deno runs. Every version in the range must
-/// accept the arguments built below.
-const JSR_CLI_VERSION_REQ: &str = ">=0.16.0 <1.0.0";
+/// The jsr CLI version Deno runs for `deno publish` and `deno pack`.
+///
+/// The version is pinned so every Deno binary runs the same jsr CLI and no
+/// registry lookup is needed at run time. `cli/jsr_cli_sums.lock` holds the
+/// SHA-256 digests of the release archives for this version and is the trust
+/// anchor for downloads. To upgrade, bump this constant, update the
+/// `# version:` directive and digests in `cli/jsr_cli_sums.lock`, and run the
+/// `jsr_cli` unit tests and specs. See `doc/package-management.md`.
+const JSR_CLI_VERSION: &str = "0.16.1";
 const JSR_CLI_RELEASES_URL: &str = "https://github.com/jsr-io/cli/releases";
-/// The jsr CLI `>=0.16.0 <1.0.0` does not define `--reload`,
-/// `--cached-only`, or `--import-map`, so those flags stay on Deno's side.
-/// `DENO_DIR` is forwarded through the environment instead.
-const JSR_CLI_VERSION_CACHE_FILE: &str = "version-cache.json";
-const JSR_CLI_VERSION_CACHE_TTL_SECS: u64 = 24 * 60 * 60;
-const NPM_ABBREVIATED_PACKUMENT_ACCEPT: &str =
-  "application/vnd.npm.install-v1+json";
+/// Committed SHA-256 digests of the jsr CLI release archives for
+/// `JSR_CLI_VERSION`, in GNU `sha256sum` format. The unit tests check the
+/// version directive and that every release target has a digest.
+const JSR_CLI_SUMS: &str = include_str!("../jsr_cli_sums.lock");
+/// The pinned jsr CLI does not define `--reload`, `--cached-only`, or
+/// `--import-map`, so those flags stay on Deno's side. `DENO_DIR` is forwarded
+/// through the environment instead.
 
 pub async fn publish(
   flags: Arc<Flags>,
@@ -260,221 +258,90 @@ async fn run_jsr_cli(
   Ok(status.code().unwrap_or(1))
 }
 
-/// Returns the path of the newest jsr binary in `JSR_CLI_VERSION_REQ`,
-/// downloading it into `DENO_DIR` if needed. Falls back to the newest
-/// downloaded one when the version can't be resolved, like when offline.
+/// Returns the path of the pinned jsr binary, downloading it into `DENO_DIR`
+/// if needed. An already downloaded binary is reused without a network
+/// request, so `deno publish` and `deno pack` work offline once the pinned
+/// binary is in `DENO_DIR`.
 async fn resolve_jsr_cli(factory: &CliFactory) -> Result<PathBuf, AnyError> {
-  let version_req = VersionReq::parse_from_npm(JSR_CLI_VERSION_REQ).unwrap();
   let dl_dir = factory.deno_dir()?.dl_folder_path().join("jsr-cli");
   let client = factory.http_client_provider().get_or_create()?;
-  let registry_url = factory.npmrc()?.get_registry_url("jsr").clone();
-
-  resolve_jsr_cli_in(
-    &client,
-    &registry_url,
-    &version_req,
-    &dl_dir,
-    JSR_CLI_RELEASES_URL,
-  )
-  .await
+  resolve_jsr_cli_in(&client, &dl_dir, JSR_CLI_RELEASES_URL).await
 }
 
 async fn resolve_jsr_cli_in(
   client: &HttpClient,
-  registry_url: &Url,
-  version_req: &VersionReq,
   dl_dir: &Path,
   releases_url: &str,
 ) -> Result<PathBuf, AnyError> {
-  let version =
-    resolve_version(client, registry_url, version_req, dl_dir).await?;
   let exe_name = if cfg!(windows) { "jsr.exe" } else { "jsr" };
-  let bin_path = dl_dir.join(version.to_string()).join(exe_name);
+  let bin_path = dl_dir.join(JSR_CLI_VERSION).join(exe_name);
   if !bin_path.exists() {
-    download_jsr_cli(client, &version, &bin_path, releases_url)
+    download_jsr_cli(client, &bin_path, releases_url)
       .await
-      .with_context(|| format!("Failed downloading the jsr CLI {version}"))?;
+      .with_context(|| {
+        format!("Failed downloading the jsr CLI {JSR_CLI_VERSION}")
+      })?;
   }
   Ok(bin_path)
 }
 
-/// Uses the cached version while it is fresh, resolves it from the registry
-/// otherwise, and falls back to the newest downloaded version when the
-/// registry can't be reached.
-async fn resolve_version(
-  client: &HttpClient,
-  registry_url: &Url,
-  version_req: &VersionReq,
-  dl_dir: &Path,
-) -> Result<Version, AnyError> {
-  let cache_path = dl_dir.join(JSR_CLI_VERSION_CACHE_FILE);
-  if let Some(version) =
-    read_cached_version(&cache_path, registry_url, version_req, now_unix_secs())
-  {
-    log::debug!("Using cached jsr CLI version {version}");
-    return Ok(version);
-  }
-  match resolve_newest_version(client, registry_url, version_req).await {
-    Ok(version) => {
-      write_cached_version(
-        &cache_path,
-        registry_url,
-        &version,
-        now_unix_secs(),
-      );
-      Ok(version)
+/// Pick out the hex digest for `file` from a GNU `sha256sum`-style file. Each
+/// line is `<hex>  <filename>` (optionally `<hex>  *<filename>` for binary
+/// mode).
+fn parse_sha256sum(contents: &str, file: &str) -> Option<String> {
+  for line in contents.lines() {
+    let mut parts = line.split_whitespace();
+    // Skip blank / whitespace-only lines instead of bailing out of the
+    // whole parse on the first empty line and quietly missing later entries.
+    let Some(hex) = parts.next() else { continue };
+    let Some(name) = parts.next() else { continue };
+    if name.trim_start_matches('*') == file {
+      return Some(hex.to_lowercase());
     }
-    Err(err) => match newest_downloaded_version(dl_dir, version_req) {
-      Some(version) => {
-        log::debug!("Using downloaded jsr CLI {version}: {err:#}");
-        Ok(version)
-      }
-      None => Err(err.context("Failed resolving the jsr CLI")),
-    },
   }
-}
-
-/// Resolves the version from the `jsr` npm package, which is published for
-/// every release of the jsr CLI. Requests the abbreviated packument so the
-/// response stays small.
-async fn resolve_newest_version(
-  client: &HttpClient,
-  registry_url: &Url,
-  version_req: &VersionReq,
-) -> Result<Version, AnyError> {
-  #[derive(serde::Deserialize)]
-  struct PackageInfo {
-    versions: serde_json::Map<String, serde_json::Value>,
-  }
-
-  let url = registry_url.join("jsr")?;
-  let data = download_abbreviated_packument(client, &url)
-    .await
-    .with_context(|| {
-      format!("Failed downloading the jsr CLI version list from {url}")
-    })?;
-  let info: PackageInfo = serde_json::from_slice(&data)
-    .with_context(|| format!("Invalid jsr CLI version list from {url}"))?;
-  info
-    .versions
-    .keys()
-    .filter_map(|version| Version::parse_from_npm(version).ok())
-    .filter(|version| version_req.matches(version))
-    .max()
-    .with_context(|| {
-      format!("No jsr CLI version matches {JSR_CLI_VERSION_REQ}")
-    })
-}
-
-async fn download_abbreviated_packument(
-  client: &HttpClient,
-  url: &Url,
-) -> Result<Vec<u8>, AnyError> {
-  let mut headers = HeaderMap::new();
-  headers.insert(
-    http::header::ACCEPT,
-    HeaderValue::from_static(NPM_ABBREVIATED_PACKUMENT_ACCEPT),
-  );
-  let response = client.send(url, headers).await?;
-  let status = response.status();
-  if !status.is_success() {
-    bail!("HTTP {status} from {url}");
-  }
-  let (_, body) = get_response_body_with_progress(response, None).await?;
-  Ok(body)
-}
-
-#[derive(serde::Serialize, serde::Deserialize)]
-struct VersionCache {
-  registry_url: String,
-  version: String,
-  resolved_at: u64,
-}
-
-fn now_unix_secs() -> u64 {
-  SystemTime::now()
-    .duration_since(UNIX_EPOCH)
-    .map(|duration| duration.as_secs())
-    .unwrap_or_default()
-}
-
-fn read_cached_version(
-  cache_path: &Path,
-  registry_url: &Url,
-  version_req: &VersionReq,
-  now_secs: u64,
-) -> Option<Version> {
-  let text = std::fs::read_to_string(cache_path).ok()?;
-  let cache: VersionCache = serde_json::from_str(&text).ok()?;
-  if cache.registry_url != registry_url.as_str() {
-    return None;
-  }
-  if now_secs.saturating_sub(cache.resolved_at) > JSR_CLI_VERSION_CACHE_TTL_SECS
-  {
-    return None;
-  }
-  let version = Version::parse_from_npm(&cache.version).ok()?;
-  version_req.matches(&version).then_some(version)
-}
-
-fn write_cached_version(
-  cache_path: &Path,
-  registry_url: &Url,
-  version: &Version,
-  resolved_at: u64,
-) {
-  let cache = VersionCache {
-    registry_url: registry_url.to_string(),
-    version: version.to_string(),
-    resolved_at,
-  };
-  let result = (|| -> Result<(), AnyError> {
-    if let Some(parent) = cache_path.parent() {
-      std::fs::create_dir_all(parent)?;
-    }
-    std::fs::write(cache_path, serde_json::to_string(&cache)?)?;
-    Ok(())
-  })();
-  if let Err(err) = result {
-    log::debug!("Failed writing the jsr CLI version cache: {err:#}");
-  }
-}
-
-fn newest_downloaded_version(
-  dl_dir: &Path,
-  version_req: &VersionReq,
-) -> Option<Version> {
-  std::fs::read_dir(dl_dir)
-    .ok()?
-    .filter_map(|entry| entry.ok())
-    .filter_map(|entry| {
-      Version::parse_from_npm(entry.file_name().to_str()?).ok()
-    })
-    .filter(|version| version_req.matches(version))
-    .max()
+  None
 }
 
 async fn download_jsr_cli(
   client: &HttpClient,
-  version: &Version,
   bin_path: &Path,
   releases_url: &str,
 ) -> Result<(), AnyError> {
+  download_jsr_cli_with_sums(
+    client,
+    bin_path,
+    releases_url,
+    JSR_CLI_VERSION,
+    JSR_CLI_SUMS,
+  )
+  .await
+}
+
+/// Downloads `jsr-<target>.zip` for `version`, checks it against the pinned
+/// `sums` lock, and unpacks the binary at `bin_path`. The digest lookup happens
+/// before the download, so a target without a pinned digest fails without
+/// touching the network.
+async fn download_jsr_cli_with_sums(
+  client: &HttpClient,
+  bin_path: &Path,
+  releases_url: &str,
+  version: &str,
+  sums: &str,
+) -> Result<(), AnyError> {
   let archive_name = format!("jsr-{}.zip", env!("TARGET"));
+  let expected_hash =
+    parse_sha256sum(sums, &archive_name).ok_or_else(|| {
+      deno_core::anyhow::anyhow!(
+        "no pinned SHA-256 for {archive_name} in cli/jsr_cli_sums.lock \
+       (the jsr CLI v{version} release may not include this target; \
+       refresh the lock file when bumping JSR_CLI_VERSION)"
+      )
+    })?;
   let archive_url: Url = format!(
     "{}/download/v{version}/{archive_name}",
     releases_url.trim_end_matches('/')
   )
   .parse()?;
-  let checksum_url: Url = format!("{archive_url}.sha256sum").parse()?;
-
-  let checksum = client.download_text(checksum_url).await?;
-  // formatted as "<hash>  <filename>"
-  let expected_hash = checksum
-    .split_whitespace()
-    .next()
-    .unwrap_or_default()
-    .to_lowercase();
   let archive_data = {
     let progress_bars = ProgressBar::new(ProgressBarStyle::DownloadBars);
     let progress = progress_bars.update(archive_url.as_str());
@@ -532,6 +399,7 @@ mod test {
   use std::sync::Arc;
   use std::sync::Mutex;
 
+  use deno_semver::Version;
   use tokio::io::AsyncReadExt;
   use tokio::io::AsyncWriteExt;
   use tokio::net::TcpListener;
@@ -546,22 +414,6 @@ mod test {
   }
 
   impl TestHttpResponse {
-    fn json(body: impl Into<String>) -> Self {
-      Self {
-        status: 200,
-        content_type: "application/json",
-        body: body.into().into_bytes(),
-      }
-    }
-
-    fn text(body: impl Into<String>) -> Self {
-      Self {
-        status: 200,
-        content_type: "text/plain",
-        body: body.into().into_bytes(),
-      }
-    }
-
     fn bytes(body: Vec<u8>) -> Self {
       Self {
         status: 200,
@@ -569,25 +421,11 @@ mod test {
         body,
       }
     }
-
-    fn status(status: u16, body: &str) -> Self {
-      Self {
-        status,
-        content_type: "text/plain",
-        body: body.as_bytes().to_vec(),
-      }
-    }
-  }
-
-  #[derive(Clone, Debug)]
-  struct RecordedRequest {
-    path: String,
-    accept: Option<String>,
   }
 
   struct TestHttpServer {
     base_url: Url,
-    requests: Arc<Mutex<Vec<RecordedRequest>>>,
+    requests: Arc<Mutex<Vec<String>>>,
     handle: tokio::task::JoinHandle<()>,
   }
 
@@ -596,7 +434,7 @@ mod test {
       let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
       let addr = listener.local_addr().unwrap();
       let routes = Arc::new(routes);
-      let requests: Arc<Mutex<Vec<RecordedRequest>>> = Arc::default();
+      let requests: Arc<Mutex<Vec<String>>> = Arc::default();
       let server_requests = requests.clone();
       let handle = tokio::spawn(async move {
         loop {
@@ -627,18 +465,7 @@ mod test {
               .and_then(|line| line.split_whitespace().nth(1))
               .unwrap_or("/")
               .to_string();
-            let accept = text.lines().find_map(|line| {
-              let (name, value) = line.split_once(':')?;
-              if name.eq_ignore_ascii_case("accept") {
-                Some(value.trim().to_string())
-              } else {
-                None
-              }
-            });
-            requests.lock().unwrap().push(RecordedRequest {
-              path: path.clone(),
-              accept,
-            });
+            requests.lock().unwrap().push(path.clone());
             let response = routes.get(&path);
             let (status, content_type, body) = match response {
               Some(response) => (
@@ -670,7 +497,7 @@ mod test {
       }
     }
 
-    fn requests(&self) -> Vec<RecordedRequest> {
+    fn requests(&self) -> Vec<String> {
       self.requests.lock().unwrap().clone()
     }
   }
@@ -683,14 +510,6 @@ mod test {
 
   fn test_http_client() -> HttpClient {
     HttpClientProvider::new(None, None).get_or_create().unwrap()
-  }
-
-  fn packument_json(versions: &[&str]) -> String {
-    let mut versions_map = serde_json::Map::new();
-    for version in versions {
-      versions_map.insert((*version).to_string(), serde_json::json!({}));
-    }
-    serde_json::json!({ "name": "jsr", "versions": versions_map }).to_string()
   }
 
   fn exe_name() -> &'static str {
@@ -713,8 +532,50 @@ mod test {
   }
 
   #[test]
-  fn version_req_parses() {
-    VersionReq::parse_from_npm(JSR_CLI_VERSION_REQ).unwrap();
+  fn pinned_version_is_valid() {
+    let version = Version::parse_from_npm(JSR_CLI_VERSION).unwrap();
+    assert_eq!(version.to_string(), JSR_CLI_VERSION);
+  }
+
+  #[test]
+  fn pinned_sums_lock_matches_pinned_version() {
+    let directive = JSR_CLI_SUMS.lines().find_map(|line| {
+      let rest = line.trim_start().strip_prefix('#')?.trim();
+      let version = rest.strip_prefix("version:")?.trim();
+      Some(version)
+    });
+    let expected = format!("v{JSR_CLI_VERSION}");
+    assert_eq!(directive, Some(expected.as_str()));
+  }
+
+  #[test]
+  fn pinned_sums_lock_covers_release_targets() {
+    for target in [
+      "aarch64-apple-darwin",
+      "aarch64-pc-windows-msvc",
+      "aarch64-unknown-linux-gnu",
+      "aarch64-unknown-linux-musl",
+      "x86_64-apple-darwin",
+      "x86_64-pc-windows-msvc",
+      "x86_64-unknown-linux-gnu",
+      "x86_64-unknown-linux-musl",
+    ] {
+      let archive = format!("jsr-{target}.zip");
+      let hash = parse_sha256sum(JSR_CLI_SUMS, &archive)
+        .unwrap_or_else(|| panic!("missing digest for {archive}"));
+      assert_eq!(hash.len(), 64, "{archive}");
+      assert!(hash.chars().all(|c| c.is_ascii_hexdigit()), "{archive}");
+    }
+  }
+
+  #[test]
+  fn parse_sha256sum_handles_binary_mode_star() {
+    let contents = "ABC123  *jsr-x.zip\n";
+    assert_eq!(
+      parse_sha256sum(contents, "jsr-x.zip").as_deref(),
+      Some("abc123")
+    );
+    assert_eq!(parse_sha256sum(contents, "other.zip"), None);
   }
 
   #[test]
@@ -774,192 +635,99 @@ mod test {
   }
 
   #[tokio::test]
-  async fn resolve_newest_version_requests_abbreviated_packument() {
-    let mut routes = HashMap::new();
-    routes.insert(
-      "/jsr".to_string(),
-      TestHttpResponse::json(packument_json(&[
-        "0.15.0", "0.16.0", "0.16.1", "1.0.0",
-      ])),
-    );
-    let server = TestHttpServer::start(routes).await;
+  async fn resolve_jsr_cli_in_reuses_downloaded_binary_without_network() {
+    let temp_dir = tempfile::TempDir::new().unwrap();
+    let dl_dir = temp_dir.path().join("jsr-cli");
+    let bin_path = dl_dir.join(JSR_CLI_VERSION).join(exe_name());
+    std::fs::create_dir_all(bin_path.parent().unwrap()).unwrap();
+    std::fs::write(&bin_path, b"fake jsr binary").unwrap();
+    let server = TestHttpServer::start(HashMap::new()).await;
     let client = test_http_client();
-    let version_req = VersionReq::parse_from_npm(JSR_CLI_VERSION_REQ).unwrap();
 
-    let version =
-      resolve_newest_version(&client, &server.base_url, &version_req)
+    let resolved =
+      resolve_jsr_cli_in(&client, &dl_dir, server.base_url.as_str())
         .await
         .unwrap();
-    assert_eq!(version.to_string(), "0.16.1");
-
-    let requests = server.requests();
-    assert_eq!(requests.len(), 1);
-    assert_eq!(requests[0].path, "/jsr");
-    assert_eq!(
-      requests[0].accept.as_deref(),
-      Some(NPM_ABBREVIATED_PACKUMENT_ACCEPT)
-    );
+    assert_eq!(resolved, bin_path);
+    assert!(server.requests().is_empty());
   }
 
   #[tokio::test]
-  async fn resolve_newest_version_reports_http_error() {
-    let mut routes = HashMap::new();
-    routes.insert(
-      "/jsr".to_string(),
-      TestHttpResponse::status(503, "service unavailable"),
-    );
-    let server = TestHttpServer::start(routes).await;
+  async fn resolve_jsr_cli_in_reports_http_error() {
+    let archive_name = format!("jsr-{}.zip", env!("TARGET"));
+    let server = TestHttpServer::start(HashMap::new()).await;
     let client = test_http_client();
-    let version_req = VersionReq::parse_from_npm(JSR_CLI_VERSION_REQ).unwrap();
-
-    let err = resolve_newest_version(&client, &server.base_url, &version_req)
-      .await
-      .err()
-      .unwrap();
-    let message = format!("{err:#}");
-    assert!(
-      message.contains("Failed downloading the jsr CLI version list"),
-      "{message}"
-    );
-    assert!(message.contains("503"), "{message}");
-    assert!(message.contains(server.base_url.as_str()), "{message}");
-  }
-
-  #[tokio::test]
-  async fn resolve_version_uses_cache_and_downloaded_fallback() {
-    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let addr = listener.local_addr().unwrap();
-    drop(listener);
-    let registry_url = Url::parse(&format!("http://{addr}/")).unwrap();
-    let client = test_http_client();
-    let version_req = VersionReq::parse_from_npm(JSR_CLI_VERSION_REQ).unwrap();
     let temp_dir = tempfile::TempDir::new().unwrap();
     let dl_dir = temp_dir.path().join("jsr-cli");
 
-    // No cache and no downloaded binary: the error names the registry and
-    // what failed.
-    let err = resolve_version(&client, &registry_url, &version_req, &dl_dir)
+    let err = resolve_jsr_cli_in(&client, &dl_dir, server.base_url.as_str())
       .await
       .err()
       .unwrap();
     let message = format!("{err:#}");
     assert!(
-      message.contains("Failed resolving the jsr CLI"),
+      message
+        .contains(&format!("Failed downloading the jsr CLI {JSR_CLI_VERSION}")),
       "{message}"
     );
-    assert!(
-      message.contains("Failed downloading the jsr CLI version list"),
-      "{message}"
+    assert!(message.contains("Not Found"), "{message}");
+    assert_eq!(
+      server.requests(),
+      [format!("/download/v{JSR_CLI_VERSION}/{archive_name}")]
     );
-    assert!(message.contains(registry_url.as_str()), "{message}");
+    assert!(!dl_dir.join(JSR_CLI_VERSION).join(exe_name()).exists());
+  }
 
-    // Downloaded binaries: uses the newest version in range and ignores
-    // files and folders that are not versions.
-    for name in ["0.15.0", "0.16.0", "0.16.1", "not-a-version"] {
-      std::fs::create_dir_all(dl_dir.join(name)).unwrap();
-    }
-    std::fs::write(dl_dir.join(JSR_CLI_VERSION_CACHE_FILE), "stale").unwrap();
-    let version =
-      resolve_version(&client, &registry_url, &version_req, &dl_dir)
-        .await
-        .unwrap();
-    assert_eq!(version.to_string(), "0.16.1");
+  #[tokio::test]
+  async fn resolve_jsr_cli_in_reports_download_failure() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    drop(listener);
+    let client = test_http_client();
+    let temp_dir = tempfile::TempDir::new().unwrap();
+    let dl_dir = temp_dir.path().join("jsr-cli");
 
-    // A downloaded binary is used directly when offline.
-    let bin_path = dl_dir.join("0.16.1").join(exe_name());
-    std::fs::write(&bin_path, b"fake").unwrap();
-    std::fs::remove_file(dl_dir.join(JSR_CLI_VERSION_CACHE_FILE)).unwrap();
-    let resolved = resolve_jsr_cli_in(
-      &client,
-      &registry_url,
-      &version_req,
-      &dl_dir,
-      "http://127.0.0.1:1",
-    )
-    .await
-    .unwrap();
-    assert_eq!(resolved, bin_path);
-
-    // A fresh cache entry is reused without a network request.
-    let cache_path = dl_dir.join(JSR_CLI_VERSION_CACHE_FILE);
-    let now = now_unix_secs();
-    write_cached_version(&cache_path, &registry_url, &version, now);
-    let cached = resolve_version(&client, &registry_url, &version_req, &dl_dir)
+    let err = resolve_jsr_cli_in(&client, &dl_dir, &format!("http://{addr}"))
       .await
+      .err()
       .unwrap();
-    assert_eq!(cached, version);
-
-    // Expired, other registry, out-of-range, and corrupt cache entries are
-    // ignored.
-    write_cached_version(&cache_path, &registry_url, &version, 1_000);
-    assert_eq!(
-      read_cached_version(
-        &cache_path,
-        &registry_url,
-        &version_req,
-        1_000 + JSR_CLI_VERSION_CACHE_TTL_SECS + 1
-      ),
-      None
-    );
-    assert_eq!(
-      read_cached_version(&cache_path, &registry_url, &version_req, 1_000),
-      Some(version.clone())
-    );
-    let other_registry = Url::parse("http://127.0.0.1:1/").unwrap();
-    assert_eq!(
-      read_cached_version(&cache_path, &other_registry, &version_req, 1_000),
-      None
-    );
-    let out_of_range = Version::parse_from_npm("1.2.0").unwrap();
-    write_cached_version(&cache_path, &registry_url, &out_of_range, 1_000);
-    assert_eq!(
-      read_cached_version(&cache_path, &registry_url, &version_req, 1_000),
-      None
-    );
-    std::fs::write(&cache_path, "not json").unwrap();
-    assert_eq!(
-      read_cached_version(&cache_path, &registry_url, &version_req, 1_000),
-      None
+    let message = format!("{err:#}");
+    assert!(
+      message
+        .contains(&format!("Failed downloading the jsr CLI {JSR_CLI_VERSION}")),
+      "{message}"
     );
   }
 
   #[tokio::test]
-  async fn resolve_jsr_cli_downloads_extracts_and_reuses_cached_binary() {
+  async fn download_jsr_cli_verifies_pinned_sum_and_extracts() {
     let exe_name = exe_name();
     let archive_name = format!("jsr-{}.zip", env!("TARGET"));
     let binary = b"fake jsr binary";
     let archive = build_fake_zip(exe_name, binary);
-    let checksum = format!("{}  {archive_name}\n", sha256_hex(&archive));
+    let sums = format!("{}  {archive_name}\n", sha256_hex(&archive));
+    let route = format!("/download/v{JSR_CLI_VERSION}/{archive_name}");
     let mut routes = HashMap::new();
-    routes.insert(
-      "/jsr".to_string(),
-      TestHttpResponse::json(packument_json(&["0.15.0", "0.16.0", "0.16.1"])),
-    );
-    routes.insert(
-      format!("/download/v0.16.1/{archive_name}"),
-      TestHttpResponse::bytes(archive),
-    );
-    routes.insert(
-      format!("/download/v0.16.1/{archive_name}.sha256sum"),
-      TestHttpResponse::text(checksum),
-    );
+    routes.insert(route.clone(), TestHttpResponse::bytes(archive));
     let server = TestHttpServer::start(routes).await;
     let client = test_http_client();
-    let version_req = VersionReq::parse_from_npm(JSR_CLI_VERSION_REQ).unwrap();
     let temp_dir = tempfile::TempDir::new().unwrap();
-    let dl_dir = temp_dir.path().join("jsr-cli");
-    let releases_url = server.base_url.as_str().trim_end_matches('/');
+    let bin_path = temp_dir
+      .path()
+      .join("jsr-cli")
+      .join(JSR_CLI_VERSION)
+      .join(exe_name);
 
-    let bin_path = resolve_jsr_cli_in(
+    download_jsr_cli_with_sums(
       &client,
-      &server.base_url,
-      &version_req,
-      &dl_dir,
-      releases_url,
+      &bin_path,
+      server.base_url.as_str(),
+      JSR_CLI_VERSION,
+      &sums,
     )
     .await
     .unwrap();
-    assert_eq!(bin_path, dl_dir.join("0.16.1").join(exe_name));
+
     assert_eq!(std::fs::read(&bin_path).unwrap(), binary);
     #[cfg(unix)]
     {
@@ -967,80 +735,73 @@ mod test {
       let mode = std::fs::metadata(&bin_path).unwrap().permissions().mode();
       assert_ne!(mode & 0o111, 0, "jsr binary should be executable");
     }
-    let requests = server.requests();
-    assert_eq!(
-      requests
-        .iter()
-        .map(|request| request.path.clone())
-        .collect::<Vec<_>>(),
-      [
-        "/jsr".to_string(),
-        format!("/download/v0.16.1/{archive_name}.sha256sum"),
-        format!("/download/v0.16.1/{archive_name}"),
-      ]
-    );
-    assert!(dl_dir.join(JSR_CLI_VERSION_CACHE_FILE).exists());
-
-    // The second call reuses the version cache and the extracted binary.
-    let second = resolve_jsr_cli_in(
-      &client,
-      &server.base_url,
-      &version_req,
-      &dl_dir,
-      releases_url,
-    )
-    .await
-    .unwrap();
-    assert_eq!(second, bin_path);
-    assert_eq!(server.requests().len(), requests.len());
+    assert_eq!(server.requests(), [route]);
   }
 
   #[tokio::test]
-  async fn resolve_jsr_cli_reports_checksum_mismatch() {
+  async fn download_jsr_cli_reports_checksum_mismatch() {
     let exe_name = exe_name();
     let archive_name = format!("jsr-{}.zip", env!("TARGET"));
     let archive = build_fake_zip(exe_name, b"fake jsr binary");
     let expected_hash = "0".repeat(64);
+    let sums = format!("{expected_hash}  {archive_name}\n");
+    let route = format!("/download/v{JSR_CLI_VERSION}/{archive_name}");
     let mut routes = HashMap::new();
-    routes.insert(
-      "/jsr".to_string(),
-      TestHttpResponse::json(packument_json(&["0.16.1"])),
-    );
-    routes.insert(
-      format!("/download/v0.16.1/{archive_name}"),
-      TestHttpResponse::bytes(archive),
-    );
-    routes.insert(
-      format!("/download/v0.16.1/{archive_name}.sha256sum"),
-      TestHttpResponse::text(format!("{expected_hash}  {archive_name}\n")),
-    );
+    routes.insert(route.clone(), TestHttpResponse::bytes(archive));
     let server = TestHttpServer::start(routes).await;
     let client = test_http_client();
-    let version_req = VersionReq::parse_from_npm(JSR_CLI_VERSION_REQ).unwrap();
     let temp_dir = tempfile::TempDir::new().unwrap();
-    let dl_dir = temp_dir.path().join("jsr-cli");
+    let bin_path = temp_dir
+      .path()
+      .join("jsr-cli")
+      .join(JSR_CLI_VERSION)
+      .join(exe_name);
 
-    let err = resolve_jsr_cli_in(
+    let err = download_jsr_cli_with_sums(
       &client,
-      &server.base_url,
-      &version_req,
-      &dl_dir,
-      server.base_url.as_str().trim_end_matches('/'),
+      &bin_path,
+      server.base_url.as_str(),
+      JSR_CLI_VERSION,
+      &sums,
     )
     .await
-    .err()
-    .unwrap();
+    .unwrap_err();
     let message = format!("{err:#}");
-    assert!(
-      message.contains("Failed downloading the jsr CLI 0.16.1"),
-      "{message}"
-    );
     assert!(message.contains("Checksum mismatch"), "{message}");
     assert!(message.contains(&expected_hash), "{message}");
+    assert!(message.contains(&route), "{message}");
+    assert!(!bin_path.exists());
+    assert_eq!(server.requests(), [route]);
+  }
+
+  #[tokio::test]
+  async fn download_jsr_cli_requires_a_pinned_sum_before_network() {
+    let archive_name = format!("jsr-{}.zip", env!("TARGET"));
+    let server = TestHttpServer::start(HashMap::new()).await;
+    let client = test_http_client();
+    let temp_dir = tempfile::TempDir::new().unwrap();
+    let bin_path = temp_dir
+      .path()
+      .join("jsr-cli")
+      .join(JSR_CLI_VERSION)
+      .join(exe_name());
+
+    let err = download_jsr_cli_with_sums(
+      &client,
+      &bin_path,
+      server.base_url.as_str(),
+      JSR_CLI_VERSION,
+      "# version: v0.16.1\n",
+    )
+    .await
+    .unwrap_err();
+    let message = format!("{err:#}");
     assert!(
-      message.contains(&format!("/download/v0.16.1/{archive_name}")),
+      message.contains(&format!("no pinned SHA-256 for {archive_name}")),
       "{message}"
     );
-    assert!(!dl_dir.join("0.16.1").join(exe_name).exists());
+    assert!(message.contains("cli/jsr_cli_sums.lock"), "{message}");
+    assert!(server.requests().is_empty());
+    assert!(!bin_path.exists());
   }
 }

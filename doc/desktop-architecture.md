@@ -47,6 +47,10 @@ Version safety is two-layered:
   `LaufeyBackendResolver` resolves in order: `LAUFEY_DEV_DIR` checkout → cached
   download → fresh download.
 
+The source ownership, pinning, checksum, signing, and update-cadence rules for
+those backend binaries are in
+[`desktop-backend-policy.md`](./desktop-backend-policy.md).
+
 The dylib finds _itself_ on disk via `dladdr` on one of its own functions
 (`get_dylib_path`, `lib.rs:1091`) — needed for the auto-update sentinel and for
 locating the embedded payload.
