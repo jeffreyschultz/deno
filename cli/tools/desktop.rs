@@ -1942,6 +1942,7 @@ impl LaufeyBackendResolver {
     }
 
     let archive = laufey_archive_name(backend, target);
+    let url = Url::parse(&laufey_release_url(&archive))?;
     let client = self.http_client_provider.get_or_create()?;
 
     // Use the in-tree pinned digests rather than fetching SHA256SUMS from the
@@ -1952,7 +1953,7 @@ impl LaufeyBackendResolver {
     // matches LAUFEY_VERSION is asserted at build time (see cli/build.rs).
     let expected = parse_sha256sum(LAUFEY_PINNED_SUMS, &archive).ok_or_else(|| {
       deno_core::anyhow::anyhow!(
-        "no pinned SHA-256 for {archive} in cli/laufey_sums.lock \
+        "no pinned SHA-256 for {archive} (would download from {url}) in cli/laufey_sums.lock \
          (regenerate when bumping LAUFEY_VERSION to v{LAUFEY_VERSION}; \
          laufey v{LAUFEY_VERSION} release may not include backend '{backend}' for target '{target}')"
       )
@@ -1966,7 +1967,6 @@ impl LaufeyBackendResolver {
       LAUFEY_VERSION,
     );
 
-    let url = Url::parse(&laufey_release_url(&archive))?;
     let progress_bar = ProgressBar::new(ProgressBarStyle::DownloadBars);
     let progress = progress_bar.update(&archive);
     // Send a real User-Agent — some CDNs (incl. parts of GitHub
@@ -5938,6 +5938,28 @@ mod tests {
     });
     let expected = format!("v{LAUFEY_VERSION}");
     assert_eq!(directive, Some(expected.as_str()));
+  }
+
+  #[tokio::test]
+  async fn missing_pinned_sum_error_names_release_url() {
+    let temp_dir = tempfile::TempDir::new().unwrap();
+    let resolver = LaufeyBackendResolver {
+      http_client_provider: Arc::new(HttpClientProvider::new(None, None)),
+      cache_root: temp_dir.path().to_path_buf(),
+    };
+    let target = "not-a-release-target";
+    let archive = laufey_archive_name("cef", target);
+    let url = laufey_release_url(&archive);
+
+    let err = resolver.ensure_downloaded("cef", target).await.unwrap_err();
+    let message = format!("{err:#}");
+    assert!(
+      message.contains(&format!("no pinned SHA-256 for {archive}")),
+      "{message}"
+    );
+    assert!(message.contains(&url), "{message}");
+    assert!(message.contains("cli/laufey_sums.lock"), "{message}");
+    assert!(!resolver.backend_cache_dir("cef", target).exists());
   }
 
   #[test]

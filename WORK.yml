@@ -371,7 +371,7 @@ families:
       - T-0059
     current_focus: 'Harden the new jsr CLI delegation and close gaps in optional dependency install and tests.'
     risks:
-      - 'The jsr CLI is downloaded at runtime and its checksum comes from the same release host.'
+      - 'The pinned jsr CLI must be bumped before Deno can use new jsr fixes, and the committed digest lock is the only trust anchor.'
       - 'Resolver, lockfile, BYONM, and pm inspection paths still ignore optionalDependencies (T-0059).'
     updated: '2026-12-28'
   - id: FAM-006
@@ -611,7 +611,7 @@ plans:
   - id: PLAN-003
     title: 'JSR CLI delegation hardening'
     objective: 'Make publish and pack through the external jsr CLI complete, tested, and supply-chain safe.'
-    status: active
+    status: completed
     goal_ids:
       - G-003
     family_ids:
@@ -619,13 +619,13 @@ plans:
     milestones:
       - id: M-1
         title: 'Options and coverage'
-        status: in_progress
+        status: done
         task_ids:
           - T-0021
           - T-0022
       - id: M-2
         title: 'Supply-chain hardening'
-        status: pending
+        status: done
         task_ids:
           - T-0023
     task_ids:
@@ -2219,11 +2219,11 @@ tasks:
       - id: AC-1
         criterion: 'DENO_DIR, --reload, --cached-only, and --import-map are forwarded where the jsr CLI accepts them.'
         status: met
-        evidence: 'jsr_cli_envs forwards DENO_DIR plus the CA settings. --reload, --cached-only, and --import-map are not accepted by the jsr CLI >=0.16 <1.0 range, so they stay on the Deno side and the reason is documented next to JSR_CLI_VERSION_REQ.'
+        evidence: 'jsr_cli_envs forwards DENO_DIR plus the CA settings. --reload, --cached-only, and --import-map are not accepted by the pinned jsr CLI 0.16.1, so they stay on the Deno side; the comment at the top of cli/tools/jsr_cli.rs documents this.'
       - id: AC-2
         criterion: 'Version resolution does not fetch the full packument on every run.'
         status: met
-        evidence: 'resolve_newest_version requests the abbreviated packument (application/vnd.npm.install-v1+json), resolve_version caches the resolved version per registry for 24 hours, and offline runs fall back to the newest downloaded version.'
+        evidence: 'Completed by T-0023: the jsr CLI version is pinned in JSR_CLI_VERSION, which removes the npm packument fetch and version cache. Offline runs reuse $DENO_DIR/dl/jsr-cli/<version>/jsr or JSR_BIN_PATH.'
       - id: AC-3
         criterion: 'Spec tests for publish and pack still pass.'
         status: met
@@ -2367,7 +2367,12 @@ tasks:
         command: 'cargo test -p deno --lib --no-run --config profile.test.package.deno.debug-assertions=false --config profile.test.package.deno.overflow-checks=false && target/debug/deps/deno-c287d4424947e03a jsr_cli --test-threads=1'
         expected: 'All matching tests pass'
         status: passed
-        result: 'The lib test harness built with exit code 0 after the package-scoped profile flags reduced VM memory use; the jsr_cli filter ran 12 tests: 12 passed, 0 failed.'
+        result: 'The lib test harness built with exit code 0 after the package-scoped profile flags reduced VM memory use; the jsr_cli filter ran 12 tests: 12 passed, 0 failed (run again after the final rebuild and after the doc-comment lint fix).'
+      - check: 'Lint the changed crate'
+        command: 'cargo clippy -p deno --lib -j 2'
+        expected: 'Clippy succeeds with warnings denied'
+        status: passed
+        result: 'Passed with exit code 0 in 53.39s after fixing one clippy::empty_line_after_doc_comments error in cli/tools/jsr_cli.rs.'
     risks:
       - 'Pinning the version can delay access to jsr fixes; the upgrade path should stay simple.'
     history:
@@ -3213,7 +3218,7 @@ tasks:
       - id: AC-2
         criterion: 'The ABI assert and downloadable release source follow the policy.'
         status: met
-        evidence: 'cli/rt_desktop/lib.rs keeps the compile-time assert laufey::LAUFEY_API_VERSION == 34 and points its message at doc/desktop-backend-policy.md; cli/tools/desktop.rs documents the fixed host and path in laufey_release_url and adds the pinned_sums_lock_matches_compiled_laufey_version test.'
+        evidence: 'cli/rt_desktop/lib.rs keeps the compile-time assert laufey::LAUFEY_API_VERSION == 34 and points its message at doc/desktop-backend-policy.md; cli/tools/desktop.rs documents the fixed host and path in laufey_release_url, adds the pinned_sums_lock_matches_compiled_laufey_version test, and includes the release URL in the missing-digest error (missing_pinned_sum_error_names_release_url test).'
       - id: AC-3
         criterion: 'The policy is linked from doc/desktop-architecture.md and this task.'
         status: met
@@ -3229,11 +3234,16 @@ tasks:
         expected: 'Compile succeeds'
         status: passed
         result: 'cargo check -p deno finished with exit code 0 in 5m 42s with -j 1 and debug info off.'
-      - check: 'Run desktop policy unit test'
-        command: 'target/debug/deps/deno-c287d4424947e03a pinned_sums_lock_matches_compiled_laufey_version'
-        expected: 'Test passes'
+      - check: 'Run desktop policy unit tests'
+        command: 'target/debug/deps/deno-c287d4424947e03a tools::desktop::tests:: --test-threads=1'
+        expected: 'All desktop unit tests pass'
         status: passed
-        result: 'Test harness built from cargo test -p deno --lib --no-run with package-scoped flags to fit VM memory; the filter ran 1 test: 1 passed, 0 failed.'
+        result: 'Test harness built from cargo test -p deno --lib --no-run with package-scoped flags to fit VM memory; 113 desktop tests passed, 0 failed, including pinned_sums_lock_matches_compiled_laufey_version and missing_pinned_sum_error_names_release_url.'
+      - check: 'Lint the changed crate'
+        command: 'cargo clippy -p deno --lib -j 2'
+        expected: 'Clippy succeeds with warnings denied'
+        status: passed
+        result: 'Passed with exit code 0 in 53.39s after fixing one clippy::empty_line_after_doc_comments error in cli/tools/jsr_cli.rs.'
       - check: 'Validate the work record'
         command: 'deno run -A tools/work.ts validate'
         expected: 'WORK.yml is valid with 0 errors'
@@ -3256,7 +3266,7 @@ tasks:
         note: 'Wrote doc/desktop-backend-policy.md, linked it from the docs, and added the lock-version test.'
       - date: '2026-12-28'
         event: completed
-        note: 'Recorded the policy, linked it from the architecture doc and docs index, and verified the ABI assert and pinned lock test.'
+        note: 'Recorded the policy, linked it from the architecture doc and docs index, and verified the ABI assert, the pinned lock test, and the missing-digest error URL. REQ-006 is not applicable: this is a docs, comment, and unit-test change with no CLI-visible behavior change.'
 
   - id: T-0039
     title: 'Make --engine quickjs fail clearly on dev builds or pass through'
@@ -6411,3 +6421,15 @@ work_log:
       - T-0038
       - T-0023
       - ARC-027
+  - id: LOG-025
+    date: '2026-12-28'
+    actor: 'coding-agent'
+    action: 'review'
+    summary: >-
+      Applied the audit follow-up: include the release URL in the desktop
+      missing-digest error with a unit test, record clippy and REQ-006 notes,
+      refresh the FAM-005, T-0021, and PLAN-003 records, and correct the
+      tools/README.md note for tools/install_jsr_cli.ts.
+    refs:
+      - T-0038
+      - T-0023

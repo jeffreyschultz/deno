@@ -101,5 +101,5 @@ the runtime fit together, and `RS-010` in `WORK.yml` for the decision record.
 - Download time: digest lookup and SHA-256 verification before extraction, with
   the URL in every mismatch or missing-digest error.
 - Tests: the `cli/tools/desktop.rs` unit tests cover archive names, the release
-  URL prefix, the sum parser, and that the lock file pins the compiled
-  `LAUFEY_VERSION`.
+  URL prefix, the sum parser, that the lock file pins the compiled
+  `LAUFEY_VERSION`, and that a missing digest error names the release URL.

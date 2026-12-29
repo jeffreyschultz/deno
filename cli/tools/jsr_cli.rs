@@ -45,9 +45,9 @@ const JSR_CLI_RELEASES_URL: &str = "https://github.com/jsr-io/cli/releases";
 /// `JSR_CLI_VERSION`, in GNU `sha256sum` format. The unit tests check the
 /// version directive and that every release target has a digest.
 const JSR_CLI_SUMS: &str = include_str!("../jsr_cli_sums.lock");
-/// The pinned jsr CLI does not define `--reload`, `--cached-only`, or
-/// `--import-map`, so those flags stay on Deno's side. `DENO_DIR` is forwarded
-/// through the environment instead.
+// The pinned jsr CLI does not define `--reload`, `--cached-only`, or
+// `--import-map`, so those flags stay on Deno's side. `DENO_DIR` is forwarded
+// through the environment instead.
 
 pub async fn publish(
   flags: Arc<Flags>,

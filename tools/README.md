@@ -133,8 +133,9 @@ are not properly licensed.
   path.
 - `tools/jsdoc_checker.js`: check JSDoc comments in the codebase.
 - `tools/verify_pr_title.js`: check pull request titles.
-- `tools/install_jsr_cli.ts`: install the pinned jsr CLI for local publish and
-  pack.
+- `tools/install_jsr_cli.ts`: install the prebuilt jsr CLI binary used by the
+  publish and pack tests into `third_party/prebuilt`. The runtime version pin
+  and digests are in `cli/tools/jsr_cli.rs` and `cli/jsr_cli_sums.lock`.
 - `tools/install_prebuilt.js`: download prebuilt binaries for local builds.
 - `tools/ecosystem_compat_tests.ts` and `tools/ecosystem_compat_slack.ts`:
   ecosystem compatibility runner and reporting.
