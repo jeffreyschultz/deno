@@ -321,7 +321,9 @@ try {
 
 // https://github.com/denoland/deno/issues/24902
 Deno.test("[node/module register] is a function", () => {
-  assertEquals(register("foo"), undefined);
+  assertEquals(typeof register, "function");
+  // @ts-ignore Not in our bundled @types/node yet.
+  assertEquals(Module.register, register);
 });
 
 Deno.test("[node/module stripTypeScriptTypes] strips TypeScript types", () => {
@@ -354,18 +356,12 @@ Deno.test("[node/module stripTypeScriptTypes] rejects unsupported strip-only syn
   );
 });
 
-// Regression test for https://github.com/denoland/deno/issues/34868.
-// We don't implement the out-of-thread `module.register()` loader (it's a
-// no-op stub), so `Module.register` must NOT be exposed as a static. Tools
-// like Playwright and tsx feature-probe `import M from "node:module";
-// M.register`; when it's present they set up an ESM loader and wait on a
-// `MessagePort` handshake that our stub never answers, hanging silently.
-// With it absent they fall back to a path that works: Playwright skips the
-// loader and tsx uses `Module.registerHooks` (which we do implement) now
-// that the emulated Node version (>= 24.11.1) clears tsx's feature gate.
-Deno.test("[node/module] Module.register is not exposed, registerHooks is", () => {
+// `module.register()` runs in-process in this runtime: hooks modules are
+// loaded synchronously, resolve hooks must complete synchronously, and load
+// hooks may return promises. See tests/unit_node/module_register_test.ts.
+Deno.test("[node/module] Module.register and registerHooks are exposed", () => {
   // @ts-ignore Not in our bundled @types/node yet.
-  assertEquals(Module.register, undefined);
+  assertEquals(Module.register, register);
   // @ts-ignore Not in our bundled @types/node yet.
   assertEquals(typeof Module.registerHooks, "function");
 });

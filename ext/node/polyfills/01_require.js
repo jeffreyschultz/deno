@@ -533,6 +533,8 @@ let patched = false;
 
 // module.registerHooks() infrastructure
 const hookEntries = [];
+// module.register() infrastructure
+const asyncHookEntries = [];
 const cjsHookResolvedFilenames = new SafeSet();
 let insideResolveHook = false;
 let insideLoadHook = false;
@@ -709,13 +711,31 @@ function loadHookSourceToString(source) {
   );
 }
 
-// ESM resolve hook chain: runs hooks in LIFO order.
+function isThenable(value) {
+  return value !== null &&
+    (typeof value === "object" || typeof value === "function") &&
+    typeof value.then === "function";
+}
+
+// ESM resolve hook chain: runs module.register() hooks first and then
+// module.registerHooks() hooks in LIFO order.
 // Returns { url } if hooks resolved, or null for fallthrough to default.
 function executeEsmResolveHookChain(specifier, context) {
   const resolveHooks = [];
+  for (let i = asyncHookEntries.length - 1; i >= 0; i--) {
+    if (asyncHookEntries[i].resolve !== null) {
+      ArrayPrototypePush(resolveHooks, {
+        hook: asyncHookEntries[i].resolve,
+        isAsync: true,
+      });
+    }
+  }
   for (let i = hookEntries.length - 1; i >= 0; i--) {
     if (hookEntries[i].resolve !== null) {
-      ArrayPrototypePush(resolveHooks, hookEntries[i].resolve);
+      ArrayPrototypePush(resolveHooks, {
+        hook: hookEntries[i].resolve,
+        isAsync: false,
+      });
     }
   }
   if (resolveHooks.length === 0) return null;
@@ -752,13 +772,18 @@ function executeEsmResolveHookChain(specifier, context) {
         insideResolveHook = false;
       }
     }
-    const hook = resolveHooks[index++];
+    const entry = resolveHooks[index++];
     let nextCalled = false;
     const wrappedNext = (s, c) => {
       nextCalled = true;
       return nextResolve(s, c);
     };
-    const result = hook(spec, currentContext, wrappedNext);
+    const result = entry.hook(spec, currentContext, wrappedNext);
+    if (entry.isAsync && isThenable(result)) {
+      throw new Error(
+        "module.register() resolve hooks must complete synchronously; async resolve hooks are not supported in this runtime",
+      );
+    }
     if (!nextCalled && !result?.shortCircuit) {
       throw new TypeError(
         "resolve hook must return { shortCircuit: true } or call nextResolve",
@@ -871,6 +896,115 @@ function executeEsmLoadHookChain(fileUrl, context) {
   return { result, effectiveUrl };
 }
 
+function defaultEsmLoadResult(loadUrl, context) {
+  if (StringPrototypeStartsWith(loadUrl, "node:")) {
+    return { source: null, format: "builtin", shortCircuit: true };
+  }
+  if (StringPrototypeStartsWith(loadUrl, "file://")) {
+    if (context?.importAttributes?.type === "bytes") {
+      return { source: null, shortCircuit: true };
+    }
+    try {
+      const source = op_require_read_file(url.fileURLToPath(loadUrl));
+      return {
+        source,
+        format: context?.format,
+        shortCircuit: true,
+      };
+    } catch {
+      return { source: null, shortCircuit: true };
+    }
+  }
+  return { source: null, shortCircuit: true };
+}
+
+// Async ESM load chain used when module.register() contributes load hooks.
+// module.register() hooks run first (LIFO, and may return or await a promise),
+// then module.registerHooks() hooks (LIFO, synchronous), then the default load.
+// Returns `{ result, effectiveUrl }` like `executeEsmLoadHookChain`.
+async function executeEsmLoadHookChainAsync(fileUrl, context) {
+  const hooks = [];
+  for (let i = asyncHookEntries.length - 1; i >= 0; i--) {
+    if (asyncHookEntries[i].load !== null) {
+      ArrayPrototypePush(hooks, {
+        hook: asyncHookEntries[i].load,
+        isAsync: true,
+      });
+    }
+  }
+  for (let i = hookEntries.length - 1; i >= 0; i--) {
+    if (hookEntries[i].load !== null) {
+      ArrayPrototypePush(hooks, {
+        hook: hookEntries[i].load,
+        isAsync: false,
+      });
+    }
+  }
+  if (hooks.length === 0) return null;
+
+  let currentContext = context;
+  let effectiveUrl = fileUrl;
+
+  function validateResult(result, nextCalled) {
+    if (!nextCalled && !result?.shortCircuit) {
+      throw new TypeError(
+        "load hook must return { shortCircuit: true } or call nextLoad",
+      );
+    }
+    if (
+      result?.shortCircuit &&
+      !isValidLoadHookSource(result?.source, result?.format)
+    ) {
+      throw new TypeError(
+        'Expected a string, an ArrayBuffer, or a TypedArray to be returned for the "source" from the "load" hook',
+      );
+    }
+    return result;
+  }
+
+  function nextLoadSync(index, loadUrl, ctx) {
+    effectiveUrl = loadUrl;
+    if (ctx !== undefined && ctx !== null) {
+      currentContext = { ...currentContext, ...ctx };
+    }
+    if (index >= hooks.length) {
+      return defaultEsmLoadResult(loadUrl, currentContext);
+    }
+    const hook = hooks[index].hook;
+    let nextCalled = false;
+    const wrappedNext = (u, c) => {
+      nextCalled = true;
+      return nextLoadSync(index + 1, u, c);
+    };
+    const result = hook(loadUrl, currentContext, wrappedNext);
+    return validateResult(result, nextCalled);
+  }
+
+  async function nextLoadAsync(index, loadUrl, ctx) {
+    effectiveUrl = loadUrl;
+    if (ctx !== undefined && ctx !== null) {
+      currentContext = { ...currentContext, ...ctx };
+    }
+    if (index >= hooks.length) {
+      return defaultEsmLoadResult(loadUrl, currentContext);
+    }
+    const entry = hooks[index];
+    if (!entry.isAsync) {
+      return nextLoadSync(index, loadUrl, undefined);
+    }
+    let nextCalled = false;
+    const wrappedNext = (u, c) => {
+      nextCalled = true;
+      return nextLoadAsync(index + 1, u, c);
+    };
+    const result = await entry.hook(loadUrl, currentContext, wrappedNext);
+    return validateResult(result, nextCalled);
+  }
+
+  const result = await nextLoadAsync(0, fileUrl, context);
+  return { result, effectiveUrl };
+}
+
 function _startEsmLoadLoop() {
   if (esmLoadLoopRunning) return;
   esmLoadLoopRunning = true;
@@ -893,7 +1027,16 @@ function _startEsmLoadLoop() {
         importAttributes,
       };
       try {
-        const chainResult = executeEsmLoadHookChain(fileUrl, context);
+        let hasAsyncLoadHooks = false;
+        for (let i = 0; i < asyncHookEntries.length; i++) {
+          if (asyncHookEntries[i].load !== null) {
+            hasAsyncLoadHooks = true;
+            break;
+          }
+        }
+        const chainResult = hasAsyncLoadHooks
+          ? await executeEsmLoadHookChainAsync(fileUrl, context)
+          : executeEsmLoadHookChain(fileUrl, context);
         const result = chainResult?.result ?? null;
         const effectiveUrl = chainResult?.effectiveUrl ?? null;
         if (result?.format === "builtin") {
@@ -922,6 +1065,10 @@ function _activateEsmHooks() {
   for (let i = 0; i < hookEntries.length; i++) {
     if (hookEntries[i].resolve !== null) hasResolve = true;
     if (hookEntries[i].load !== null) hasLoad = true;
+  }
+  for (let i = 0; i < asyncHookEntries.length; i++) {
+    if (asyncHookEntries[i].resolve !== null) hasResolve = true;
+    if (asyncHookEntries[i].load !== null) hasLoad = true;
   }
   op_module_hooks_register(hasResolve ? esmResolveHookCallback : null, hasLoad);
   if (hasLoad) _startEsmLoadLoop();
@@ -3326,15 +3473,88 @@ export function stripTypeScriptTypes(code, options = undefined) {
 Module.stripTypeScriptTypes = stripTypeScriptTypes;
 
 /**
- * @param {string | URL} _specifier
- * @param {string | URL} _parentUrl
- * @param {{ parentURL: string | URL, data: any, transferList: any[] }} [_options]
+ * Register asynchronous ESM loader hooks.
+ *
+ * The hooks module is resolved from `parentURL` and loaded synchronously in
+ * this runtime, then its `initialize(data)` export runs. Resolve hooks must
+ * return synchronously; load hooks may return or await a promise.
+ * @param {string | URL} specifier
+ * @param {string | URL} [parentURL]
+ * @param {{ data?: any, transferList?: any[] }} [options]
+ * @returns {undefined}
  */
-export function register(_specifier, _parentUrl, _options) {
-  // TODO(@marvinhagemeister): Stub implementation for programs registering
-  // TypeScript loaders. We don't support registering loaders for file
-  // types that Deno itself doesn't support at the moment.
+export function register(specifier, parentURL, options) {
+  if (
+    parentURL !== null && typeof parentURL === "object" &&
+    !(parentURL instanceof URL) && options === undefined
+  ) {
+    options = parentURL;
+    parentURL = undefined;
+  }
+  if (typeof specifier !== "string" && !(specifier instanceof URL)) {
+    throw new internalErrors.ERR_INVALID_ARG_TYPE(
+      "specifier",
+      "string or URL",
+      specifier,
+    );
+  }
+  if (
+    parentURL !== undefined && parentURL !== null &&
+    typeof parentURL !== "string" && !(parentURL instanceof URL)
+  ) {
+    throw new internalErrors.ERR_INVALID_ARG_TYPE(
+      "parentURL",
+      "string or URL",
+      parentURL,
+    );
+  }
+  if (
+    options !== undefined && options !== null && typeof options !== "object"
+  ) {
+    throw new internalErrors.ERR_INVALID_ARG_TYPE(
+      "options",
+      "object",
+      options,
+    );
+  }
+  const specifierUrl = specifier instanceof URL ? specifier.href : specifier;
+  const parent = parentURL instanceof URL
+    ? parentURL.href
+    : typeof parentURL === "string"
+    ? parentURL
+    : url.pathToFileURL(process.cwd() + "/").href;
 
+  let hooksUrl;
+  try {
+    hooksUrl = op_module_default_resolve(specifierUrl, parent);
+  } catch {
+    hooksUrl = new URL(specifierUrl, parent).href;
+  }
+
+  const hooksNamespace = op_import_sync(hooksUrl);
+  const getExport = (name) => {
+    if (typeof hooksNamespace?.[name] === "function") {
+      return hooksNamespace[name];
+    }
+    const defaultExport = hooksNamespace?.default;
+    if (defaultExport && typeof defaultExport[name] === "function") {
+      return defaultExport[name];
+    }
+    return null;
+  };
+  const initialize = getExport("initialize");
+  const resolve = getExport("resolve");
+  const load = getExport("load");
+  if (initialize !== null) {
+    const result = initialize(options?.data);
+    if (isThenable(result)) {
+      throw new Error(
+        "module.register() initialize() must complete synchronously; async initialize hooks are not supported in this runtime",
+      );
+    }
+  }
+  ArrayPrototypePush(asyncHookEntries, { resolve, load });
+  _activateEsmHooks();
   return undefined;
 }
 
@@ -3372,6 +3592,7 @@ export function registerHooks(hooks) {
   };
 }
 
+Module.register = register;
 Module.registerHooks = registerHooks;
 
 let initialized = false;
