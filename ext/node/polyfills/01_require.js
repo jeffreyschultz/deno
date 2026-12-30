@@ -3473,11 +3473,15 @@ export function stripTypeScriptTypes(code, options = undefined) {
 Module.stripTypeScriptTypes = stripTypeScriptTypes;
 
 /**
- * Register asynchronous ESM loader hooks.
+ * Register in-process ESM loader hooks via the named `register` export.
  *
  * The hooks module is resolved from `parentURL` and loaded synchronously in
  * this runtime, then its `initialize(data)` export runs. Resolve hooks must
  * return synchronously; load hooks may return or await a promise.
+ *
+ * `Module.register` is intentionally not assigned as a static: tools such as
+ * Playwright probe `require("node:module").register` and then wait on an
+ * out-of-thread loader handshake that these in-process hooks do not satisfy.
  * @param {string | URL} specifier
  * @param {string | URL} [parentURL]
  * @param {{ data?: any, transferList?: any[] }} [options]
@@ -3592,7 +3596,10 @@ export function registerHooks(hooks) {
   };
 }
 
-Module.register = register;
+// `Module.register` is intentionally not assigned. Tools like Playwright
+// feature-probe it and wait on an out-of-thread loader handshake that the
+// in-process hooks behind the named `register` export do not satisfy.
+// `Module.registerHooks` stays exposed; tsx uses it on supported Node versions.
 Module.registerHooks = registerHooks;
 
 let initialized = false;

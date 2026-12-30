@@ -322,8 +322,6 @@ try {
 // https://github.com/denoland/deno/issues/24902
 Deno.test("[node/module register] is a function", () => {
   assertEquals(typeof register, "function");
-  // @ts-ignore Not in our bundled @types/node yet.
-  assertEquals(Module.register, register);
 });
 
 Deno.test("[node/module stripTypeScriptTypes] strips TypeScript types", () => {
@@ -356,12 +354,22 @@ Deno.test("[node/module stripTypeScriptTypes] rejects unsupported strip-only syn
   );
 });
 
-// `module.register()` runs in-process in this runtime: hooks modules are
-// loaded synchronously, resolve hooks must complete synchronously, and load
-// hooks may return promises. See tests/unit_node/module_register_test.ts.
-Deno.test("[node/module] Module.register and registerHooks are exposed", () => {
+// Regression test for https://github.com/denoland/deno/issues/34868.
+// The named `register` export runs hooks in-process (sync-completing resolve
+// hooks, async load hooks, sync initialize), but `Module.register` must stay
+// hidden as a static. Playwright and tsx feature-probe it; when present they
+// install an out-of-thread ESM loader and wait on a MessagePort handshake
+// that this implementation cannot complete (Playwright also uses async
+// resolve hooks), so the process hangs or exits silently. With it absent,
+// Playwright skips the loader and tsx uses `Module.registerHooks`, which is
+// exposed and cleared by the emulated Node version (>= 24.11.1 / 26.0.0).
+Deno.test("[node/module] Module.register is not exposed, registerHooks is", () => {
   // @ts-ignore Not in our bundled @types/node yet.
-  assertEquals(Module.register, register);
+  assertEquals(Module.register, undefined);
+  assertEquals(
+    createRequire(import.meta.url)("node:module").register,
+    undefined,
+  );
   // @ts-ignore Not in our bundled @types/node yet.
   assertEquals(typeof Module.registerHooks, "function");
 });
