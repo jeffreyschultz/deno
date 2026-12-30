@@ -1,6 +1,7 @@
 // Copyright 2018-2026 the Deno authors. MIT license.
 
 use std::rc::Rc;
+use std::rc::Weak;
 
 use deno_core::error::CoreError;
 use futures::FutureExt;
@@ -17,7 +18,10 @@ use crate::modules::ModuleId;
 use crate::runtime::JsRealm;
 
 struct ModEvaluate {
-  module_map: Rc<ModuleMap>,
+  /// Weak so a module evaluation promise that never settles (e.g. a stalled
+  /// top-level await) does not keep the `ModuleMap` alive through the
+  /// reaction functions' external data after the realm is destroyed.
+  module_map: Weak<ModuleMap>,
   sender: Option<oneshot::Sender<Result<(), Box<JsError>>>>,
   module: Option<v8::Global<v8::Module>>,
   notify: Vec<v8::Global<v8::Function>>,
@@ -125,7 +129,7 @@ impl ModuleMap {
       let evaluation = v8::External::new(
         tc_scope,
         Box::into_raw(Box::new(ModEvaluate {
-          module_map: self.clone(),
+          module_map: Rc::downgrade(self),
           sender: Some(sender),
           notify,
           module,
@@ -142,8 +146,11 @@ impl ModuleMap {
          args: v8::FunctionCallbackArguments<'_>,
          _rv: v8::ReturnValue| {
           let mut sender = get_sender(args.data());
-          sender.module_map.pending_mod_evaluation.set(false);
-          sender.module_map.module_waker.wake();
+          let Some(module_map) = sender.module_map.upgrade() else {
+            return;
+          };
+          module_map.pending_mod_evaluation.set(false);
+          module_map.module_waker.wake();
           sender.notify(scope);
         },
       )
@@ -155,8 +162,11 @@ impl ModuleMap {
          args: v8::FunctionCallbackArguments<'_>,
          _rv: v8::ReturnValue| {
           let mut sender = get_sender(args.data());
-          sender.module_map.pending_mod_evaluation.set(false);
-          sender.module_map.module_waker.wake();
+          let Some(module_map) = sender.module_map.upgrade() else {
+            return;
+          };
+          module_map.pending_mod_evaluation.set(false);
+          module_map.module_waker.wake();
           _ = sender.sender.take().unwrap().send(Ok(()));
           scope.throw_exception(args.get(0));
         },

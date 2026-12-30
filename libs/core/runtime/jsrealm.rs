@@ -407,7 +407,7 @@ pub(crate) struct JsRealm(pub(crate) JsRealmInner);
 #[derive(Clone)]
 pub(crate) struct JsRealmInner {
   pub(crate) context_state: Rc<ContextState>,
-  context: v8::Global<v8::Context>,
+  context: Rc<v8::Global<v8::Context>>,
   pub(crate) module_map: Rc<ModuleMap>,
   pub(crate) function_templates: Rc<RefCell<FunctionTemplateData>>,
 }
@@ -421,7 +421,7 @@ impl JsRealmInner {
   ) -> Self {
     Self {
       context_state,
-      context: context.clone(),
+      context: Rc::new(context),
       module_map,
       function_templates,
     }
@@ -429,7 +429,7 @@ impl JsRealmInner {
 
   #[inline(always)]
   pub fn context(&self) -> &v8::Global<v8::Context> {
-    &self.context
+    self.context.as_ref()
   }
 
   #[inline(always)]
@@ -456,9 +456,14 @@ impl JsRealmInner {
   /// them.
   #[must_use = "the op contexts must outlive the isolate"]
   pub fn destroy(self) -> Rc<OpCtxs> {
-    let state = self.state();
+    let JsRealmInner {
+      context_state: state,
+      context,
+      module_map: realm_module_map,
+      function_templates: _,
+    } = self;
     let op_ctxs = state.op_ctxs.clone();
-    let raw_ptr = self.state().isolate.unwrap();
+    let raw_ptr = state.isolate.unwrap();
     // SAFETY: We know the isolate outlives the realm
     let mut isolate = unsafe { v8::Isolate::from_raw_isolate_ptr(raw_ptr) };
 
@@ -498,8 +503,12 @@ impl JsRealmInner {
     std::mem::take(&mut *state.run_immediate_callbacks_cb.borrow_mut());
     std::mem::take(&mut *state.js_wasm_streaming_cb.borrow_mut());
 
+    // Drop the realm's own handle to the module map; the slot in the context
+    // holds the only remaining reference unless something else is using it.
+    drop(realm_module_map);
+
     {
-      let ctx = v8::Local::new(scope, self.context());
+      let ctx = v8::Local::new(scope, context.as_ref());
       // SAFETY: Clear all embedder data
       unsafe {
         let ctx_state =
@@ -512,6 +521,7 @@ impl JsRealmInner {
         // futures there and we want them dropped.
         let map = Rc::from_raw(module_map as *mut ModuleMap);
         map.destroy();
+        debug_assert_eq!(Rc::strong_count(&map), 1, "ModuleMap still in use.");
 
         ctx.set_aligned_pointer_in_embedder_data(
           CONTEXT_STATE_SLOT_INDEX,
@@ -523,14 +533,13 @@ impl JsRealmInner {
         );
       }
       ctx.clear_all_slots();
-      // Expect that this context is dead (we only check this in debug mode)
-      // TODO(bartlomieju): This check fails for some tests, will need to fix this
-      // debug_assert_eq!(Rc::strong_count(&module_map), 1, "ModuleMap still in use.");
     }
 
-    // Expect that this context is dead (we only check this in debug mode)
-    // TODO(mmastrac): This check fails for some tests, will need to fix this
-    // debug_assert_eq!(Rc::strong_count(&self.context), 1, "Realm was still alive when we wanted to destroy it. Not dropped?");
+    debug_assert_eq!(
+      Rc::strong_count(&context),
+      1,
+      "Realm was still alive when we wanted to destroy it. Not dropped?"
+    );
 
     op_ctxs
   }

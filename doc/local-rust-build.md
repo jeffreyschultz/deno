@@ -139,6 +139,16 @@ The parser crate needs the `v8` feature of `deno_core`. A check of only
 `deno_cli_parser` fails because `deno_v8` requires either the `v8` or `quickjs`
 feature; check it together with `deno` or pass `--features deno_core/v8`.
 
+## Run the ownership stress harness
+
+The `deno_core` ownership stress harness covers `V8Slice`, `ExternalPointer`,
+and `cppgc` ownership. The `deno-core-test` CI job runs it through
+`cargo nextest run --tests`. Run it alone with:
+
+```sh
+cargo test -p deno_core --test ownership_stress
+```
+
 ## Restore checklist after a `/tmp` reset
 
 1. Recreate CMake and libclang with the commands above.
