@@ -12,9 +12,7 @@ use deno_core::v8;
 use deno_resolver::npm::DenoInNpmPackageChecker;
 use deno_resolver::npm::NpmResolver;
 
-use crate::ops;
 use crate::ops::bootstrap::SnapshotOptions;
-use crate::shared::runtime;
 
 /// A single lazy_loaded_* entry declared by an extension, in
 /// `(specifier, absolute source path)` form. The build script uses this to
@@ -53,53 +51,14 @@ pub fn create_runtime_snapshot(
   // NOTE: For embedders that wish to add additional extensions to the snapshot
   custom_extensions: Vec<Extension>,
 ) -> CreateRuntimeSnapshotOutput {
-  // NOTE(bartlomieju): ordering is important here, keep it in sync with
-  // `runtime/worker.rs`, `runtime/web_worker.rs`, `runtime/snapshot_info.rs`
-  // and `runtime/snapshot.rs`!
-  let mut extensions: Vec<Extension> = vec![
-    deno_telemetry::deno_telemetry::lazy_init(),
-    deno_webidl::deno_webidl::lazy_init(),
-    deno_web::deno_web::lazy_init(),
-    deno_webgpu::deno_webgpu::lazy_init(),
-    deno_image::deno_image::lazy_init(),
-    deno_canvas::deno_canvas::lazy_init(),
-    deno_fetch::deno_fetch::lazy_init(),
-    deno_cache::deno_cache::lazy_init(),
-    deno_websocket::deno_websocket::lazy_init(),
-    deno_webstorage::deno_webstorage::lazy_init(),
-    deno_crypto::deno_crypto::lazy_init(),
-    deno_ffi::deno_ffi::lazy_init(),
-    deno_net::deno_net::lazy_init(),
-    deno_tls::deno_tls::lazy_init(),
-    deno_kv::deno_kv::lazy_init(),
-    deno_cron::deno_cron::init(Box::new(
-      deno_cron::local::LocalCronHandler::new(),
-    )),
-    deno_napi::deno_napi::lazy_init(),
-    deno_http::deno_http::lazy_init(),
-    deno_io::deno_io::lazy_init(),
-    deno_fs::deno_fs::lazy_init(),
-    deno_os::deno_os::lazy_init(),
-    deno_process::deno_process::lazy_init(),
-    deno_node_crypto::deno_node_crypto::lazy_init(),
-    deno_node_sqlite::deno_node_sqlite::lazy_init(),
-    deno_node::deno_node::lazy_init::<
+  let mut extensions: Vec<Extension> =
+    crate::extensions::build_extension_stack::<
       DenoInNpmPackageChecker,
       NpmResolver<sys_traits::impls::RealSys>,
       sys_traits::impls::RealSys,
-    >(),
-    ops::runtime::deno_runtime::lazy_init(),
-    ops::worker_host::deno_worker_host::lazy_init(),
-    ops::fs_events::deno_fs_events::lazy_init(),
-    ops::permissions::deno_permissions::lazy_init(),
-    ops::tty::deno_tty::lazy_init(),
-    ops::http::deno_http_runtime::lazy_init(),
-    deno_bundle_runtime::deno_bundle_runtime::lazy_init(),
-    ops::desktop::deno_desktop::lazy_init(),
-    ops::bootstrap::deno_bootstrap::init(Some(snapshot_options), false),
-    runtime::lazy_init(),
-    ops::web_worker::deno_web_worker::lazy_init(),
-  ];
+    >(crate::extensions::ExtensionStackMode::Snapshot(
+      crate::extensions::SnapshotStackOptions { snapshot_options },
+    ));
   extensions.extend(custom_extensions);
 
   let lazy_extension_files = collect_lazy_extension_files(&extensions);

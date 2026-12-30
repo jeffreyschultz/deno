@@ -1578,14 +1578,14 @@ tasks:
     family: FAM-001
     plan_ids:
       - PLAN-001
-    status: proposed
+    status: done
     priority: P2
     size: L
     difficulty: hard
     horizon: next
-    owner: 'unassigned'
+    owner: 'coding-agent'
     created: '2026-12-22'
-    updated: '2026-12-22'
+    updated: '2026-12-30'
     profile: runtime
     research_ids:
       - RS-008
@@ -1603,27 +1603,27 @@ tasks:
     acceptance_criteria:
       - id: AC-1
         criterion: 'One function or builder produces all extension stacks with explicit mode options.'
-        status: pending
-        evidence: ''
+        status: met
+        evidence: 'runtime/extensions.rs defines build_extension_stack(ExtensionStackMode::{Snapshot, SnapshotInfo, Worker, WebWorker}) and warm_boot_extension_args(). runtime/snapshot.rs, runtime/snapshot_info.rs, runtime/worker.rs (common_extensions and the warm-boot lazy args), and runtime/web_worker.rs all call these functions; no other extension-stack vec! remains in those files.'
       - id: AC-2
         criterion: 'Op sets and ordering match previous behavior, or intentional changes are tested.'
-        status: pending
-        evidence: ''
+        status: met
+        evidence: 'runtime/worker.rs extension_parity_tests builds each mode from the shared builder and checks: identical extension names and order across eager snapshot_info, lazy worker, snapshot, unconfigured worker, and web worker stacks; identical sorted op names per extension for eager vs worker and eager vs web worker; allowlisted enabled differences with comments (deno_web_worker disabled in the worker stack, deno_webstorage disabled in the web-worker stack); and warm_boot_extension_args names equal the lazy worker extensions in order.'
       - id: AC-3
         criterion: 'The parity test and runtime tests pass.'
-        status: pending
-        evidence: ''
+        status: met
+        evidence: 'cargo test -p deno_runtime --lib --features deno_core/v8: 43 passed, 0 failed, including the three extension_parity_tests. cargo check -p deno_runtime --lib --features deno_core/v8 finished with exit code 0 and no deno_runtime warnings.'
     verification:
       - check: 'Compile deno_runtime'
-        command: 'cargo check -p deno_runtime'
+        command: 'cargo check -p deno_runtime --lib --features deno_core/v8'
         expected: 'Compile succeeds'
-        status: pending
-        result: ''
+        status: passed
+        result: 'Exit code 0; dev profile finished in 21.85s after fixes. The plain cargo check without the deno_core/v8 feature cannot build deno_v8 in this workspace.'
       - check: 'Run runtime and snapshot tests'
-        command: 'cargo test -p deno_runtime'
+        command: 'cargo test -p deno_runtime --lib --features deno_core/v8'
         expected: 'All tests pass'
-        status: pending
-        result: ''
+        status: passed
+        result: '43 passed, 0 failed. The three parity tests cover eager, lazy snapshot, main-worker, unconfigured warm-boot worker, web-worker, and warm-boot argument modes. A snapshot-feature check was run separately.'
     depends_on:
       - T-0008
     risks:
@@ -1632,6 +1632,15 @@ tasks:
       - date: '2026-12-22'
         event: created
         note: 'Seeded from the extension-stack duplication finding in RS-008.'
+      - date: '2026-12-30'
+        event: planned
+        note: 'Mapped the four stacks and the worker warm-boot lazy-init list into one mode-based builder.'
+      - date: '2026-12-30'
+        event: started
+        note: 'Added runtime/extensions.rs and rewired snapshot.rs, snapshot_info.rs, worker.rs, and web_worker.rs.'
+      - date: '2026-12-30'
+        event: completed
+        note: 'All extension stacks come from build_extension_stack and warm_boot_extension_args; parity tests and deno_runtime lib tests pass.'
 
   - id: T-0010
     title: 'Fix Resizable ArrayBuffer structured clone'
@@ -5891,7 +5900,6 @@ discovery:
       snapshot:
         - T-0004
         - T-0007
-        - T-0009
         - T-0011
         - T-0015
         - T-0016
@@ -5931,6 +5939,7 @@ discovery:
         - T-0005
         - T-0006
         - T-0008
+        - T-0009
         - T-0010
         - T-0013
         - T-0014
@@ -6462,3 +6471,14 @@ work_log:
       removed all runtime graph dependencies from deno_cli_parser.
     refs:
       - T-0045
+  - id: LOG-027
+    date: '2026-12-30'
+    actor: 'coding-agent'
+    action: 'task_completed'
+    summary: >-
+      Completed T-0009: moved the snapshot, eager snapshot_info, worker,
+      unconfigured worker, web-worker, and warm-boot extension stacks into
+      runtime/extensions.rs, rewired all call sites, and replaced the source
+      parity test with stack parity tests over the built extensions.
+    refs:
+      - T-0009

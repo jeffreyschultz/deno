@@ -39,11 +39,9 @@ use deno_core::serde::Deserialize;
 use deno_core::serde::Serialize;
 use deno_core::serde_json::json;
 use deno_core::v8;
-use deno_cron::CronHandlerImpl;
 use deno_error::JsErrorClass;
 use deno_fs::FileSystem;
 use deno_io::Stdio;
-use deno_kv::dynamic::MultiBackendDbHandler;
 use deno_napi::DenoRtNativeAddonLoaderRc;
 use deno_node::ExtNodeSys;
 use deno_node::NodeExtInitServices;
@@ -51,7 +49,6 @@ use deno_permissions::PermissionsContainer;
 use deno_process::NpmProcessStateProviderRc;
 use deno_terminal::colors;
 use deno_tls::RootCertStoreProvider;
-use deno_tls::TlsKeys;
 use deno_web::Blob;
 use deno_web::BlobStoreTrait;
 use deno_web::InMemoryBroadcastChannel;
@@ -71,7 +68,6 @@ use crate::cpu_profiler::CpuProfiler;
 use crate::cpu_profiler::CpuProfilerConfig;
 use crate::deno_inspector_server::MainInspectorSessionChannel;
 use crate::ops;
-use crate::shared::runtime;
 use crate::worker::FormatJsErrorFn;
 #[cfg(target_os = "linux")]
 use crate::worker::MEMORY_TRIM_HANDLER_ENABLED;
@@ -79,7 +75,6 @@ use crate::worker::MEMORY_TRIM_HANDLER_ENABLED;
 use crate::worker::SIGUSR2_RX;
 use crate::worker::create_op_metrics;
 use crate::worker::create_validate_import_attributes_callback;
-use crate::worker::request_builder_hook;
 
 pub struct WorkerMetadata {
   pub buffer: DetachedBuffer,
@@ -490,7 +485,7 @@ impl WebWorker {
     TNpmPackageFolderResolver: NpmPackageFolderResolver + 'static,
     TExtNodeSys: ExtNodeSys + 'static,
   >(
-    services: WebWorkerServiceOptions<
+    mut services: WebWorkerServiceOptions<
       TInNpmPackageChecker,
       TNpmPackageFolderResolver,
       TExtNodeSys,
@@ -537,94 +532,36 @@ impl WebWorker {
     }
     let create_cache = create_cache_inner(&options);
 
-    // NOTE(bartlomieju): ordering is important here, keep it in sync with
-    // `runtime/worker.rs`, `runtime/web_worker.rs`, `runtime/snapshot_info.rs`
-    // and `runtime/snapshot.rs`!
-    let mut extensions = vec![
-      deno_telemetry::deno_telemetry::init(),
-      // Web APIs
-      deno_webidl::deno_webidl::init(),
-      deno_web::deno_web::init(
-        services.blob_store,
-        Some(options.main_module.clone()),
-        Default::default(),
-        services.broadcast_channel,
+    let mut extensions = crate::extensions::build_extension_stack(
+      crate::extensions::ExtensionStackMode::WebWorker(
+        crate::extensions::WebWorkerStackOptions {
+          main_module: options.main_module.clone(),
+          blob_store: services.blob_store.clone(),
+          broadcast_channel: services.broadcast_channel.clone(),
+          user_agent: options.bootstrap.user_agent.clone(),
+          no_legacy_abort: options.bootstrap.no_legacy_abort,
+          root_cert_store_provider: services.root_cert_store_provider.clone(),
+          unsafely_ignore_certificate_errors: options
+            .unsafely_ignore_certificate_errors
+            .clone(),
+          create_cache,
+          seed: options.seed,
+          deno_rt_native_addon_loader: services
+            .deno_rt_native_addon_loader
+            .clone(),
+          fs: services.fs.clone(),
+          npm_process_state_provider: services
+            .npm_process_state_provider
+            .clone(),
+          node_services: services.node_services.take(),
+          create_web_worker_cb: options.create_web_worker_cb.clone(),
+          format_js_error_fn: options.format_js_error_fn.clone(),
+          bundle_provider: services.bundle_provider.clone(),
+          startup_snapshot: options.startup_snapshot,
+          stdio: options.stdio.clone(),
+        },
       ),
-      deno_webgpu::deno_webgpu::init(),
-      deno_image::deno_image::init(),
-      deno_canvas::deno_canvas::init(),
-      deno_fetch::deno_fetch::init(deno_fetch::Options {
-        user_agent: options.bootstrap.user_agent.clone(),
-        root_cert_store_provider: services.root_cert_store_provider.clone(),
-        unsafely_ignore_certificate_errors: options
-          .unsafely_ignore_certificate_errors
-          .clone(),
-        file_fetch_handler: Rc::new(deno_fetch::FsFetchHandler),
-        request_builder_hook: Some(request_builder_hook),
-        ..Default::default()
-      }),
-      deno_cache::deno_cache::init(create_cache),
-      deno_websocket::deno_websocket::init(),
-      deno_webstorage::deno_webstorage::init(None).disable(),
-      deno_crypto::deno_crypto::init(options.seed),
-      deno_ffi::deno_ffi::init(services.deno_rt_native_addon_loader.clone()),
-      deno_net::deno_net::init(
-        services.root_cert_store_provider.clone(),
-        options.unsafely_ignore_certificate_errors.clone(),
-      ),
-      deno_tls::deno_tls::init(),
-      deno_kv::deno_kv::init(
-        Box::new(MultiBackendDbHandler::remote_or_sqlite(
-          None,
-          options.seed,
-          deno_kv::remote::HttpOptions {
-            user_agent: options.bootstrap.user_agent.clone(),
-            root_cert_store_provider: services.root_cert_store_provider,
-            unsafely_ignore_certificate_errors: options
-              .unsafely_ignore_certificate_errors
-              .clone(),
-            client_cert_chain_and_key: TlsKeys::Null,
-            proxy: None,
-          },
-        )),
-        deno_kv::KvConfig::builder().build(),
-      ),
-      deno_cron::deno_cron::init(Box::new(CronHandlerImpl::create_from_env())),
-      deno_napi::deno_napi::init(services.deno_rt_native_addon_loader.clone()),
-      deno_http::deno_http::init(deno_http::Options {
-        no_legacy_abort: options.bootstrap.no_legacy_abort,
-        ..Default::default()
-      }),
-      deno_io::deno_io::init(Some(options.stdio)),
-      deno_fs::deno_fs::init(services.fs.clone()),
-      deno_os::deno_os::init(Some(deno_os::ExitCode::default())),
-      deno_process::deno_process::init(services.npm_process_state_provider),
-      deno_node_crypto::deno_node_crypto::init(),
-      deno_node_sqlite::deno_node_sqlite::init(),
-      deno_node::deno_node::init::<
-        TInNpmPackageChecker,
-        TNpmPackageFolderResolver,
-        TExtNodeSys,
-      >(services.node_services, services.fs),
-      // Runtime ops that are always initialized for WebWorkers
-      ops::runtime::deno_runtime::init(options.main_module.clone()),
-      ops::worker_host::deno_worker_host::init(
-        options.create_web_worker_cb,
-        options.format_js_error_fn,
-      ),
-      ops::fs_events::deno_fs_events::init(),
-      ops::permissions::deno_permissions::init(),
-      ops::tty::deno_tty::init(),
-      ops::http::deno_http_runtime::init(),
-      deno_bundle_runtime::deno_bundle_runtime::init(services.bundle_provider),
-      ops::desktop::deno_desktop::init(),
-      ops::bootstrap::deno_bootstrap::init(
-        options.startup_snapshot.and_then(|_| Default::default()),
-        false,
-      ),
-      runtime::init(),
-      ops::web_worker::deno_web_worker::init(),
-    ];
+    );
 
     for extension in &mut extensions {
       if options.startup_snapshot.is_some() {

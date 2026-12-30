@@ -35,11 +35,9 @@ use deno_core::error::CoreError;
 use deno_core::error::JsError;
 use deno_core::v8;
 use deno_cron::CronHandler;
-use deno_cron::CronHandlerImpl;
 use deno_error::JsErrorBox;
 use deno_fs::FileSystem;
 use deno_io::Stdio;
-use deno_kv::dynamic::MultiBackendDbHandler;
 use deno_napi::DenoRtNativeAddonLoaderRc;
 use deno_node::ExtNodeSys;
 use deno_node::NodeExtInitServices;
@@ -47,7 +45,6 @@ use deno_os::ExitCode;
 use deno_permissions::PermissionsContainer;
 use deno_process::NpmProcessStateProviderRc;
 use deno_tls::RootCertStoreProvider;
-use deno_tls::TlsKeys;
 use deno_web::BlobStoreTrait;
 use deno_web::InMemoryBroadcastChannel;
 use log::debug;
@@ -60,7 +57,6 @@ use crate::code_cache::CodeCache;
 use crate::code_cache::CodeCacheType;
 use crate::deno_inspector_server::get_inspector_server;
 use crate::ops;
-use crate::shared::runtime;
 
 pub type FormatJsErrorFn = dyn Fn(&JsError) -> String + Sync + Send;
 
@@ -463,7 +459,7 @@ impl MainWorker {
     TExtNodeSys: ExtNodeSys + 'static,
   >(
     main_module: &ModuleSpecifier,
-    services: WorkerServiceOptions<
+    mut services: WorkerServiceOptions<
       TInNpmPackageChecker,
       TNpmPackageFolderResolver,
       TExtNodeSys,
@@ -506,13 +502,22 @@ impl MainWorker {
       None
     }
     let create_cache = create_cache_inner(&options);
+    let exit_code = ExitCode::default();
+    let node_services = services.node_services.take();
+    let lazy_extension_args = crate::extensions::warm_boot_extension_args(
+      &services,
+      node_services,
+      &options,
+      main_module,
+      &exit_code,
+      create_cache,
+    );
 
     // Get our op metrics
     let op_metrics_factory_fn = create_op_metrics(options.trace_ops);
 
     // Permissions: many ops depend on this
     let enable_testing_features = options.bootstrap.enable_testing_features;
-    let exit_code = ExitCode::default();
 
     // check options that require configuring a new jsruntime
     if options.unconfigured_runtime.is_some()
@@ -610,78 +615,7 @@ impl MainWorker {
       .store(options.enable_raw_imports, Ordering::Relaxed);
 
     js_runtime
-      .lazy_init_extensions(vec![
-        deno_web::deno_web::args(
-          services.blob_store.clone(),
-          options.bootstrap.location.clone(),
-          true,
-          services.broadcast_channel.clone(),
-        ),
-        deno_fetch::deno_fetch::args(deno_fetch::Options {
-          user_agent: options.bootstrap.user_agent.clone(),
-          root_cert_store_provider: services.root_cert_store_provider.clone(),
-          unsafely_ignore_certificate_errors: options
-            .unsafely_ignore_certificate_errors
-            .clone(),
-          file_fetch_handler: Rc::new(deno_fetch::FsFetchHandler),
-          resolver: services.fetch_dns_resolver,
-          request_builder_hook: Some(request_builder_hook),
-          ..Default::default()
-        }),
-        deno_cache::deno_cache::args(create_cache),
-        deno_websocket::deno_websocket::args(),
-        deno_webstorage::deno_webstorage::args(
-          options.origin_storage_dir.clone(),
-        ),
-        deno_crypto::deno_crypto::args(options.seed),
-        deno_ffi::deno_ffi::args(services.deno_rt_native_addon_loader.clone()),
-        deno_net::deno_net::args(
-          services.root_cert_store_provider.clone(),
-          options.unsafely_ignore_certificate_errors.clone(),
-        ),
-        deno_kv::deno_kv::args(
-          Box::new(MultiBackendDbHandler::remote_or_sqlite(
-            options.origin_storage_dir.clone(),
-            options.seed,
-            deno_kv::remote::HttpOptions {
-              user_agent: options.bootstrap.user_agent.clone(),
-              root_cert_store_provider: services
-                .root_cert_store_provider
-                .clone(),
-              unsafely_ignore_certificate_errors: options
-                .unsafely_ignore_certificate_errors
-                .clone(),
-              client_cert_chain_and_key: TlsKeys::Null,
-              proxy: None,
-            },
-          )),
-          deno_kv::KvConfig::builder().build(),
-        ),
-        deno_napi::deno_napi::args(
-          services.deno_rt_native_addon_loader.clone(),
-        ),
-        deno_http::deno_http::args(deno_http::Options {
-          no_legacy_abort: options.bootstrap.no_legacy_abort,
-          ..Default::default()
-        }),
-        deno_io::deno_io::args(Some(options.stdio)),
-        deno_fs::deno_fs::args(services.fs.clone()),
-        deno_os::deno_os::args(Some(exit_code.clone())),
-        deno_process::deno_process::args(services.npm_process_state_provider),
-        deno_node::deno_node::args::<
-          TInNpmPackageChecker,
-          TNpmPackageFolderResolver,
-          TExtNodeSys,
-        >(services.node_services, services.fs.clone()),
-        ops::runtime::deno_runtime::args(main_module.clone()),
-        ops::worker_host::deno_worker_host::args(
-          options.create_web_worker_cb.clone(),
-          options.format_js_error_fn.clone(),
-        ),
-        deno_bundle_runtime::deno_bundle_runtime::args(
-          services.bundle_provider.clone(),
-        ),
-      ])
+      .lazy_init_extensions(lazy_extension_args)
       .unwrap();
 
     {
@@ -1204,60 +1138,16 @@ fn common_extensions<
   has_snapshot: bool,
   unconfigured_runtime: bool,
 ) -> Vec<Extension> {
-  // NOTE(bartlomieju): ordering is important here, keep it in sync with
-  // `runtime/worker.rs`, `runtime/web_worker.rs`, `runtime/snapshot_info.rs`
-  // and `runtime/snapshot.rs`!
-  vec![
-    deno_telemetry::deno_telemetry::init(),
-    // Web APIs
-    deno_webidl::deno_webidl::init(),
-    deno_web::deno_web::lazy_init(),
-    deno_webgpu::deno_webgpu::init(),
-    deno_image::deno_image::init(),
-    deno_canvas::deno_canvas::init(),
-    deno_fetch::deno_fetch::lazy_init(),
-    deno_cache::deno_cache::lazy_init(),
-    deno_websocket::deno_websocket::lazy_init(),
-    deno_webstorage::deno_webstorage::lazy_init(),
-    deno_crypto::deno_crypto::lazy_init(),
-    deno_ffi::deno_ffi::lazy_init(),
-    deno_net::deno_net::lazy_init(),
-    deno_tls::deno_tls::init(),
-    deno_kv::deno_kv::lazy_init(),
-    deno_cron::deno_cron::init(Box::new(CronHandlerImpl::create_from_env())),
-    deno_napi::deno_napi::lazy_init(),
-    deno_http::deno_http::lazy_init(),
-    deno_io::deno_io::lazy_init(),
-    deno_fs::deno_fs::lazy_init(),
-    deno_os::deno_os::lazy_init(),
-    deno_process::deno_process::lazy_init(),
-    deno_node_crypto::deno_node_crypto::init(),
-    deno_node_sqlite::deno_node_sqlite::init(),
-    deno_node::deno_node::lazy_init::<
-      TInNpmPackageChecker,
-      TNpmPackageFolderResolver,
-      TExtNodeSys,
-    >(),
-    // Ops from this crate
-    ops::runtime::deno_runtime::lazy_init(),
-    ops::worker_host::deno_worker_host::lazy_init(),
-    ops::fs_events::deno_fs_events::init(),
-    ops::permissions::deno_permissions::init(),
-    ops::tty::deno_tty::init(),
-    ops::http::deno_http_runtime::init(),
-    deno_bundle_runtime::deno_bundle_runtime::lazy_init(),
-    ops::desktop::deno_desktop::init(),
-    ops::bootstrap::deno_bootstrap::init(
-      has_snapshot.then(Default::default),
+  crate::extensions::build_extension_stack::<
+    TInNpmPackageChecker,
+    TNpmPackageFolderResolver,
+    TExtNodeSys,
+  >(crate::extensions::ExtensionStackMode::Worker(
+    crate::extensions::WorkerStackOptions {
+      has_snapshot,
       unconfigured_runtime,
-    ),
-    runtime::init(),
-    // NOTE(bartlomieju): this is done, just so that ops from this extension
-    // are available and importing them in `99_main.js` doesn't cause an
-    // error because they're not defined. Trying to use these ops in non-worker
-    // context will cause a panic.
-    ops::web_worker::deno_web_worker::init().disable(),
-  ]
+    },
+  ))
 }
 
 struct CommonRuntimeOptions {
@@ -1499,216 +1389,67 @@ impl ModuleLoader for PlaceholderModuleLoader {
   }
 }
 
-/// Keeps the four hand-written extension stacks in sync.
+/// Keeps the runtime extension stack modes in sync.
 ///
-/// `runtime/snapshot.rs`, `runtime/worker.rs`, `runtime/web_worker.rs`, and
-/// `runtime/snapshot_info.rs` each build an extension list in the same order.
-/// This module contains the parity test:
+/// Every mode is built by `runtime/extensions.rs`. This module checks the
+/// constructed stacks directly:
 ///
-/// - It reads each source file and extracts the extension stack that follows
-///   the shared sync comment, then compares the four stacks in order.
-/// - It builds the `snapshot_info` and main-worker stacks for real and
-///   compares the extension names and op names, so an `init()` vs
-///   `lazy_init()` mismatch is caught at compile time or test time.
-/// - Intentional differences are listed below with a comment.
+/// - The eager `snapshot_info` stack matches the main-worker lazy stack in
+///   extension names and op names.
+/// - The worker, snapshot, and unconfigured-worker stacks have the same
+///   extension names in the same order as the eager stack.
+/// - The lazy-init argument list used for the worker warm boot has one entry
+///   per lazy extension in the same order.
+/// - Intentional `enabled` differences are listed below with a comment.
 #[cfg(test)]
 mod extension_parity_tests {
+  use std::rc::Rc;
+  use std::sync::Arc;
+
+  use deno_core::Extension;
+  use deno_core::ModuleSpecifier;
+  use deno_os::ExitCode;
+  use deno_permissions::Permissions;
+  use deno_permissions::PermissionsContainer;
+  use deno_permissions::RuntimePermissionDescriptorParser;
   use deno_resolver::npm::DenoInNpmPackageChecker;
   use deno_resolver::npm::NpmResolver;
   use sys_traits::impls::RealSys;
 
+  use super::PlaceholderModuleLoader;
+  use super::WorkerOptions;
+  use super::WorkerServiceOptions;
   use super::common_extensions;
+  use crate::extensions::ExtensionStackMode;
+  use crate::extensions::SnapshotStackOptions;
+  use crate::extensions::WebWorkerStackOptions;
+  use crate::extensions::WorkerStackOptions;
+  use crate::extensions::build_extension_stack;
+  use crate::extensions::warm_boot_extension_args;
 
-  /// The sync comment at the top of each extension stack. Split across two
-  /// literals so the test source cannot accidentally match it first.
-  const SYNC_MARKER: &str = concat!(
-    "// NOTE(bartlomieju): ordering is important here, ",
-    "keep it in sync with"
-  );
-
-  const SOURCES: &[(&str, &str)] = &[
-    ("runtime/snapshot.rs", include_str!("snapshot.rs")),
-    ("runtime/worker.rs", include_str!("worker.rs")),
-    ("runtime/web_worker.rs", include_str!("web_worker.rs")),
-    ("runtime/snapshot_info.rs", include_str!("snapshot_info.rs")),
-  ];
-
-  /// Extensions that are intentionally disabled in one mode.
-  const INTENTIONALLY_DISABLED: &[(&str, &str)] = &[
-    // The main worker includes the web-worker extension only so its ops are
-    // declared for `99_main.js`; the ops are usable in worker scope only.
-    ("runtime/worker.rs", "ops::web_worker::deno_web_worker"),
-    // Web workers do not expose `localStorage` / `sessionStorage`.
-    ("runtime/web_worker.rs", "deno_webstorage::deno_webstorage"),
-  ];
+  type TestChecker = DenoInNpmPackageChecker;
+  type TestResolver = NpmResolver<RealSys>;
+  type TestSys = RealSys;
 
   /// Extensions whose `enabled` flag differs between the eager snapshot_info
   /// list (used by tsc/lsp) and the main-worker lazy list.
   const INTENTIONALLY_DISABLED_IN_WORKER: &[&str] = &[
-    // Disabled in `common_extensions` for the same reason as above.
+    // The main worker includes the web-worker extension only so its ops are
+    // declared for `99_main.js`; the ops are usable in worker scope only.
     "deno_web_worker",
   ];
 
-  fn strip_comments(source: &str) -> String {
-    let chars: Vec<char> = source.chars().collect();
-    let mut out = String::with_capacity(source.len());
-    let mut i = 0;
-    while i < chars.len() {
-      let c = chars[i];
-      if c == '"' {
-        out.push(c);
-        i += 1;
-        while i < chars.len() {
-          let ch = chars[i];
-          out.push(ch);
-          i += 1;
-          if ch == '\\' {
-            if i < chars.len() {
-              out.push(chars[i]);
-              i += 1;
-            }
-          } else if ch == '"' {
-            break;
-          }
-        }
-      } else if c == '/' && chars.get(i + 1) == Some(&'/') {
-        while i < chars.len() && chars[i] != '\n' {
-          i += 1;
-        }
-      } else if c == '/' && chars.get(i + 1) == Some(&'*') {
-        i += 2;
-        let mut depth = 1usize;
-        while i < chars.len() && depth > 0 {
-          if chars[i] == '/' && chars.get(i + 1) == Some(&'*') {
-            depth += 1;
-            i += 2;
-          } else if chars[i] == '*' && chars.get(i + 1) == Some(&'/') {
-            depth -= 1;
-            i += 2;
-          } else {
-            i += 1;
-          }
-        }
-      } else {
-        out.push(c);
-        i += 1;
-      }
-    }
-    out
-  }
+  /// Extensions whose `enabled` flag differs between the eager snapshot_info
+  /// list and the web-worker list.
+  const INTENTIONALLY_DISABLED_IN_WEB_WORKER: &[&str] = &[
+    // Web workers do not expose `localStorage` / `sessionStorage`.
+    "deno_webstorage",
+  ];
 
-  /// Read the `vec![...]` that follows the sync comment in `source` and
-  /// return each top-level element as trimmed source text.
-  fn extract_extension_items(file: &str, source: &str) -> Vec<String> {
-    let marker_pos = source
-      .find(SYNC_MARKER)
-      .unwrap_or_else(|| panic!("{file}: sync comment not found"));
-    let cleaned = strip_comments(&source[marker_pos..]);
-    let vec_pos = cleaned
-      .find("vec![")
-      .unwrap_or_else(|| panic!("{file}: vec! not found after sync comment"));
-    let body = &cleaned[vec_pos + "vec![".len()..];
-
-    let mut items = Vec::new();
-    let mut current = String::new();
-    let mut depth = 0i32;
-    let mut angle = 0i32;
-    let mut chars = body.chars().peekable();
-    while let Some(c) = chars.next() {
-      if c == '"' {
-        current.push(c);
-        while let Some(ch) = chars.next() {
-          current.push(ch);
-          if ch == '\\' {
-            if let Some(next) = chars.next() {
-              current.push(next);
-            }
-          } else if ch == '"' {
-            break;
-          }
-        }
-        continue;
-      }
-      match c {
-        '(' | '[' | '{' => {
-          depth += 1;
-          current.push(c);
-        }
-        ')' | ']' | '}' => {
-          if depth == 0 && c == ']' {
-            break;
-          }
-          depth -= 1;
-          current.push(c);
-        }
-        '<' => {
-          angle += 1;
-          current.push(c);
-        }
-        '>' => {
-          if angle > 0 {
-            angle -= 1;
-          }
-          current.push(c);
-        }
-        ',' if depth == 0 && angle == 0 => {
-          let item = current.trim();
-          if !item.is_empty() {
-            items.push(item.to_string());
-          }
-          current.clear();
-        }
-        _ => current.push(c),
-      }
-    }
-    let item = current.trim();
-    if !item.is_empty() {
-      items.push(item.to_string());
-    }
-    items
-  }
-
-  /// Turn `deno_web::deno_web::init(...)` into `deno_web::deno_web` and
-  /// `ops::runtime::deno_runtime::lazy_init()` into
-  /// `ops::runtime::deno_runtime`.
-  fn extension_key(item: &str) -> String {
-    let mut end = item.len();
-    let mut angle = 0i32;
-    for (idx, c) in item.char_indices() {
-      match c {
-        '<' => {
-          if angle == 0 && end == item.len() {
-            end = idx;
-          }
-          angle += 1;
-        }
-        '>' if angle > 0 => {
-          angle -= 1;
-        }
-        '(' if angle == 0 => {
-          if end == item.len() {
-            end = idx;
-          }
-          break;
-        }
-        _ => {}
-      }
-    }
-    // Turbofish paths end in `::` before `<...>` (for example
-    // `deno_node::deno_node::lazy_init::<...>()`), so drop a trailing `::`.
-    let path = item[..end].trim().trim_end_matches(':');
-    let mut parts: Vec<&str> = path.split("::").collect();
-    if matches!(
-      parts.last(),
-      Some(&"init") | Some(&"lazy_init") | Some(&"args")
-    ) {
-      parts.pop();
-    }
-    parts.join("::")
-  }
-
-  fn extension_name(key: &str) -> &str {
-    key.rsplit("::").next().unwrap()
+  fn stack(
+    mode: ExtensionStackMode<TestChecker, TestResolver, TestSys>,
+  ) -> Vec<Extension> {
+    build_extension_stack::<TestChecker, TestResolver, TestSys>(mode)
   }
 
   fn op_names(ext: &deno_core::Extension) -> Vec<&'static str> {
@@ -1720,91 +1461,102 @@ mod extension_parity_tests {
 
   #[test]
   fn extension_lists_match_across_modes() {
-    let parsed: Vec<(&str, Vec<(String, bool)>)> = SOURCES
-      .iter()
-      .map(|(file, source)| {
-        let items = extract_extension_items(file, source);
-        assert!(!items.is_empty(), "{file}: no extensions parsed");
-        let list = items
-          .into_iter()
-          .map(|item| {
-            let key = extension_key(&item);
-            assert!(
-              !key.is_empty(),
-              "{file}: could not parse extension from {item:?}"
-            );
-            let disabled = item.trim_end().ends_with(".disable()");
-            (key, disabled)
-          })
-          .collect();
-        (*file, list)
-      })
-      .collect();
+    let eager = crate::snapshot_info::get_extensions_in_snapshot();
+    let lazy =
+      common_extensions::<TestChecker, TestResolver, TestSys>(false, false);
+    let snapshot = stack(ExtensionStackMode::Snapshot(SnapshotStackOptions {
+      snapshot_options: Default::default(),
+    }));
+    let unconfigured = stack(ExtensionStackMode::Worker(WorkerStackOptions {
+      has_snapshot: true,
+      unconfigured_runtime: true,
+    }));
+    let web = stack(ExtensionStackMode::WebWorker(WebWorkerStackOptions {
+      main_module: ModuleSpecifier::parse("file:///main.ts").unwrap(),
+      blob_store: Arc::new(deno_web::BlobStore::default()),
+      broadcast_channel: Default::default(),
+      user_agent: "extension-parity-test".to_string(),
+      no_legacy_abort: false,
+      root_cert_store_provider: None,
+      unsafely_ignore_certificate_errors: None,
+      create_cache: None,
+      seed: None,
+      deno_rt_native_addon_loader: None,
+      fs: Arc::new(deno_fs::RealFs),
+      npm_process_state_provider: None,
+      node_services: None,
+      create_web_worker_cb: Arc::new(|_| unreachable!()),
+      format_js_error_fn: None,
+      bundle_provider: None,
+      startup_snapshot: None,
+      stdio: Default::default(),
+    }));
 
-    let (reference_file, reference_list) = &parsed[0];
-    let reference_keys: Vec<&str> =
-      reference_list.iter().map(|(key, _)| key.as_str()).collect();
-    for (file, list) in &parsed[1..] {
-      let keys: Vec<&str> = list.iter().map(|(key, _)| key.as_str()).collect();
+    let expected: Vec<&str> = eager.iter().map(|ext| ext.name).collect();
+    for (mode, list) in [
+      ("worker", &lazy),
+      ("snapshot", &snapshot),
+      ("unconfigured", &unconfigured),
+      ("web_worker", &web),
+    ] {
+      let names: Vec<&str> = list.iter().map(|ext| ext.name).collect();
       assert_eq!(
-        keys, reference_keys,
-        "{file}: extension stack differs from {reference_file}\n  {file}: {keys:?}\n  {reference_file}: {reference_keys:?}"
+        names, expected,
+        "{mode}: extension names differ from eager stack"
       );
     }
 
-    for (file, list) in &parsed {
-      let mut names: Vec<&str> =
-        list.iter().map(|(key, _)| extension_name(key)).collect();
-      names.sort_unstable();
-      let before = names.len();
-      names.dedup();
-      assert_eq!(names.len(), before, "{file}: duplicate extension in stack");
-    }
+    let mut sorted = expected.clone();
+    sorted.sort_unstable();
+    let before = sorted.len();
+    sorted.dedup();
+    assert_eq!(sorted.len(), before, "duplicate extension in stack");
 
-    let actual_disabled: Vec<(&str, &str)> = parsed
+    let disabled_in_worker: Vec<&str> = eager
       .iter()
-      .flat_map(|(file, list)| {
-        list
-          .iter()
-          .filter(|(_, disabled)| *disabled)
-          .map(move |(key, _)| (*file, key.as_str()))
-      })
+      .zip(lazy.iter())
+      .filter(|(eager_ext, lazy_ext)| eager_ext.enabled != lazy_ext.enabled)
+      .map(|(eager_ext, _)| eager_ext.name)
       .collect();
     assert_eq!(
-      actual_disabled, INTENTIONALLY_DISABLED,
+      disabled_in_worker, INTENTIONALLY_DISABLED_IN_WORKER,
       "disabled extensions changed; update the allowlist with a comment"
     );
+    assert!(
+      snapshot.iter().all(|ext| ext.enabled),
+      "snapshot stack has a disabled extension"
+    );
+    assert!(
+      unconfigured
+        .iter()
+        .all(|ext| ext.enabled || ext.name == "deno_web_worker"),
+      "unconfigured stack disables an unexpected extension"
+    );
+    let disabled_in_web_worker: Vec<&str> = eager
+      .iter()
+      .zip(web.iter())
+      .filter(|(eager_ext, web_ext)| eager_ext.enabled != web_ext.enabled)
+      .map(|(eager_ext, _)| eager_ext.name)
+      .collect();
+    assert_eq!(
+      disabled_in_web_worker, INTENTIONALLY_DISABLED_IN_WEB_WORKER,
+      "web-worker disabled extensions changed; update the allowlist"
+    );
+    for (eager_ext, web_ext) in eager.iter().zip(web.iter()) {
+      assert_eq!(
+        op_names(eager_ext),
+        op_names(web_ext),
+        "op names differ for web-worker extension {}",
+        eager_ext.name
+      );
+    }
   }
 
   #[test]
   fn extension_names_and_ops_match_between_snapshot_and_worker() {
     let eager = crate::snapshot_info::get_extensions_in_snapshot();
-    let lazy = common_extensions::<
-      DenoInNpmPackageChecker,
-      NpmResolver<RealSys>,
-      RealSys,
-    >(true, false);
-
-    // The source lists for these two modes describe the extensions that were
-    // just constructed. A mismatch means the parser or a constructor drifted.
-    for (file, source) in SOURCES {
-      let actual = match *file {
-        "runtime/snapshot_info.rs" => &eager,
-        "runtime/worker.rs" => &lazy,
-        _ => continue,
-      };
-      let keys: Vec<String> = extract_extension_items(file, source)
-        .iter()
-        .map(|item| extension_key(item))
-        .collect();
-      let names: Vec<&str> =
-        keys.iter().map(|key| extension_name(key)).collect();
-      let actual_names: Vec<&str> = actual.iter().map(|ext| ext.name).collect();
-      assert_eq!(
-        actual_names, names,
-        "{file}: constructed extension stack differs from its source list"
-      );
-    }
+    let lazy =
+      common_extensions::<TestChecker, TestResolver, TestSys>(true, false);
 
     assert_eq!(eager.len(), lazy.len());
     for (eager_ext, lazy_ext) in eager.iter().zip(lazy.iter()) {
@@ -1827,5 +1579,51 @@ mod extension_parity_tests {
         );
       }
     }
+  }
+
+  #[test]
+  fn warm_boot_args_match_lazy_worker_extensions() {
+    let lazy =
+      common_extensions::<TestChecker, TestResolver, TestSys>(false, false);
+    let expected: Vec<&str> = lazy
+      .iter()
+      .filter(|ext| ext.needs_lazy_init)
+      .map(|ext| ext.name)
+      .collect();
+
+    let services = WorkerServiceOptions::<TestChecker, TestResolver, TestSys> {
+      blob_store: Arc::new(deno_web::BlobStore::default()),
+      broadcast_channel: Default::default(),
+      deno_rt_native_addon_loader: None,
+      feature_checker: Default::default(),
+      fs: Arc::new(deno_fs::RealFs),
+      module_loader: Rc::new(PlaceholderModuleLoader(std::cell::RefCell::new(
+        None,
+      ))),
+      node_services: None,
+      npm_process_state_provider: None,
+      permissions: PermissionsContainer::new(
+        Arc::new(RuntimePermissionDescriptorParser::new(RealSys)),
+        Permissions::none_without_prompt(),
+      ),
+      root_cert_store_provider: None,
+      fetch_dns_resolver: Default::default(),
+      shared_array_buffer_store: None,
+      compiled_wasm_module_store: None,
+      v8_code_cache: None,
+      bundle_provider: None,
+    };
+    let options = WorkerOptions::default();
+    let main_module = ModuleSpecifier::parse("file:///main.ts").unwrap();
+    let args = warm_boot_extension_args(
+      &services,
+      None,
+      &options,
+      &main_module,
+      &ExitCode::default(),
+      None,
+    );
+    let actual: Vec<&str> = args.iter().map(|arg| arg.name).collect();
+    assert_eq!(actual, expected);
   }
 }
