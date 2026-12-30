@@ -15,5 +15,6 @@ name = "node_shim"
 path = "main.rs"
 
 [dependencies]
+deno_cli_flag_types.workspace = true
 serde_json.workspace = true
 url.workspace = true

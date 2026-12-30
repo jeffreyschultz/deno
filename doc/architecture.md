@@ -31,7 +31,8 @@ Key entry points:
 - `cli/args/flags.rs` — CLI-side flag helpers and a re-export of the parsed flag
   types (`pub use deno_cli_parser::flags::*`). The flag and subcommand
   definitions live in `libs/cli_parser/` (`src/defs.rs`, `src/convert.rs`,
-  `src/parse.rs`). Adding a flag starts there.
+  `src/parse.rs`). The shared flag value types live in `libs/cli_flag_types/`,
+  so the parser builds without the runtime crates. Adding a flag starts there.
 - `cli/tools/<tool>/` — one module per subcommand (for example
   `cli/tools/fmt.rs` for a simple command, `cli/tools/test/` for a complex one).
 - `cli/module_loader.rs` — resolves and loads modules, bridging the resolver and
@@ -100,8 +101,8 @@ Notable members:
   values.
 - `libs/resolver`, `libs/node_resolver`, `libs/npm`, `libs/npm_installer`,
   `libs/package_json`, `libs/lockfile`, `libs/config`, `libs/npmrc`,
-  `libs/cli_parser` — the resolution, package-management, and CLI-parsing
-  building blocks the CLI composes.
+  `libs/cli_parser`, `libs/cli_flag_types` — the resolution, package-management,
+  and CLI-parsing building blocks the CLI composes.
 
 These crates are deliberately free of CLI concerns so they can be unit-tested in
 isolation and reused by other tools.

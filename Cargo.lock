@@ -2239,6 +2239,7 @@ name = "deno_bundle_runtime"
 version = "0.48.0"
 dependencies = [
  "async-trait",
+ "deno_cli_flag_types",
  "deno_core",
  "deno_error",
  "deno_permissions",
@@ -2315,22 +2316,31 @@ dependencies = [
 ]
 
 [[package]]
+name = "deno_cli_flag_types"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "deno_error",
+ "deno_semver",
+ "serde",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "deno_cli_parser"
 version = "0.11.0"
 dependencies = [
  "criterion",
- "deno_bundle_runtime",
+ "deno_cli_flag_types",
  "deno_config",
- "deno_core",
- "deno_lib",
- "deno_npm_installer",
- "deno_permissions",
- "deno_runtime",
  "deno_semver",
+ "deno_terminal",
  "log",
  "pretty_assertions",
  "serde",
+ "serde_json",
  "sys_traits",
+ "url",
 ]
 
 [[package]]
@@ -2761,6 +2771,7 @@ dependencies = [
 name = "deno_inspector_server"
 version = "0.35.0"
 dependencies = [
+ "deno_cli_flag_types",
  "deno_core",
  "deno_error",
  "fastwebsockets 0.8.1",
@@ -2841,6 +2852,7 @@ dependencies = [
  "boxed_error",
  "capacity_builder",
  "deno_bundle_runtime",
+ "deno_cli_flag_types",
  "deno_error",
  "deno_fs",
  "deno_media_type",
@@ -3190,6 +3202,7 @@ dependencies = [
  "boxed_error",
  "capacity_builder",
  "deno_cache_dir",
+ "deno_cli_flag_types",
  "deno_config",
  "deno_error",
  "deno_graph",
@@ -3327,6 +3340,7 @@ version = "0.120.0"
 dependencies = [
  "capacity_builder",
  "chrono",
+ "deno_cli_flag_types",
  "deno_error",
  "deno_path_util",
  "deno_terminal",
@@ -7108,6 +7122,7 @@ dependencies = [
 name = "node_shim"
 version = "0.36.0"
 dependencies = [
+ "deno_cli_flag_types",
  "serde_json",
  "url",
 ]

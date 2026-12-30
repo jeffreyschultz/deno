@@ -3062,39 +3062,8 @@ impl<'a> SpecialFilePathQueryDescriptor<'a> {
   }
 }
 
-#[derive(Debug, thiserror::Error, deno_error::JsError)]
-pub enum SysDescriptorParseError {
-  #[class(type)]
-  #[error("unknown system info kind \"{0}\"")]
-  InvalidKind(String),
-  #[class(generic)]
-  #[error("Empty sys not allowed")]
-  Empty, // Error
-}
-
-#[derive(Clone, Eq, PartialEq, Hash, Debug, PartialOrd, Ord)]
-pub struct SysDescriptor(String);
-
-impl SysDescriptor {
-  pub fn parse(kind: String) -> Result<Self, SysDescriptorParseError> {
-    match kind.as_str() {
-      "hostname" | "inspector" | "osRelease" | "osUptime" | "loadavg"
-      | "networkInterfaces" | "systemMemoryInfo" | "uid" | "gid" | "cpus"
-      | "homedir" | "getegid" | "statfs" | "getPriority" | "setPriority"
-      | "userInfo" | "setegid" | "seteuid" | "setgid" | "setuid" | "ca"
-      | "umask" => Ok(Self(kind)),
-
-      // the underlying permission check changed to `userInfo` to better match the API,
-      // alias this to avoid breaking existing projects with `--allow-sys=username`
-      "username" => Ok(Self("userInfo".into())),
-      _ => Err(SysDescriptorParseError::InvalidKind(kind)),
-    }
-  }
-
-  pub fn into_string(self) -> String {
-    self.0
-  }
-}
+pub use deno_cli_flag_types::SysDescriptor;
+pub use deno_cli_flag_types::SysDescriptorParseError;
 
 impl QueryDescriptor for SysDescriptor {
   type AllowDesc = SysDescriptor;
@@ -3105,7 +3074,7 @@ impl QueryDescriptor for SysDescriptor {
   }
 
   fn display_name(&self) -> Cow<'_, str> {
-    Cow::from(self.0.to_string())
+    Cow::from(self.as_str().to_string())
   }
 
   fn from_allow(allow: &Self::AllowDesc) -> Self {

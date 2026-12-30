@@ -1,0 +1,20 @@
+# Copyright 2018-2026 the Deno authors. MIT license.
+
+[package]
+name = "deno_cli_flag_types"
+version = "0.1.0"
+authors.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Shared CLI flag value types for the Deno parser, CLI, and runtime crates"
+
+[lib]
+path = "lib.rs"
+
+[dependencies]
+base64.workspace = true
+deno_error.workspace = true
+deno_semver.workspace = true
+serde = { workspace = true, features = ["derive"] }
+thiserror.workspace = true

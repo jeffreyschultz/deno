@@ -61,11 +61,7 @@ impl HostPort {
   }
 }
 
-#[derive(Debug, Clone, Default)]
-pub struct InspectPublishUid {
-  pub console: bool,
-  pub http: bool,
-}
+pub use deno_cli_flag_types::InspectPublishUid;
 
 #[derive(Debug, Clone)]
 pub struct DebugOptions {

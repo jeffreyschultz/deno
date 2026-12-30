@@ -1052,7 +1052,10 @@ async fn resolve_flags_and_init(
     }
   }
 
-  flags.unstable_config.fill_with_env(&sys);
+  deno_lib::args::fill_unstable_config_with_env(
+    &mut flags.unstable_config,
+    &sys,
+  );
   if std::env::var("DENO_COMPAT").is_ok() {
     flags.unstable_config.enable_node_compat();
   }

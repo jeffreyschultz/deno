@@ -74,14 +74,7 @@ pub enum PackageCaching<'a> {
   All,
 }
 
-/// The set of npm packages that are allowed to run lifecycle scripts.
-#[derive(Debug, Clone, Eq, PartialEq, Default)]
-pub enum PackagesAllowedScripts {
-  All,
-  Some(Vec<PackageReq>),
-  #[default]
-  None,
-}
+pub use deno_cli_flag_types::PackagesAllowedScripts;
 
 /// Info needed to run NPM lifecycle scripts
 #[derive(Clone, Debug, Eq, PartialEq, Default)]

@@ -31,7 +31,8 @@ generated locally and are git-ignored.
 
 - `cli/args/` — CLI-side flag helpers (`flags.rs`, which re-exports
   `deno_cli_parser::flags::*`) and resolved configuration (`mod.rs`). The flag
-  parser itself is in `libs/cli_parser/`.
+  parser itself is in `libs/cli_parser/`; the shared value types it uses are in
+  `libs/cli_flag_types/`.
 - `cli/tools/` — one module per subcommand. Simple example: `cli/tools/fmt.rs`.
   Complex example: the `cli/tools/test/` directory. Other notable tools include
   `compile.rs`, `bundle/`, `coverage/`, `lint/`, `pm/` (package management),
@@ -65,7 +66,7 @@ packaging:
 - **Core/V8 bridge:** `core`, `core_testing`, `ops`, `serde_v8`, `dcore`.
 - **Resolution & packaging:** `resolver`, `node_resolver`, `npm`, `npm_cache`,
   `npm_installer`, `npmrc`, `package_json`, `lockfile`, `config`, `cli_parser`,
-  `cache_dir`.
+  `cli_flag_types`, `cache_dir`.
 - **Other building blocks:** `crypto`, `dotenv`, `eszip`, `http_h1`,
   `inspector_server`, `maybe_sync`, `napi_sys`, `node_shim`.
 

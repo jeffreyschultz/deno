@@ -37,6 +37,7 @@ members = [
   "ext/webstorage",
   "libs/cache_dir",
   "libs/cli_parser",
+  "libs/cli_flag_types",
   "libs/config",
   "libs/core",
   "libs/core/examples/snapshot",
@@ -146,6 +147,7 @@ denort_helper = { version = "0.59.0", path = "./ext/rt_helper" }
 # workspace libraries
 deno_bench_util = { version = "0.255.0", path = "./tests/bench_util" }
 deno_cache_dir = { version = "0.53.0", path = "./libs/cache_dir" }
+deno_cli_flag_types = { version = "0.1.0", path = "./libs/cli_flag_types" }
 deno_cli_parser = { version = "0.11.0", path = "./libs/cli_parser" }
 deno_config = { version = "0.111.0", features = ["workspace"], path = "./libs/config" }
 # Workspace binaries select the JavaScript engine at their top level. Keep the
