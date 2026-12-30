@@ -135,17 +135,24 @@ impl RecursiveModuleLoad {
     phase: ModuleImportPhase,
     module_map_rc: Rc<ModuleMap>,
     resolved_specifier: Result<ModuleSpecifier, ModuleLoaderError>,
+    load_id: Option<ModuleLoadId>,
   ) -> Self {
-    Self::new_with_resolved_specifier(
-      LoadInit::DynamicImport(
-        specifier,
-        referrer,
-        requested_module_type,
-        phase,
+    let init = LoadInit::DynamicImport(
+      specifier,
+      referrer,
+      requested_module_type,
+      phase,
+    );
+    match load_id {
+      Some(id) => {
+        Self::new_with_id(id, init, module_map_rc, resolved_specifier)
+      }
+      None => Self::new_with_resolved_specifier(
+        init,
+        module_map_rc,
+        resolved_specifier,
       ),
-      module_map_rc,
-      resolved_specifier,
-    )
+    }
   }
 
   fn new(init: LoadInit, module_map_rc: Rc<ModuleMap>) -> Self {
@@ -159,6 +166,15 @@ impl RecursiveModuleLoad {
     resolve_response: Result<ModuleSpecifier, ModuleLoaderError>,
   ) -> Self {
     let id = module_map_rc.next_load_id();
+    Self::new_with_id(id, init, module_map_rc, resolve_response)
+  }
+
+  fn new_with_id(
+    id: ModuleLoadId,
+    init: LoadInit,
+    module_map_rc: Rc<ModuleMap>,
+    resolve_response: Result<ModuleSpecifier, ModuleLoaderError>,
+  ) -> Self {
     let loader = module_map_rc.loader.borrow().clone();
     let resolved_specifier = Some(resolve_response.map_err(CoreError::from));
     let root_module_id = resolved_specifier

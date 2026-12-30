@@ -911,6 +911,22 @@ Deno.test({
 
 Deno.test({
   name:
+    "[node/worker_threads] MessagePort.addEventListener delivers messages without start()",
+  async fn() {
+    const { port1, port2 } = new workerThreads.MessageChannel();
+    const done = Promise.withResolvers<unknown>();
+    port1.addEventListener("message", (event) => {
+      done.resolve((event as MessageEvent).data);
+    });
+    port2.postMessage("hello");
+    assertEquals(await done.promise, "hello");
+    port1.close();
+    port2.close();
+  },
+});
+
+Deno.test({
+  name:
     "[node/worker_threads] MessagePort.on all message listeners are invoked",
   async fn() {
     const output: string[] = [];

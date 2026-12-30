@@ -59,6 +59,8 @@ const {
   ObjectKeys,
   ObjectPrototype,
   ObjectSetPrototypeOf,
+  PromisePrototypeThen,
+  PromiseResolve,
   Proxy,
   ReflectSet,
   RegExpPrototypeExec,
@@ -717,6 +719,37 @@ function isThenable(value) {
     typeof value.then === "function";
 }
 
+// `module.register()` resolve hooks run on the main thread here, so a
+// Promise-returning hook is settled by draining microtasks. Hooks that await
+// `nextResolve` or other already-settled promises work; a hook that waits on
+// timers, I/O, or MessagePort traffic cannot make progress during synchronous
+// module resolution and gets a clear error instead of an unresolved Promise.
+function settleAsyncResolveHookResult(result) {
+  if (!isThenable(result)) return result;
+  // 0 = pending, 1 = fulfilled, 2 = rejected.
+  let state = 0;
+  let value;
+  PromisePrototypeThen(
+    PromiseResolve(result),
+    (resolved) => {
+      state = 1;
+      value = resolved;
+    },
+    (reason) => {
+      state = 2;
+      value = reason;
+    },
+  );
+  core.runMicrotasks();
+  if (state === 0) {
+    throw new Error(
+      "module.register() async resolve hooks must settle without waiting for event-loop work in this runtime",
+    );
+  }
+  if (state === 2) throw value;
+  return value;
+}
+
 // ESM resolve hook chain: runs module.register() hooks first and then
 // module.registerHooks() hooks in LIFO order.
 // Returns { url } if hooks resolved, or null for fallthrough to default.
@@ -778,11 +811,9 @@ function executeEsmResolveHookChain(specifier, context) {
       nextCalled = true;
       return nextResolve(s, c);
     };
-    const result = entry.hook(spec, currentContext, wrappedNext);
+    let result = entry.hook(spec, currentContext, wrappedNext);
     if (entry.isAsync && isThenable(result)) {
-      throw new Error(
-        "module.register() resolve hooks must complete synchronously; async resolve hooks are not supported in this runtime",
-      );
+      result = settleAsyncResolveHookResult(result);
     }
     if (!nextCalled && !result?.shortCircuit) {
       throw new TypeError(
@@ -1062,15 +1093,23 @@ function _startEsmLoadLoop() {
 function _activateEsmHooks() {
   let hasResolve = false;
   let hasLoad = false;
+  let hasAsyncResolve = false;
   for (let i = 0; i < hookEntries.length; i++) {
     if (hookEntries[i].resolve !== null) hasResolve = true;
     if (hookEntries[i].load !== null) hasLoad = true;
   }
   for (let i = 0; i < asyncHookEntries.length; i++) {
-    if (asyncHookEntries[i].resolve !== null) hasResolve = true;
+    if (asyncHookEntries[i].resolve !== null) {
+      hasResolve = true;
+      hasAsyncResolve = true;
+    }
     if (asyncHookEntries[i].load !== null) hasLoad = true;
   }
-  op_module_hooks_register(hasResolve ? esmResolveHookCallback : null, hasLoad);
+  op_module_hooks_register(
+    hasResolve ? esmResolveHookCallback : null,
+    hasLoad,
+    hasAsyncResolve,
+  );
   if (hasLoad) _startEsmLoadLoop();
 }
 
@@ -3473,15 +3512,13 @@ export function stripTypeScriptTypes(code, options = undefined) {
 Module.stripTypeScriptTypes = stripTypeScriptTypes;
 
 /**
- * Register in-process ESM loader hooks via the named `register` export.
+ * Register in-process ESM loader hooks via `Module.register` and the named
+ * `register` export.
  *
  * The hooks module is resolved from `parentURL` and loaded synchronously in
- * this runtime, then its `initialize(data)` export runs. Resolve hooks must
- * return synchronously; load hooks may return or await a promise.
- *
- * `Module.register` is intentionally not assigned as a static: tools such as
- * Playwright probe `require("node:module").register` and then wait on an
- * out-of-thread loader handshake that these in-process hooks do not satisfy.
+ * this runtime, then its `initialize(data)` export runs. Resolve hooks may
+ * return or await a promise that settles through microtasks; load hooks may
+ * return or await a promise. `initialize()` must complete synchronously.
  * @param {string | URL} specifier
  * @param {string | URL} [parentURL]
  * @param {{ data?: any, transferList?: any[] }} [options]
@@ -3596,10 +3633,7 @@ export function registerHooks(hooks) {
   };
 }
 
-// `Module.register` is intentionally not assigned. Tools like Playwright
-// feature-probe it and wait on an out-of-thread loader handshake that the
-// in-process hooks behind the named `register` export do not satisfy.
-// `Module.registerHooks` stays exposed; tsx uses it on supported Node versions.
+Module.register = register;
 Module.registerHooks = registerHooks;
 
 let initialized = false;

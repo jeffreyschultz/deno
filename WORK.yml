@@ -1893,55 +1893,75 @@ tasks:
     profile: runtime
     research_ids:
       - RS-003
-    summary: 'The named module.register export runs hooks in-process with sync resolve, async load, and sync initialize; static Module.register is gated because Playwright probes it and waits on an unsupported MessagePort loader handshake. 48 Node compat tests remain ignored with a narrowed gap.'
+    summary: 'The static Module.register and named register export run hooks in-process with async resolve hooks settled through microtasks (dynamic import resolution is deferred outside V8 microtask checkpoints), async load hooks, and sync initialize. Node MessagePort.addEventListener auto-starts message delivery so loader handshakes complete. 48 Node compat tests remain ignored with a narrowed gap.'
     scope:
       - ext/node/polyfills/01_require.js
+      - ext/node/polyfills/worker_threads.ts
       - ext/node/ops/module_hooks.rs
       - ext/node/lib.rs
+      - libs/core/modules/loaders.rs
+      - libs/core/modules/map.rs
+      - libs/core/modules/map/dynamic.rs
+      - libs/core/modules/recursive_load.rs
+      - cli/module_loader.rs
+      - cli/rt/run.rs
       - tests/node_compat/config.jsonc
       - tests/unit_node/module_register_test.ts
       - tests/unit_node/module_test.ts
+      - tests/unit_node/worker_threads_test.ts
     deliverables:
-      - 'Working in-process module.register hooks via the named register export'
-      - 'Module.register static gated so tools probing it do not hang'
-      - 'Focused module unit tests and a narrowed compat gap record'
+      - 'Working in-process module.register hooks via the named register export and static Module.register'
+      - 'Async resolve hooks that settle through microtasks, including dynamic imports after await'
+      - 'Node MessagePort addEventListener message delivery without an explicit start() call'
+      - 'Focused module and MessagePort unit tests and a narrowed compat gap record'
     acceptance_criteria:
       - id: AC-1
-        criterion: 'Async module.register hooks run for resolve, load, and shortCircuit as Node documents.'
+        criterion: 'Async module.register hooks run for resolve, load, and shortCircuit as Node documents, and the Playwright loader handshake completes.'
         status: met
-        evidence: 'ext/node/polyfills/01_require.js: the named register() export validates arguments, resolves the hooks module from parentURL (defaulting to the cwd file URL) and loads it synchronously with op_import_sync, accepts named exports or a default export object, runs initialize(data), and registers resolve/load hooks. resolve() hooks run first in LIFO order, then registerHooks() resolve hooks; a register() resolve hook must return its result synchronously (a Promise result throws a clear error), while register() load hooks may return or await a Promise through executeEsmLoadHookChainAsync in _startEsmLoadLoop. Async load hooks chain with registerHooks() load hooks and the default file/node loader, honor shortCircuit, and reject invalid source/format results. initialize() must complete synchronously. Module.register is intentionally not assigned as a static: Playwright 1.60 probes require("node:module").register and waits on a MessagePort handshake from an async resolve hook loader that this in-process implementation cannot complete, so exposing the static made playwright test exit 0 with no output; gating the static restores Playwright and tsx uses Module.registerHooks on the emulated Node 26.5.1. No Rust changes were needed.'
+        evidence: 'ext/node/polyfills/01_require.js exposes both the named register() export and static Module.register, validates arguments, resolves the hooks module from parentURL (defaulting to the cwd file URL) and loads it synchronously with op_import_sync, accepts named exports or a default export object, runs initialize(data), and registers resolve/load hooks. resolve() hooks run first in LIFO order, then registerHooks() resolve hooks; microtask-settled Promise results from module.register() resolve hooks are accepted via core.runMicrotasks(), while results awaiting timers, I/O, or other event-loop work still throw a clear error. For promise-returning module.register() resolve hooks, dynamic import specifier resolution is deferred to the event-loop module preparation phase (ModuleLoader::defer_dynamic_import_resolve, op_module_hooks_register async resolve flag, ModuleMap deferred dynamic imports) so the microtask drain runs outside a V8 microtask checkpoint; deferred work queued by a resolve hook drains in the same poll. register() load hooks may return or await a Promise through executeEsmLoadHookChainAsync in _startEsmLoadLoop. initialize() must complete synchronously. ext/node/polyfills/worker_threads.ts wraps Node MessagePort.addEventListener to start message delivery when a message listener is attached, matching Node behavior for the Playwright loader handshake. Verified with module unit tests, the 6 module_register_hooks spec scripts, and Playwright 1.60 test runner commands.'
       - id: AC-2
         criterion: 'The 48 async hook compat tests move from ignored to passing, or a narrower recorded gap remains.'
         status: met
-        evidence: 'All 48 module-hooks/ entries in tests/node_compat/config.jsonc stay ignored but record the narrower gap: Deno supports the named register() export in-process with sync-completing resolve hooks, async load hooks, and sync initialize, but has no dedicated loader thread, async resolve hooks, or async initialize, and does not expose Module.register as a static because tools probing it wait on an unsupported MessagePort loader handshake. The compat tests could not be run here because tests/node_compat/suite is not checked out in this workspace.'
+        evidence: 'All 48 module-hooks/ entries in tests/node_compat/config.jsonc stay ignored but record the narrower gap: Deno supports Module.register and the named register() export in-process with async resolve hooks that settle through microtasks, async load hooks, and sync initialize, but has no dedicated loader thread, async initialize, or resolve hooks that need event-loop work. The compat tests could not be run here because tests/node_compat/suite is not checked out in this workspace.'
       - id: AC-3
-        criterion: 'Existing module hook tests and new unit tests pass.'
+        criterion: 'Existing module hook tests, new unit tests, and Playwright loader checks pass.'
         status: met
-        evidence: 'tests/unit_node/module_register_test.ts has 4 child-process tests for the named register() export: sync resolve hook plus async load hook with initialize data and real-file fallback, default-export hook object, rejection of async resolve hook and async initialize, and missing hooks module throws. tests/unit_node/module_test.ts asserts the named register export exists, Module.register and require("node:module").register stay undefined, and Module.registerHooks is exposed. Running module_register_test.ts and module_test.ts gave 32 passed, 0 failed. All 6 tests/specs/node/module_register_hooks scripts run directly with the built deno binary match their .out files. Playwright 1.60 test --list and a trivial TS test pass, and tsx 4.23.18 CLI plus tsImport pass.'
+        evidence: 'tests/unit_node/module_register_test.ts has 7 child-process tests for module.register(): sync resolve plus async load with initialize data and real-file fallback, default-export hook object, async resolve hook plus async initialize rejection, MessagePort handshake with async resolve hook and dynamic import after await, deferred async resolve edge cases (re-import of an evaluated module, concurrent top-level-await module imports, and a nested import started inside a resolve hook), async resolve rejection and never-settling promise errors, and missing hooks module throws. tests/unit_node/module_test.ts asserts Module.register and require("node:module").register equal the named register export and Module.registerHooks is exposed. tests/unit_node/worker_threads_test.ts adds a MessagePort.addEventListener delivery test without start(). module_register_test.ts + module_test.ts gave 35 passed, 0 failed; the full worker_threads_test.ts suite gave 59 passed, 0 failed; deno_core module tests gave 61 passed, 0 failed (429 filtered out); all 6 tests/specs/node/module_register_hooks scripts match their .out files; Playwright 1.60 test --list and a trivial TS test pass.'
     verification:
       - check: 'Compile deno_node'
         command: 'cargo check -p deno_node --features deno_core/v8'
         expected: 'Compile succeeds'
         status: passed
-        result: 'Exit code 0 (Finished dev profile in 2.43s after the gating change). The plain cargo check -p deno_node command needs the deno_core/v8 feature in this workspace.'
+        result: 'Exit code 0 (Finished dev profile in 3m 16s after the deferred dynamic import resolution change). The plain cargo check -p deno_node command needs the deno_core/v8 feature in this workspace.'
       - check: 'Build debug deno binary'
         command: 'cargo build --bin deno'
         expected: 'Build succeeds'
         status: passed
-        result: 'Exit code 0; rebuilt target/debug/deno with the gated Module.register static (Finished dev profile in 1m 21s).'
+        result: 'Exit code 0; rebuilt target/debug/deno with deferred dynamic import resolution, MessagePort auto-start, and restored static Module.register (Finished dev profile in 3m 00s).'
+      - check: 'Run full worker_threads suite and deno_core module tests'
+        command: 'cargo test -p deno_core --lib modules:: -- --test-threads=1; ./target/debug/deno test --config tests/config/deno.json --no-lock --unstable-net -A tests/unit_node/worker_threads_test.ts'
+        expected: 'All worker_threads and deno_core module tests pass after the deferred import review changes'
+        status: passed
+        result: 'deno_core modules tests: 61 passed, 0 failed, 429 filtered out. worker_threads_test.ts: 59 passed, 0 failed. Rebuilt target/debug/deno after making deferred drains converge in one poll, merging the dynamic import load constructors, and adding 2 deferred-path regression tests, then reran module tests (35 passed, 0 failed), 6 hook specs (all match), and Playwright test --list plus test --reporter=line (1 passed).'
       - check: 'Run module unit tests and module_register_hooks specs'
         command: './target/debug/deno test --config tests/config/deno.json --no-lock --unstable-net -A tests/unit_node/module_register_test.ts tests/unit_node/module_test.ts'
         expected: 'All module unit tests and hook spec scenarios pass'
         status: passed
-        result: '32 passed, 0 failed (4 module_register tests and 28 module tests). All 6 tests/specs/node/module_register_hooks scripts (resolve_hook, load_hook, chained_hooks, deregister, builtin_override, no_hooks) run with target/debug/deno run -A match their .out files. ./x test-compat module-register was not run because tests/node_compat/suite is not checked out in this workspace.'
-      - check: 'Verify Playwright and tsx do not hang'
-        command: './target/debug/deno run -A --no-lock npm:playwright@1.60.0 test --list; ./target/debug/deno run -A --no-lock --minimum-dependency-age 0 npm:tsx@4.23.18 hello.ts'
-        expected: 'Playwright lists and runs its TS test without hanging; tsx runs and exits 0; Module.register static is absent'
+        result: '35 passed, 0 failed (7 module_register tests and 28 module tests). All 6 tests/specs/node/module_register_hooks scripts (resolve_hook, load_hook, chained_hooks, deregister, builtin_override, no_hooks) run with target/debug/deno run -A match their .out files. ./x test-compat module-register was not run because tests/node_compat/suite is not checked out in this workspace.'
+      - check: 'Verify MessagePort delivery and Playwright loader handshake'
+        command: './target/debug/deno test --config tests/config/deno.json --no-lock --unstable-net -A --filter "MessagePort.addEventListener" tests/unit_node/worker_threads_test.ts; in /tmp/pw-run: deno run -A --no-lock node_modules/playwright/cli.js test --list; deno run -A --no-lock node_modules/playwright/cli.js test --reporter=line'
+        expected: 'MessagePort listener receives messages without start(); Playwright lists and runs its TS test'
         status: passed
-        result: 'Before gating, Playwright 1.60.0 test --list exited 0 with no output and a direct MessagePort handshake timed out because Deno node MessagePort.addEventListener did not deliver and Playwright resolve hooks are async. After gating: Playwright test --list printed Listing tests: example.spec.ts:2:1 adds / Total: 1 test in 1 file; test --reporter=line printed 1 passed (1.1s); both exit 0. tsx 4.23.18 CLI and tsImport API both printed HELLO tsx-ok (API also printed API-OK {}) and exit 0. Exposure probe showed named register/registerHooks as functions and default/require Module.register as undefined. Chromium launch could not complete on this host: with PLAYWRIGHT_BROWSERS_PATH set to the repo browser cache it failed fast with Target page, context or browser has been closed because Chromium shared libraries such as libglib-2.0.so.0 are missing; it did not hang.'
+        result: 'Worker test: 1 passed, 0 failed (58 filtered out). Playwright test --list printed Listing tests: file:/tmp/pw-run/example.spec.ts:3:1 adds / Total: 1 test in 1 file; test --reporter=line printed 1 passed (770ms); both exit 0. Chromium launch could not complete on this host because Chromium shared libraries are missing; the loader handshake and TS test completed without launching a browser.'
+      - check: 'Format and lint changed tests'
+        command: 'dprint fmt --config=.dprint.json <changed files> && deno lint tests/unit_node/module_test.ts tests/unit_node/module_register_test.ts tests/unit_node/worker_threads_test.ts'
+        expected: 'Formatting and lint succeed'
+        status: passed
+        result: 'dprint formatted 1 file and deno lint exited 0.'
     risks:
       - 'Loader hooks interact with the module map, internal module provenance, and worker loading.'
-      - 'Attaching Module.register as a static can make Playwright wait on an unsupported MessagePort loader handshake and exit silently; keep it gated until async resolve hooks and port delivery work.'
+      - 'Async resolve hooks run in-process with a microtask drain; hooks waiting on timers, I/O, or MessagePort traffic cannot make progress and still error. A dedicated loader thread and async initialize remain unimplemented.'
+      - 'Dynamic imports with promise-returning module.register() resolve hooks are resolved in the event-loop preparation phase instead of the synchronous host callback; watch module loading order and caching behavior.'
     history:
       - date: '2026-12-22'
         event: created
@@ -1961,6 +1981,18 @@ tasks:
       - date: '2026-12-30'
         event: completed
         note: 'Gated the Module.register static; module unit tests and module_register_hooks specs pass; Playwright test runner lists and runs a TS test and tsx CLI/API pass.'
+      - date: '2026-12-30'
+        event: reopened
+        note: 'Re-enable Module.register and support the Playwright loader handshake: deliver Node MessagePort.addEventListener messages automatically and support async resolve hooks including dynamic imports after await.'
+      - date: '2026-12-30'
+        event: completed
+        note: 'Deferred dynamic import resolution for promise-returning module.register() resolve hooks, added MessagePort addEventListener auto-start, restored static Module.register, updated tests and compat reasons; module tests (33), worker MessagePort test, 6 hook specs, and Playwright list/test pass.'
+      - date: '2026-12-30'
+        event: completed
+        note: 'Reviewed the deferred dynamic import path for ordering and reentrancy; duplicate imports, top-level await waiters, nested imports from resolve hooks, builtins, and closed ports behave. Simplified the deferred queue to Vec with mem::take and shared the prepare-future helper. Full worker_threads suite (59 passed), deno_core module tests (61 passed), module tests (33 passed), 6 hook specs, and Playwright list/test pass.'
+      - date: '2026-12-30'
+        event: completed
+        note: 'Audit follow-up: deferred work queued during resolution now drains in the same poll, dynamic import load constructors are merged, and regression tests cover re-imports, top-level await, nested imports, rejection, and never-settling async resolve hooks. deno_core module tests (61 passed), full worker_threads suite (59 passed), module tests (35 passed), 6 hook specs, and Playwright list/test pass.'
   - id: T-0016
     title: 'Implement node:test run() discovery, execution, and reporter parity'
     family: FAM-003
@@ -6553,5 +6585,18 @@ work_log:
       Playwright resolve hooks are async. Kept the named register() export and
       Module.registerHooks; module tests and hook specs pass, Playwright lists
       and runs a TS test, and tsx 4.23.18 CLI and tsImport pass.
+    refs:
+      - T-0015
+  - id: LOG-031
+    date: '2026-12-30'
+    actor: 'coding-agent'
+    action: 'task_completed'
+    summary: >-
+      Completed T-0015 follow-up: made Node MessagePort addEventListener
+      auto-start delivery, supported microtask-settled async module.register()
+      resolve hooks by deferring dynamic import resolution outside V8
+      microtask checkpoints, restored static Module.register, updated module
+      and worker tests plus compat ignore reasons, and verified module tests,
+      hook specs, and Playwright loader handshake commands pass.
     refs:
       - T-0015

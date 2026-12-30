@@ -57,6 +57,10 @@ pub struct LoaderHookRegistry {
   /// import-attribute validation callback to relax validation while hooks
   /// are active so user code can use custom module types / attributes.
   pub hooks_active: Rc<Cell<bool>>,
+  /// True when a `module.register()` hook entry can return promises from
+  /// resolve hooks. Dynamic imports defer resolution in that case so the
+  /// microtask drain runs outside a V8 microtask checkpoint.
+  async_resolve_active: Rc<Cell<bool>>,
   next_id: Rc<Cell<u32>>,
 
   pending_loads: Rc<RefCell<VecDeque<PendingLoad>>>,
@@ -86,6 +90,12 @@ impl LoaderHookRegistry {
   /// Whether a `registerHooks` resolve hook is currently installed.
   pub fn resolve_active(&self) -> bool {
     self.resolve_callback.borrow().is_some()
+  }
+
+  /// Whether dynamic `import()` resolution should be deferred to the async
+  /// module preparation phase for promise-returning resolve hooks.
+  pub fn defer_dynamic_import_resolve(&self) -> bool {
+    self.async_resolve_active.get()
   }
 
   /// Install the default-resolution callback used by the JS hook chain when
@@ -288,11 +298,15 @@ pub fn op_module_hooks_register(
   state: &mut OpState,
   #[scoped] resolve_callback: Option<v8::Global<v8::Function>>,
   has_load: bool,
+  has_async_resolve: bool,
 ) {
   let registry = state.borrow::<LoaderHookRegistry>().clone();
   let has_resolve = resolve_callback.is_some();
   *registry.resolve_callback.borrow_mut() = resolve_callback;
   registry.load_active.set(has_load);
+  registry
+    .async_resolve_active
+    .set(has_resolve && has_async_resolve);
   registry.hooks_active.set(has_resolve || has_load);
 }
 

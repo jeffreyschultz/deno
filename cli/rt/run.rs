@@ -786,6 +786,10 @@ impl ModuleLoader for EmbeddedModuleLoader {
     self.hook_registry.load_active.get()
   }
 
+  fn defer_dynamic_import_resolve(&self) -> bool {
+    self.hook_registry.defer_dynamic_import_resolve()
+  }
+
   fn get_host_defined_options<'s>(
     &self,
     scope: &mut deno_core::v8::PinScope<'s, '_>,

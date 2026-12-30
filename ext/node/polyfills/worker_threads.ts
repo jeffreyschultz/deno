@@ -1973,6 +1973,22 @@ function webMessagePortToNodeMessagePort(port: MessagePort) {
   >();
   const isWebEvent = (name: string | symbol): boolean =>
     name === "message" || name === "messageerror" || name === "close";
+  const webAddEventListener = port.addEventListener;
+  port.addEventListener = function (
+    this: MessagePort,
+    name,
+    listener,
+    options?,
+  ) {
+    FunctionPrototypeCall(webAddEventListener, this, name, listener, options);
+    if (name === "message") {
+      // Node's MessagePort starts its receive loop as soon as a `message`
+      // EventTarget listener is attached, without requiring `port.start()`.
+      // Defer via a microtask so `receiveMessageOnPort` can drain queued
+      // messages first, matching the existing `.on("message")` behavior.
+      PromisePrototypeThen(PromiseResolve(undefined), () => this.start());
+    }
+  };
   ObjectDefineProperty(port, nodePortListenersSymbol, {
     __proto__: null,
     value: portListeners,
@@ -2008,20 +2024,10 @@ function webMessagePortToNodeMessagePort(port: MessagePort) {
       listener(ev.data);
     };
     map.set(listener, _listener);
+    // `addEventListener` auto-starts `message` listeners on Node ports, so
+    // `.on("message")` gets the same behavior as `onmessage` and matches
+    // Node without an explicit `port.start()`.
     port.addEventListener(name, _listener);
-    if (name === "message") {
-      // Mirror the auto-start behavior of `port.onmessage = fn` so Node
-      // code that does `port.on('message', ...)` without an explicit
-      // `port.start()` still receives messages. Deferred via a
-      // microtask so `receiveMessageOnPort` (sync) gets a chance to
-      // drain the queue first -- this is the same pattern the web
-      // MessagePort applies in its `message` event handler init, which
-      // `npm:piscina` relies on. Messages buffered before the listener
-      // was attached are still picked up by the next iteration of the
-      // recv loop (or by `MessagePort.close()`'s drain when the paired
-      // port closes in the same turn).
-      PromisePrototypeThen(PromiseResolve(undefined), () => port.start());
-    }
     return this;
   };
   port.off = port.removeListener = function (

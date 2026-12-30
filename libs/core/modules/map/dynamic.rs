@@ -38,6 +38,14 @@ pub(super) struct DynImportState {
   phase: ModuleImportPhase,
 }
 
+pub(super) struct DeferredDynamicImport {
+  load_id: ModuleLoadId,
+  specifier: String,
+  referrer: String,
+  requested_module_type: RequestedModuleType,
+  phase: ModuleImportPhase,
+}
+
 impl ModuleMap {
   // Initiate loading of a module graph imported using `import()`.
   #[allow(clippy::too_many_arguments, reason = "internal code")]
@@ -51,6 +59,27 @@ impl ModuleMap {
     resolver_handle: v8::Global<v8::PromiseResolver>,
     cped_handle: v8::Global<v8::Value>,
   ) -> bool {
+    if self.loader.borrow().defer_dynamic_import_resolve() {
+      let load_id = self.next_load_id();
+      self.insert_dynamic_import_state(
+        load_id,
+        resolver_handle,
+        cped_handle,
+        phase,
+      );
+      self
+        .deferred_dynamic_imports
+        .borrow_mut()
+        .push(DeferredDynamicImport {
+          load_id,
+          specifier,
+          referrer,
+          requested_module_type,
+          phase,
+        });
+      return true;
+    }
+
     let resolve_response =
       self.resolve_dynamic_import(Some(scope), &specifier, &referrer);
 
@@ -161,31 +190,52 @@ impl ModuleMap {
       phase,
       self.clone(),
       resolve_response,
+      None,
     );
 
-    self.dynamic_import_map.borrow_mut().insert(
+    self.insert_dynamic_import_state(
       load.id(),
+      resolver_handle,
+      cped_handle,
+      phase,
+    );
+    self.queue_prepare_load(load);
+
+    true
+  }
+
+  fn insert_dynamic_import_state(
+    &self,
+    load_id: ModuleLoadId,
+    resolver: v8::Global<v8::PromiseResolver>,
+    cped: v8::Global<v8::Value>,
+    phase: ModuleImportPhase,
+  ) {
+    self.dynamic_import_map.borrow_mut().insert(
+      load_id,
       DynImportState {
-        resolver: resolver_handle,
-        cped: cped_handle,
+        resolver,
+        cped,
         phase,
       },
     );
+  }
 
+  /// Push a load into `preparing_dynamic_imports`; the future returns its
+  /// load ID with the preparation result.
+  fn queue_prepare_load(&self, load: RecursiveModuleLoad) {
     let load_id = load.id();
     let fut = async move {
       let mut load = load;
       (load_id, load.prepare().await.map(|()| load))
     }
     .boxed_local();
-
     self.preparing_dynamic_imports.push(fut);
-
-    true
   }
 
   pub(crate) fn has_pending_dynamic_imports(&self) -> bool {
-    self.preparing_dynamic_imports.is_pending()
+    !self.deferred_dynamic_imports.borrow().is_empty()
+      || self.preparing_dynamic_imports.is_pending()
       || self.pending_dynamic_imports.is_pending()
   }
 
@@ -426,7 +476,7 @@ impl ModuleMap {
   /// The waker from `cx` is registered so the event loop is woken when
   /// any module future makes progress.
   pub(crate) fn poll_progress(
-    &self,
+    self: &Rc<Self>,
     cx: &mut Context,
     scope: &mut v8::PinScope,
   ) -> Result<(), CoreError> {
@@ -462,7 +512,7 @@ impl ModuleMap {
 
         if self.evaluate_dyn_imports(scope) {
           has_evaluated = true;
-        } else {
+        } else if self.deferred_dynamic_imports.borrow().is_empty() {
           break;
         }
       }
@@ -474,10 +524,38 @@ impl ModuleMap {
   /// Drain all ready preparing-dynamic-import futures, moving successful
   /// loads into `pending_dynamic_imports` and rejecting failures.
   fn drain_prepare_dyn_imports(
-    &self,
+    self: &Rc<Self>,
     cx: &mut Context,
     scope: &mut v8::PinScope,
   ) {
+    // Resolving a hook can call `import()` again, queueing more deferred
+    // work. Keep draining until the queue is empty so all ready work makes
+    // progress in this poll.
+    loop {
+      let deferred =
+        std::mem::take(&mut *self.deferred_dynamic_imports.borrow_mut());
+      if deferred.is_empty() {
+        break;
+      }
+      for item in deferred {
+        let resolve_response = self.resolve_dynamic_import(
+          Some(scope),
+          &item.specifier,
+          &item.referrer,
+        );
+        let load = RecursiveModuleLoad::new_dynamic_import(
+          item.specifier,
+          item.referrer,
+          item.requested_module_type,
+          item.phase,
+          self.clone(),
+          resolve_response,
+          Some(item.load_id),
+        );
+        self.queue_prepare_load(load);
+      }
+    }
+
     if !self.preparing_dynamic_imports.is_pending() {
       return;
     }

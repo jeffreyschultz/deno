@@ -108,6 +108,16 @@ pub trait ModuleLoader {
     false
   }
 
+  /// Whether dynamic `import()` resolution should be deferred from the
+  /// synchronous host callback to the async module preparation phase.
+  ///
+  /// Loaders that run JavaScript resolve hooks which may return promises
+  /// override this so the hooks run outside a V8 microtask checkpoint, where
+  /// a nested microtask drain is suppressed.
+  fn defer_dynamic_import_resolve(&self) -> bool {
+    false
+  }
+
   /// Override to customize the behavior of `import.meta.resolve` resolution.
   ///
   /// The default implementation calls `self.resolve()`.

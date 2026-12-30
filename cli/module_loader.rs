@@ -1400,6 +1400,10 @@ impl<TGraphContainer: ModuleGraphContainer> ModuleLoader
     self.0.hook_registry.load_active.get()
   }
 
+  fn defer_dynamic_import_resolve(&self) -> bool {
+    self.0.hook_registry.defer_dynamic_import_resolve()
+  }
+
   fn import_meta_resolve(
     &self,
     specifier: &str,

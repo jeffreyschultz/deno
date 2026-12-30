@@ -68,6 +68,7 @@ mod ext_script;
 mod tracked;
 mod wasm;
 
+use dynamic::DeferredDynamicImport;
 use dynamic::DynImportModEvaluate;
 use dynamic::DynImportState;
 use dynamic::PrepareLoadFuture;
@@ -115,6 +116,9 @@ pub(crate) struct ModuleMap {
   pub(crate) source_mapper: Rc<RefCell<SourceMapper>>,
   exception_state: Rc<ExceptionState>,
   dynamic_import_map: RefCell<HashMap<ModuleLoadId, DynImportState>>,
+  /// Dynamic imports waiting for the event-loop preparation phase to resolve
+  /// their specifier outside a V8 microtask checkpoint.
+  deferred_dynamic_imports: RefCell<Vec<DeferredDynamicImport>>,
   preparing_dynamic_imports: TrackedFutures<Pin<Box<PrepareLoadFuture>>>,
   pending_dynamic_imports: TrackedFutures<StreamFuture<RecursiveModuleLoad>>,
   pending_dyn_mod_evaluations: TrackedVec<DynImportModEvaluate>,
@@ -198,6 +202,7 @@ impl ModuleMap {
   /// so when destroying the module map we need to clear the pending futures.
   pub(crate) fn destroy(&self) {
     self.dynamic_import_map.borrow_mut().clear();
+    self.deferred_dynamic_imports.borrow_mut().clear();
     self.preparing_dynamic_imports.clear();
     self.pending_dynamic_imports.clear();
     self.pending_dyn_mod_evaluations.clear();
@@ -261,6 +266,7 @@ impl ModuleMap {
       exception_state,
       dyn_module_evaluate_idle_counter: Default::default(),
       dynamic_import_map: Default::default(),
+      deferred_dynamic_imports: Default::default(),
       preparing_dynamic_imports: Default::default(),
       pending_dynamic_imports: Default::default(),
       pending_dyn_mod_evaluations: Default::default(),
