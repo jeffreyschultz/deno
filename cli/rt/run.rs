@@ -790,6 +790,18 @@ impl ModuleLoader for EmbeddedModuleLoader {
     self.hook_registry.defer_dynamic_import_resolve()
   }
 
+  fn hooks_initializing(&self) -> bool {
+    self.hook_registry.hooks_initializing()
+  }
+
+  fn is_initializing_hooks_module(&self, referrer: &str) -> bool {
+    self.hook_registry.is_initializing_hooks_module(referrer)
+  }
+
+  fn record_initializing_hooks_module(&self, url: &str) {
+    self.hook_registry.record_initializing_dynamic_import(url);
+  }
+
   fn get_host_defined_options<'s>(
     &self,
     scope: &mut deno_core::v8::PinScope<'s, '_>,
@@ -809,6 +821,10 @@ impl ModuleLoader for EmbeddedModuleLoader {
     maybe_referrer: Option<&ModuleLoadReferrer>,
     options: ModuleLoadOptions,
   ) -> deno_core::ModuleLoadResponse {
+    self.hook_registry.record_initializing_module(
+      original_specifier.as_str(),
+      maybe_referrer.map(|referrer| referrer.specifier.as_str()),
+    );
     if original_specifier.scheme() == "data" {
       let raw_data_url = match deno_media_type::data_url::RawDataUrl::parse(
         original_specifier,

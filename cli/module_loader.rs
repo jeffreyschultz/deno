@@ -1404,6 +1404,18 @@ impl<TGraphContainer: ModuleGraphContainer> ModuleLoader
     self.0.hook_registry.defer_dynamic_import_resolve()
   }
 
+  fn hooks_initializing(&self) -> bool {
+    self.0.hook_registry.hooks_initializing()
+  }
+
+  fn is_initializing_hooks_module(&self, referrer: &str) -> bool {
+    self.0.hook_registry.is_initializing_hooks_module(referrer)
+  }
+
+  fn record_initializing_hooks_module(&self, url: &str) {
+    self.0.hook_registry.record_initializing_dynamic_import(url);
+  }
+
   fn import_meta_resolve(
     &self,
     specifier: &str,
@@ -1436,6 +1448,10 @@ impl<TGraphContainer: ModuleGraphContainer> ModuleLoader
     maybe_referrer: Option<&ModuleLoadReferrer>,
     options: ModuleLoadOptions,
   ) -> deno_core::ModuleLoadResponse {
+    self.0.hook_registry.record_initializing_module(
+      specifier.as_str(),
+      maybe_referrer.map(|referrer| referrer.specifier.as_str()),
+    );
     let inner = self.0.clone();
 
     if let Some(eszip_loader) = &inner.shared.maybe_eszip_loader {

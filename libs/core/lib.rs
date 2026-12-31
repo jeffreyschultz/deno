@@ -205,6 +205,7 @@ pub use crate::runtime::host_defined_options::register_external_module_import_me
 pub use crate::runtime::host_defined_options::register_vm_dynamic_import_callback;
 pub use crate::runtime::reserve_embedder_data_slots;
 pub use crate::runtime::stats;
+pub use crate::runtime::wake_event_loop;
 pub use crate::source_map::SourceMapApplication;
 pub use crate::source_map::SourceMapData;
 pub use crate::source_map::SourceMapper;

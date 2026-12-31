@@ -9,9 +9,12 @@ import {
   op_import_sync,
   op_import_sync_with_source,
   op_module_default_resolve,
+  op_module_hooks_is_initializing_module,
+  op_module_hooks_mark_hooks_module_active,
   op_module_hooks_poll_load,
   op_module_hooks_register,
   op_module_hooks_respond_load,
+  op_module_hooks_set_init_state,
   op_napi_open,
   op_node_has_child_ipc_pipe,
   op_node_strip_typescript_types,
@@ -537,6 +540,10 @@ let patched = false;
 const hookEntries = [];
 // module.register() infrastructure
 const asyncHookEntries = [];
+const queuedAsyncInits = [];
+
+let activeAsyncInit = null;
+let asyncInitError = null;
 const cjsHookResolvedFilenames = new SafeSet();
 let insideResolveHook = false;
 let insideLoadHook = false;
@@ -753,6 +760,131 @@ function settleAsyncResolveHookResult(result) {
 // ESM resolve hook chain: runs module.register() hooks first and then
 // module.registerHooks() hooks in LIFO order.
 // Returns { url } if hooks resolved, or null for fallthrough to default.
+// `module.register()` initialize() may return a Promise. Promises that settle
+// through microtasks finish before register() returns; promises that need
+// event-loop work are awaited before hooks are used for resolution/loading,
+// and registrations that arrive while one is pending run in registration order.
+// `activeAsyncInit` is non-null while any initialize() is pending: it is the
+// record whose initialize() is running, or the next record waiting to run.
+function activateAsyncInitRecord(record) {
+  op_module_hooks_mark_hooks_module_active(record.hooksUrl);
+  ArrayPrototypePush(asyncHookEntries, {
+    resolve: record.resolve,
+    load: record.load,
+  });
+}
+
+function clearAsyncInitState() {
+  activeAsyncInit = null;
+  op_module_hooks_set_init_state(false, "");
+  _activateEsmHooks();
+}
+
+function failAsyncInit(reason) {
+  if (asyncInitError === null) {
+    asyncInitError = { error: reason, observed: false };
+    const errorState = asyncInitError;
+    setTimeout(() => {
+      if (!errorState.observed) {
+        throw errorState.error;
+      }
+    }, 0);
+  }
+  ArrayPrototypeSplice(queuedAsyncInits, 0, queuedAsyncInits.length);
+  clearAsyncInitState();
+}
+
+function beginAsyncInitRecord(record, allowSyncDrain) {
+  activeAsyncInit = record;
+  op_module_hooks_set_init_state(true, record.hooksUrl);
+  const result = record.initialize === null
+    ? undefined
+    : record.initialize(record.data);
+  if (!isThenable(result)) {
+    activateAsyncInitRecord(record);
+    return "done";
+  }
+  let state = 0;
+  let value;
+  let onAsyncSettle = null;
+  PromisePrototypeThen(
+    PromiseResolve(result),
+    (resolved) => {
+      if (state !== 0) return;
+      state = 1;
+      value = resolved;
+      if (onAsyncSettle !== null) onAsyncSettle(false, undefined);
+    },
+    (reason) => {
+      if (state !== 0) return;
+      state = 2;
+      value = reason;
+      if (onAsyncSettle !== null) onAsyncSettle(true, reason);
+    },
+  );
+  if (allowSyncDrain) {
+    core.runMicrotasks();
+    if (state === 1) {
+      activateAsyncInitRecord(record);
+      return "done";
+    }
+    if (state === 2) throw value;
+    if (!core.eventLoopHasMoreWork()) {
+      const err = new Error(
+        "module.register() initialize() returned a promise that never settled",
+      );
+      err.code = "ERR_ASYNC_LOADER_REQUEST_NEVER_SETTLED";
+      throw err;
+    }
+  }
+  onAsyncSettle = (rejected, reason) => {
+    if (rejected) {
+      failAsyncInit(reason);
+      return;
+    }
+    activateAsyncInitRecord(record);
+    advanceAsyncInitQueue();
+  };
+  return "pending";
+}
+
+function advanceAsyncInitQueue() {
+  while (queuedAsyncInits.length > 0) {
+    const next = ArrayPrototypeSplice(queuedAsyncInits, 0, 1)[0];
+    let outcome;
+    try {
+      outcome = beginAsyncInitRecord(next, false);
+    } catch (e) {
+      failAsyncInit(e);
+      return;
+    }
+    if (outcome === "pending") {
+      _activateEsmHooks();
+      return;
+    }
+  }
+  clearAsyncInitState();
+}
+
+function startAsyncInitRecord(record) {
+  if (activeAsyncInit !== null) {
+    ArrayPrototypePush(queuedAsyncInits, record);
+    return;
+  }
+  let outcome;
+  try {
+    outcome = beginAsyncInitRecord(record, true);
+  } catch (e) {
+    clearAsyncInitState();
+    throw e;
+  }
+  if (outcome === "pending") {
+    _activateEsmHooks();
+    return;
+  }
+  clearAsyncInitState();
+}
+
 function executeEsmResolveHookChain(specifier, context) {
   const resolveHooks = [];
   for (let i = asyncHookEntries.length - 1; i >= 0; i--) {
@@ -839,6 +971,18 @@ function esmResolveHookCallback(specifier, referrer, importAttributes) {
     importAttributes: attrs,
   };
   try {
+    if (asyncInitError !== null) {
+      asyncInitError.observed = true;
+      throw asyncInitError.error;
+    }
+    if (
+      activeAsyncInit !== null &&
+      !op_module_hooks_is_initializing_module(referrer || "")
+    ) {
+      throw new Error(
+        "module.register() initialize() has not completed; synchronous module resolution cannot wait for event-loop work in this runtime",
+      );
+    }
     const result = executeEsmResolveHookChain(specifier, context);
     return result?.url ?? null;
   } catch (e) {
@@ -1036,6 +1180,54 @@ async function executeEsmLoadHookChainAsync(fileUrl, context) {
   return { result, effectiveUrl };
 }
 
+async function _handleEsmLoadRequest(req) {
+  const [id, fileUrl, rawAttributes] = req;
+  try {
+    const importAttributes = { __proto__: null };
+    if (rawAttributes !== null && typeof rawAttributes === "object") {
+      for (const key in rawAttributes) {
+        importAttributes[key] = rawAttributes[key];
+      }
+    }
+    const context = {
+      format: undefined,
+      conditions: ["node", "import", "module-sync", "node-addons"],
+      importAttributes,
+    };
+    if (asyncInitError !== null) {
+      asyncInitError.observed = true;
+      throw asyncInitError.error;
+    }
+    let hasAsyncLoadHooks = false;
+    for (let i = 0; i < asyncHookEntries.length; i++) {
+      if (asyncHookEntries[i].load !== null) {
+        hasAsyncLoadHooks = true;
+        break;
+      }
+    }
+    const chainResult = hasAsyncLoadHooks
+      ? await executeEsmLoadHookChainAsync(fileUrl, context)
+      : executeEsmLoadHookChain(fileUrl, context);
+    const result = chainResult?.result ?? null;
+    const effectiveUrl = chainResult?.effectiveUrl ?? null;
+    if (result?.format === "builtin") {
+      op_module_hooks_respond_load(id, null, "builtin", null, null);
+    } else if (result !== null && result.source != null) {
+      const source = loadHookSourceToString(result.source);
+      const format = result.format || null;
+      op_module_hooks_respond_load(id, source, format, null, null);
+    } else {
+      // Fallthrough: tell Rust to use default loading. Pass the URL the
+      // hook chain ultimately delegated to (may differ from the original
+      // when a hook called `nextLoad(newUrl)`) so source is fetched from
+      // there while the module keeps the original URL as its identity.
+      op_module_hooks_respond_load(id, null, null, null, effectiveUrl);
+    }
+  } catch (e) {
+    op_module_hooks_respond_load(id, null, null, String(e), null);
+  }
+}
+
 function _startEsmLoadLoop() {
   if (esmLoadLoopRunning) return;
   esmLoadLoopRunning = true;
@@ -1045,53 +1237,15 @@ function _startEsmLoadLoop() {
       core.unrefOpPromise(pollPromise);
       const req = await pollPromise;
       if (req === null) break;
-      const [id, fileUrl, rawAttributes] = req;
-      const importAttributes = { __proto__: null };
-      if (rawAttributes !== null && typeof rawAttributes === "object") {
-        for (const key in rawAttributes) {
-          importAttributes[key] = rawAttributes[key];
-        }
-      }
-      const context = {
-        format: undefined,
-        conditions: ["node", "import", "module-sync", "node-addons"],
-        importAttributes,
-      };
-      try {
-        let hasAsyncLoadHooks = false;
-        for (let i = 0; i < asyncHookEntries.length; i++) {
-          if (asyncHookEntries[i].load !== null) {
-            hasAsyncLoadHooks = true;
-            break;
-          }
-        }
-        const chainResult = hasAsyncLoadHooks
-          ? await executeEsmLoadHookChainAsync(fileUrl, context)
-          : executeEsmLoadHookChain(fileUrl, context);
-        const result = chainResult?.result ?? null;
-        const effectiveUrl = chainResult?.effectiveUrl ?? null;
-        if (result?.format === "builtin") {
-          op_module_hooks_respond_load(id, null, "builtin", null, null);
-        } else if (result !== null && result.source != null) {
-          const source = loadHookSourceToString(result.source);
-          const format = result.format || null;
-          op_module_hooks_respond_load(id, source, format, null, null);
-        } else {
-          // Fallthrough: tell Rust to use default loading. Pass the URL the
-          // hook chain ultimately delegated to (may differ from the original
-          // when a hook called `nextLoad(newUrl)`) so source is fetched from
-          // there while the module keeps the original URL as its identity.
-          op_module_hooks_respond_load(id, null, null, null, effectiveUrl);
-        }
-      } catch (e) {
-        op_module_hooks_respond_load(id, null, null, String(e), null);
-      }
+      // Handle each request independently so an async load hook can await a
+      // dynamic import that itself needs load hooks.
+      _handleEsmLoadRequest(req);
     }
   })();
 }
 
 function _activateEsmHooks() {
-  let hasResolve = false;
+  let hasResolve = activeAsyncInit !== null || asyncInitError !== null;
   let hasLoad = false;
   let hasAsyncResolve = false;
   for (let i = 0; i < hookEntries.length; i++) {
@@ -3518,7 +3672,11 @@ Module.stripTypeScriptTypes = stripTypeScriptTypes;
  * The hooks module is resolved from `parentURL` and loaded synchronously in
  * this runtime, then its `initialize(data)` export runs. Resolve hooks may
  * return or await a promise that settles through microtasks; load hooks may
- * return or await a promise. `initialize()` must complete synchronously.
+ * return or await a promise. `initialize(data)` may return a promise: one
+ * that settles through microtasks completes before `register()` returns, and
+ * one that needs event-loop work is awaited before resolution/loading uses
+ * the hooks. A promise that never settles with no pending event-loop work
+ * throws `ERR_ASYNC_LOADER_REQUEST_NEVER_SETTLED`.
  * @param {string | URL} specifier
  * @param {string | URL} [parentURL]
  * @param {{ data?: any, transferList?: any[] }} [options]
@@ -3586,16 +3744,13 @@ export function register(specifier, parentURL, options) {
   const initialize = getExport("initialize");
   const resolve = getExport("resolve");
   const load = getExport("load");
-  if (initialize !== null) {
-    const result = initialize(options?.data);
-    if (isThenable(result)) {
-      throw new Error(
-        "module.register() initialize() must complete synchronously; async initialize hooks are not supported in this runtime",
-      );
-    }
-  }
-  ArrayPrototypePush(asyncHookEntries, { resolve, load });
-  _activateEsmHooks();
+  startAsyncInitRecord({
+    hooksUrl,
+    initialize,
+    data: options?.data,
+    resolve,
+    load,
+  });
   return undefined;
 }
 

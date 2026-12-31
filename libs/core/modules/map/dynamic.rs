@@ -506,13 +506,15 @@ impl ModuleMap {
     while has_evaluated {
       has_evaluated = false;
       loop {
-        self.drain_prepare_dyn_imports(cx, scope);
+        let progressed = self.drain_prepare_dyn_imports(cx, scope);
         self.drain_dyn_imports(cx, scope)?;
         self.drain_code_cache_ready(cx);
 
         if self.evaluate_dyn_imports(scope) {
           has_evaluated = true;
-        } else if self.deferred_dynamic_imports.borrow().is_empty() {
+        } else if self.deferred_dynamic_imports.borrow().is_empty()
+          || !progressed
+        {
           break;
         }
       }
@@ -527,22 +529,43 @@ impl ModuleMap {
     self: &Rc<Self>,
     cx: &mut Context,
     scope: &mut v8::PinScope,
-  ) {
+  ) -> bool {
+    let hooks_initializing = self.loader.borrow().hooks_initializing();
+    let mut did_work = false;
     // Resolving a hook can call `import()` again, queueing more deferred
     // work. Keep draining until the queue is empty so all ready work makes
-    // progress in this poll.
+    // progress in this poll. Imports made by the module graph of a hooks
+    // module whose own initialize() is pending bypass the initialization
+    // barrier so async setup can import modules without deadlocking on itself.
     loop {
       let deferred =
         std::mem::take(&mut *self.deferred_dynamic_imports.borrow_mut());
       if deferred.is_empty() {
         break;
       }
+      let mut held = Vec::new();
       for item in deferred {
+        if hooks_initializing
+          && !self
+            .loader
+            .borrow()
+            .is_initializing_hooks_module(&item.referrer)
+        {
+          held.push(item);
+          continue;
+        }
+        did_work = true;
         let resolve_response = self.resolve_dynamic_import(
           Some(scope),
           &item.specifier,
           &item.referrer,
         );
+        if let Ok(specifier) = &resolve_response {
+          self
+            .loader
+            .borrow()
+            .record_initializing_hooks_module(specifier.as_str());
+        }
         let load = RecursiveModuleLoad::new_dynamic_import(
           item.specifier,
           item.referrer,
@@ -554,15 +577,20 @@ impl ModuleMap {
         );
         self.queue_prepare_load(load);
       }
+      if !held.is_empty() {
+        self.deferred_dynamic_imports.borrow_mut().extend(held);
+        break;
+      }
     }
 
     if !self.preparing_dynamic_imports.is_pending() {
-      return;
+      return did_work;
     }
 
     while let Poll::Ready(Some((dyn_import_id, prepare_result))) =
       self.preparing_dynamic_imports.poll_next_unpin(cx)
     {
+      did_work = true;
       match prepare_result {
         Ok(load) => {
           self
@@ -575,6 +603,8 @@ impl ModuleMap {
         }
       }
     }
+
+    did_work
   }
 
   /// Drain all ready pending-dynamic-import streams, registering loaded

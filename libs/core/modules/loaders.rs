@@ -118,6 +118,26 @@ pub trait ModuleLoader {
     false
   }
 
+  /// Whether registered loader hooks are still waiting for asynchronous
+  /// initialization to settle. While true, deferred dynamic import resolution
+  /// waits until initialization completes.
+  fn hooks_initializing(&self) -> bool {
+    false
+  }
+
+  /// Whether `referrer` is in the module graph of a hooks module whose own
+  /// `initialize()` is still pending, or belongs to an active hooks module.
+  /// Dynamic imports made by those modules can proceed while hooks initialize
+  /// instead of waiting on themselves.
+  fn is_initializing_hooks_module(&self, _referrer: &str) -> bool {
+    false
+  }
+
+  /// Record a module URL resolved from a dynamic import that bypassed the
+  /// initialization barrier, so its nested static and dynamic imports can
+  /// proceed too.
+  fn record_initializing_hooks_module(&self, _url: &str) {}
+
   /// Override to customize the behavior of `import.meta.resolve` resolution.
   ///
   /// The default implementation calls `self.resolve()`.

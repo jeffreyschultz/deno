@@ -3,6 +3,7 @@
 use std::cell::Cell;
 use std::cell::RefCell;
 use std::collections::HashMap;
+use std::collections::HashSet;
 use std::collections::VecDeque;
 use std::rc::Rc;
 use std::task::Waker;
@@ -61,6 +62,16 @@ pub struct LoaderHookRegistry {
   /// resolve hooks. Dynamic imports defer resolution in that case so the
   /// microtask drain runs outside a V8 microtask checkpoint.
   async_resolve_active: Rc<Cell<bool>>,
+  /// True while a `module.register()` initialize() promise that needs
+  /// event-loop work is still settling.
+  async_init_pending: Rc<Cell<bool>>,
+  /// URLs of hooks modules whose initialize() has settled and whose hooks are
+  /// active.
+  hooks_module_urls: Rc<RefCell<HashSet<String>>>,
+  /// URLs of the hooks module whose initialize() is pending and the modules
+  /// loaded from it. Imports with these referrers may proceed while hooks
+  /// initialize.
+  initializing_module_urls: Rc<RefCell<HashSet<String>>>,
   next_id: Rc<Cell<u32>>,
 
   pending_loads: Rc<RefCell<VecDeque<PendingLoad>>>,
@@ -95,7 +106,64 @@ impl LoaderHookRegistry {
   /// Whether dynamic `import()` resolution should be deferred to the async
   /// module preparation phase for promise-returning resolve hooks.
   pub fn defer_dynamic_import_resolve(&self) -> bool {
-    self.async_resolve_active.get()
+    self.async_resolve_active.get() || self.async_init_pending.get()
+  }
+
+  /// Whether registered hooks are still waiting for async initialize()
+  /// promises to settle before resolution/loading should use them.
+  pub fn hooks_initializing(&self) -> bool {
+    self.async_init_pending.get()
+  }
+
+  /// Whether `referrer` belongs to the module graph of the hooks module
+  /// whose initialize() is pending, or to an active hooks module.
+  pub fn is_initializing_hooks_module(&self, referrer: &str) -> bool {
+    self.initializing_module_urls.borrow().contains(referrer)
+      || self.hooks_module_urls.borrow().contains(referrer)
+  }
+
+  /// Record a module loaded with a referrer in the initializing hooks graph,
+  /// so imports it makes can proceed without waiting on initialization.
+  pub fn record_initializing_module(&self, url: &str, referrer: Option<&str>) {
+    if !self.async_init_pending.get() || url.is_empty() {
+      return;
+    }
+    if referrer
+      .is_some_and(|referrer| self.is_initializing_hooks_module(referrer))
+    {
+      self
+        .initializing_module_urls
+        .borrow_mut()
+        .insert(url.to_string());
+    }
+  }
+
+  /// Record a resolved dynamic import that bypassed the initialization
+  /// barrier, so its module can make nested imports.
+  pub fn record_initializing_dynamic_import(&self, url: &str) {
+    if self.async_init_pending.get() && !url.is_empty() {
+      self
+        .initializing_module_urls
+        .borrow_mut()
+        .insert(url.to_string());
+    }
+  }
+
+  /// Remember a hooks module whose initialize() has settled.
+  pub fn mark_hooks_module_active(&self, url: &str) {
+    if !url.is_empty() {
+      self.hooks_module_urls.borrow_mut().insert(url.to_string());
+    }
+  }
+
+  /// Update pending initialization state and reset the current init graph.
+  pub fn set_init_state(&self, pending: bool, url: &str) {
+    self.async_init_pending.set(pending);
+    let mut urls = self.initializing_module_urls.borrow_mut();
+    urls.clear();
+    if pending && !url.is_empty() {
+      urls.insert(url.to_string());
+    }
   }
 
   /// Install the default-resolution callback used by the JS hook chain when
@@ -308,6 +376,44 @@ pub fn op_module_hooks_register(
     .async_resolve_active
     .set(has_resolve && has_async_resolve);
   registry.hooks_active.set(has_resolve || has_load);
+}
+
+/// Mark async initialize state (`url` is empty when no hooks module is
+/// initializing) and wake the event loop so deferred dynamic imports can
+/// resume once initialization settles.
+#[op2(fast)]
+pub fn op_module_hooks_set_init_state(
+  state: &mut OpState,
+  scope: &mut v8::PinScope<'_, '_>,
+  pending: bool,
+  #[string] url: &str,
+) {
+  let registry = state.borrow::<LoaderHookRegistry>().clone();
+  registry.set_init_state(pending, url);
+  deno_core::wake_event_loop(scope);
+}
+
+/// Whether `url` belongs to the module graph of the hooks module whose
+/// initialize() is pending, or to an active hooks module.
+#[op2(fast)]
+pub fn op_module_hooks_is_initializing_module(
+  state: &mut OpState,
+  #[string] url: &str,
+) -> bool {
+  state
+    .borrow::<LoaderHookRegistry>()
+    .is_initializing_hooks_module(url)
+}
+
+/// Remember a hooks module whose initialize() has settled.
+#[op2(fast)]
+pub fn op_module_hooks_mark_hooks_module_active(
+  state: &mut OpState,
+  #[string] url: &str,
+) {
+  state
+    .borrow::<LoaderHookRegistry>()
+    .mark_hooks_module_active(url);
 }
 
 /// Poll for a pending load request. Returns `[id, url, importAttributes]` or

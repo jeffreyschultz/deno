@@ -3146,6 +3146,11 @@ where
   callback(current_heap_limit, initial_heap_limit)
 }
 
+/// Wake the outer event loop from JavaScript running on the isolate.
+pub fn wake_event_loop(scope: &mut v8::PinScope<'_, '_>) {
+  JsRuntime::state_from(scope).waker.wake();
+}
+
 impl JsRuntimeState {
   pub(crate) fn inspector(&self) -> Rc<JsRuntimeInspector> {
     self.inspector.borrow().as_ref().unwrap().clone()
